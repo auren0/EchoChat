@@ -601,4 +601,101 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get cmdDescUnblock => 'Разблокировать пользователя Twitch';
+
+  @override
+  String get sectionFilters => 'Фильтры и банворды';
+
+  @override
+  String get sectionFiltersDesc =>
+      'Подсветка, скрытие, игнор-лист и цензура запрещённых слов.';
+
+  @override
+  String get filtersRulesTitle => 'Правила фильтров';
+
+  @override
+  String get filtersIgnoreListTitle => 'Игнор-лист';
+
+  @override
+  String get filtersBanwordsTitle => 'Банворды и Blocked Terms';
+
+  @override
+  String get filtersJsonTitle => 'Импорт / Экспорт JSON';
+
+  @override
+  String get filtersPatternHint => 'Шаблон (ник, фраза, regex, значок)…';
+
+  @override
+  String get filtersChannelOptionalHint => '#канал (необязательно)';
+
+  @override
+  String get filtersIgnoreHint => 'Имя пользователя для игнора…';
+
+  @override
+  String get filtersBanwordHint => 'Запрещённое слово или regex…';
+
+  @override
+  String get filtersGlobalScope => 'Глобально';
+
+  @override
+  String get addLabel => 'Добавить';
+
+  @override
+  String get filterTypeUser => 'Пользователь';
+
+  @override
+  String get filterTypePhrase => 'Фраза';
+
+  @override
+  String get filterTypeBadge => 'Значок';
+
+  @override
+  String get filterActionHide => 'Скрыть';
+
+  @override
+  String get filterActionHighlight => 'Подсветить';
+
+  @override
+  String get filterActionSound => 'Звук';
+
+  @override
+  String get filterActionMuteMentions => 'Без упоминаний';
+
+  @override
+  String get banwordReplaceStars => 'Заменить на ***';
+
+  @override
+  String get banwordHideMessage => 'Скрыть сообщение';
+
+  @override
+  String get filtersSyncBlockedTerms =>
+      'Синхронизация Blocked Terms (модераторам)';
+
+  @override
+  String get filtersSyncBlockedTermsDesc =>
+      'Загрузить Blocked Terms канала из Twitch Helix в локальные банворды';
+
+  @override
+  String get filtersSyncNow => 'Синхронизировать активный канал';
+
+  @override
+  String get filtersExportJson => 'Копировать JSON';
+
+  @override
+  String get filtersImportJson => 'Импорт JSON';
+
+  @override
+  String get filtersImportAction => 'Импортировать';
+
+  @override
+  String get filtersExportedClipboard => 'JSON фильтров скопирован в буфер.';
+
+  @override
+  String get filtersImportedSuccess => 'Фильтры успешно импортированы.';
+
+  @override
+  String get filtersImportError => 'Неверный JSON';
+
+  @override
+  String get filtersOpenTwitchChannelFirst =>
+      'Сначала откройте вкладку канала Twitch.';
 }

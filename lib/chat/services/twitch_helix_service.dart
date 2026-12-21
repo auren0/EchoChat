@@ -997,6 +997,121 @@ class TwitchHelixService {
     }
   }
 
+  /// Fetches channel Blocked Terms via Helix `GET /helix/moderation/blocked_terms`
+  /// (requires broadcaster/moderator + `moderator:manage:blocked_terms`).
+  Future<({bool ok, List<({String id, String text})> terms, String message})>
+  fetchBlockedTerms({
+    required AuthAccount account,
+    required String broadcasterId,
+  }) async {
+    try {
+      final uri = Uri.https(
+        'api.twitch.tv',
+        '/helix/moderation/blocked_terms',
+        <String, String>{
+          'broadcaster_id': broadcasterId,
+          'moderator_id': account.userId,
+          'first': '100',
+        },
+      );
+      final resp = await _http
+          .get(uri, headers: _headers(account))
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode != 200) {
+        return (
+          ok: false,
+          terms: const <({String id, String text})>[],
+          message: _extractError(resp),
+        );
+      }
+      final data =
+          (jsonDecode(resp.body) as Map<String, dynamic>)['data']
+              as List<dynamic>? ??
+          const <dynamic>[];
+      final out = <({String id, String text})>[];
+      for (final item in data) {
+        if (item is! Map<String, dynamic>) continue;
+        final id = item['id']?.toString() ?? '';
+        final text = item['text']?.toString() ?? '';
+        if (id.isNotEmpty && text.isNotEmpty) {
+          out.add((id: id, text: text));
+        }
+      }
+      return (ok: true, terms: out, message: 'Synced ${out.length} terms');
+    } catch (e) {
+      return (
+        ok: false,
+        terms: const <({String id, String text})>[],
+        message: '$e',
+      );
+    }
+  }
+
+  /// Adds a Blocked Term to a channel via Helix `POST /helix/moderation/blocked_terms`.
+  Future<({bool ok, String? termId, String message})> addBlockedTerm({
+    required AuthAccount account,
+    required String broadcasterId,
+    required String text,
+  }) async {
+    try {
+      final uri = Uri.https(
+        'api.twitch.tv',
+        '/helix/moderation/blocked_terms',
+        <String, String>{
+          'broadcaster_id': broadcasterId,
+          'moderator_id': account.userId,
+        },
+      );
+      final resp = await _http
+          .post(
+            uri,
+            headers: _headers(account),
+            body: jsonEncode(<String, String>{'text': text}),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 200) {
+        final data =
+            (jsonDecode(resp.body) as Map<String, dynamic>)['data']
+                as List<dynamic>?;
+        final termId = (data != null && data.isNotEmpty && data.first is Map)
+            ? (data.first as Map<String, dynamic>)['id']?.toString()
+            : null;
+        return (ok: true, termId: termId, message: 'Blocked term added');
+      }
+      return (ok: false, termId: null, message: _extractError(resp));
+    } catch (e) {
+      return (ok: false, termId: null, message: '$e');
+    }
+  }
+
+  /// Removes a Blocked Term via Helix `DELETE /helix/moderation/blocked_terms`.
+  Future<({bool ok, String message})> removeBlockedTerm({
+    required AuthAccount account,
+    required String broadcasterId,
+    required String termId,
+  }) async {
+    try {
+      final uri = Uri.https(
+        'api.twitch.tv',
+        '/helix/moderation/blocked_terms',
+        <String, String>{
+          'broadcaster_id': broadcasterId,
+          'moderator_id': account.userId,
+          'id': termId,
+        },
+      );
+      final resp = await _http
+          .delete(uri, headers: _headers(account))
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 204) {
+        return (ok: true, message: 'Blocked term removed');
+      }
+      return (ok: false, message: _extractError(resp));
+    } catch (e) {
+      return (ok: false, message: '$e');
+    }
+  }
+
   /// Fetches the active pinned chat message via Twitch's official Helix API
   /// (`GET /helix/chat/pins`).
   ///

@@ -607,4 +607,103 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get cmdDescUnblock => 'Atblokuoti Twitch vartotoją';
+
+  @override
+  String get sectionFilters => 'Filtrai ir draudžiami žodžiai';
+
+  @override
+  String get sectionFiltersDesc =>
+      'Paryškinimas, slėpimas, ignoruojami vartotojai ir draudžiamų žodžių cenzūra.';
+
+  @override
+  String get filtersRulesTitle => 'Filtrų taisyklės';
+
+  @override
+  String get filtersIgnoreListTitle => 'Ignoruojamų sąrašas';
+
+  @override
+  String get filtersBanwordsTitle => 'Draudžiami žodžiai ir Blocked Terms';
+
+  @override
+  String get filtersJsonTitle => 'JSON importas / eksportas';
+
+  @override
+  String get filtersPatternHint =>
+      'Šablonas (vartotojas, frazė, regex, ženklelis)…';
+
+  @override
+  String get filtersChannelOptionalHint => '#kanalas (nebūtina)';
+
+  @override
+  String get filtersIgnoreHint => 'Ignoruojamas vartotojo vardas…';
+
+  @override
+  String get filtersBanwordHint => 'Draudžiamas žodis arba regex…';
+
+  @override
+  String get filtersGlobalScope => 'Visiems';
+
+  @override
+  String get addLabel => 'Pridėti';
+
+  @override
+  String get filterTypeUser => 'Vartotojas';
+
+  @override
+  String get filterTypePhrase => 'Frazė';
+
+  @override
+  String get filterTypeBadge => 'Ženklelis';
+
+  @override
+  String get filterActionHide => 'Slėpti';
+
+  @override
+  String get filterActionHighlight => 'Paryškinti';
+
+  @override
+  String get filterActionSound => 'Garsas';
+
+  @override
+  String get filterActionMuteMentions => 'Nutildyti paminėjimus';
+
+  @override
+  String get banwordReplaceStars => 'Pakeisti į ***';
+
+  @override
+  String get banwordHideMessage => 'Slėpti žinutę';
+
+  @override
+  String get filtersSyncBlockedTerms =>
+      'Sinchronizuoti kanalo Blocked Terms (mod.)';
+
+  @override
+  String get filtersSyncBlockedTermsDesc =>
+      'Atsisiųsti kanalo Blocked Terms iš Twitch Helix į vietinius draudžiamus žodžius';
+
+  @override
+  String get filtersSyncNow => 'Sinchronizuoti aktyvų kanalą';
+
+  @override
+  String get filtersExportJson => 'Kopijuoti JSON';
+
+  @override
+  String get filtersImportJson => 'Importuoti JSON';
+
+  @override
+  String get filtersImportAction => 'Importuoti';
+
+  @override
+  String get filtersExportedClipboard =>
+      'Filtrų JSON nukopijuotas į iškarpinę.';
+
+  @override
+  String get filtersImportedSuccess => 'Filtrai sėkmingai importuoti.';
+
+  @override
+  String get filtersImportError => 'Neteisingas JSON';
+
+  @override
+  String get filtersOpenTwitchChannelFirst =>
+      'Pirmiausia atidarykite Twitch kanalo skirtuką.';
 }

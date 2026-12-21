@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../chat/models/chat_filters.dart';
 import '../../chat/models/chat_message.dart';
 import '../../chat/widgets/chat_message_row.dart';
 import '../../theme/echochat_theme.dart';
@@ -178,6 +179,7 @@ class AppSettings {
     this.favoriteEmotes = const <String>[],
     this.savedTabs = const <SavedChannelTab>[],
     this.savedActiveTabIndex = 0,
+    this.filters = const ChatFilterConfig(),
     this.account,
   });
 
@@ -213,6 +215,7 @@ class AppSettings {
   final List<String> favoriteEmotes;
   final List<SavedChannelTab> savedTabs;
   final int savedActiveTabIndex;
+  final ChatFilterConfig filters;
   final AuthAccount? account;
 
   ThemeMode get themeMode => themeChoice.themeMode;
@@ -235,6 +238,7 @@ class AppSettings {
     List<String>? favoriteEmotes,
     List<SavedChannelTab>? savedTabs,
     int? savedActiveTabIndex,
+    ChatFilterConfig? filters,
     AuthAccount? account,
     bool clearAccount = false,
   }) {
@@ -254,6 +258,7 @@ class AppSettings {
       favoriteEmotes: favoriteEmotes ?? this.favoriteEmotes,
       savedTabs: savedTabs ?? this.savedTabs,
       savedActiveTabIndex: savedActiveTabIndex ?? this.savedActiveTabIndex,
+      filters: filters ?? this.filters,
       account: clearAccount ? null : (account ?? this.account),
     );
   }
@@ -275,6 +280,7 @@ class AppSettings {
     'favoriteEmotes': favoriteEmotes,
     'savedTabs': savedTabs.map((t) => t.toJson()).toList(),
     'savedActiveTabIndex': savedActiveTabIndex,
+    'filters': filters.toJson(),
     'account': account?.toJson(),
   };
 
@@ -325,6 +331,7 @@ class AppSettings {
       favoriteEmotes: favs,
       savedTabs: parsedTabs,
       savedActiveTabIndex: (json['savedActiveTabIndex'] as num?)?.toInt() ?? 0,
+      filters: ChatFilterConfig.fromJson(json['filters']),
       account: AuthAccount.fromJson(json['account']),
     );
   }

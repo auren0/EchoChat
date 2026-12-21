@@ -94,6 +94,10 @@ class ChatMessageRow extends StatelessWidget {
       bg = scheme.tertiaryContainer.withValues(alpha: 0.48);
     } else if (message.isDeleted) {
       bg = ripple.chatDeletedTint;
+    } else if (message.highlightColor != null) {
+      bg = message.highlightColor!.withValues(
+        alpha: theme.brightness == Brightness.dark ? 0.22 : 0.16,
+      );
     } else if (message.isMention || message.isHighlight) {
       bg = ripple.chatMentionTint;
     } else if (alternatingRows && rowIndex.isOdd) {
@@ -407,6 +411,8 @@ class ChatMessageRow extends StatelessWidget {
         color: bg,
         border: message.isFirstMessage
             ? Border(left: BorderSide(color: scheme.tertiary, width: 3))
+            : message.highlightColor != null
+            ? Border(left: BorderSide(color: message.highlightColor!, width: 3))
             : message.isHighlight
             ? Border(left: BorderSide(color: scheme.primary, width: 3))
             : null,

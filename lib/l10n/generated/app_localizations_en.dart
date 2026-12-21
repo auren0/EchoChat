@@ -598,4 +598,100 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cmdDescUnblock => 'Unblock a Twitch user';
+
+  @override
+  String get sectionFilters => 'Filters & Banwords';
+
+  @override
+  String get sectionFiltersDesc =>
+      'Highlight, hide, mute mentions, ignore users, and censor banwords.';
+
+  @override
+  String get filtersRulesTitle => 'Filter Rules';
+
+  @override
+  String get filtersIgnoreListTitle => 'Ignore List';
+
+  @override
+  String get filtersBanwordsTitle => 'Banwords & Blocked Terms';
+
+  @override
+  String get filtersJsonTitle => 'Import / Export JSON';
+
+  @override
+  String get filtersPatternHint => 'Pattern (user, phrase, regex, badge)…';
+
+  @override
+  String get filtersChannelOptionalHint => '#channel (optional)';
+
+  @override
+  String get filtersIgnoreHint => 'Username to ignore…';
+
+  @override
+  String get filtersBanwordHint => 'Banned word or regex…';
+
+  @override
+  String get filtersGlobalScope => 'Global';
+
+  @override
+  String get addLabel => 'Add';
+
+  @override
+  String get filterTypeUser => 'User';
+
+  @override
+  String get filterTypePhrase => 'Phrase';
+
+  @override
+  String get filterTypeBadge => 'Badge';
+
+  @override
+  String get filterActionHide => 'Hide';
+
+  @override
+  String get filterActionHighlight => 'Highlight';
+
+  @override
+  String get filterActionSound => 'Sound';
+
+  @override
+  String get filterActionMuteMentions => 'Mute mentions';
+
+  @override
+  String get banwordReplaceStars => 'Replace with ***';
+
+  @override
+  String get banwordHideMessage => 'Hide message';
+
+  @override
+  String get filtersSyncBlockedTerms => 'Sync channel Blocked Terms (mods)';
+
+  @override
+  String get filtersSyncBlockedTermsDesc =>
+      'Pull channel Blocked Terms from Twitch Helix into local banwords';
+
+  @override
+  String get filtersSyncNow => 'Sync active channel';
+
+  @override
+  String get filtersExportJson => 'Copy JSON';
+
+  @override
+  String get filtersImportJson => 'Import JSON';
+
+  @override
+  String get filtersImportAction => 'Import';
+
+  @override
+  String get filtersExportedClipboard => 'Filters JSON copied to clipboard.';
+
+  @override
+  String get filtersImportedSuccess => 'Filters imported successfully.';
+
+  @override
+  String get filtersImportError => 'Invalid JSON';
+
+  @override
+  String get filtersOpenTwitchChannelFirst =>
+      'Open a Twitch channel tab first to sync Blocked Terms.';
 }

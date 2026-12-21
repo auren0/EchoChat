@@ -1172,6 +1172,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unblock a Twitch user'**
   String get cmdDescUnblock;
+
+  /// No description provided for @sectionFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters & Banwords'**
+  String get sectionFilters;
+
+  /// No description provided for @sectionFiltersDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight, hide, mute mentions, ignore users, and censor banwords.'**
+  String get sectionFiltersDesc;
+
+  /// No description provided for @filtersRulesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter Rules'**
+  String get filtersRulesTitle;
+
+  /// No description provided for @filtersIgnoreListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore List'**
+  String get filtersIgnoreListTitle;
+
+  /// No description provided for @filtersBanwordsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Banwords & Blocked Terms'**
+  String get filtersBanwordsTitle;
+
+  /// No description provided for @filtersJsonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import / Export JSON'**
+  String get filtersJsonTitle;
+
+  /// No description provided for @filtersPatternHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pattern (user, phrase, regex, badge)…'**
+  String get filtersPatternHint;
+
+  /// No description provided for @filtersChannelOptionalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'#channel (optional)'**
+  String get filtersChannelOptionalHint;
+
+  /// No description provided for @filtersIgnoreHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Username to ignore…'**
+  String get filtersIgnoreHint;
+
+  /// No description provided for @filtersBanwordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Banned word or regex…'**
+  String get filtersBanwordHint;
+
+  /// No description provided for @filtersGlobalScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Global'**
+  String get filtersGlobalScope;
+
+  /// No description provided for @addLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get addLabel;
+
+  /// No description provided for @filterTypeUser.
+  ///
+  /// In en, this message translates to:
+  /// **'User'**
+  String get filterTypeUser;
+
+  /// No description provided for @filterTypePhrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Phrase'**
+  String get filterTypePhrase;
+
+  /// No description provided for @filterTypeBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Badge'**
+  String get filterTypeBadge;
+
+  /// No description provided for @filterActionHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get filterActionHide;
+
+  /// No description provided for @filterActionHighlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight'**
+  String get filterActionHighlight;
+
+  /// No description provided for @filterActionSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get filterActionSound;
+
+  /// No description provided for @filterActionMuteMentions.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute mentions'**
+  String get filterActionMuteMentions;
+
+  /// No description provided for @banwordReplaceStars.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace with ***'**
+  String get banwordReplaceStars;
+
+  /// No description provided for @banwordHideMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide message'**
+  String get banwordHideMessage;
+
+  /// No description provided for @filtersSyncBlockedTerms.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync channel Blocked Terms (mods)'**
+  String get filtersSyncBlockedTerms;
+
+  /// No description provided for @filtersSyncBlockedTermsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull channel Blocked Terms from Twitch Helix into local banwords'**
+  String get filtersSyncBlockedTermsDesc;
+
+  /// No description provided for @filtersSyncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync active channel'**
+  String get filtersSyncNow;
+
+  /// No description provided for @filtersExportJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy JSON'**
+  String get filtersExportJson;
+
+  /// No description provided for @filtersImportJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Import JSON'**
+  String get filtersImportJson;
+
+  /// No description provided for @filtersImportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get filtersImportAction;
+
+  /// No description provided for @filtersExportedClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters JSON copied to clipboard.'**
+  String get filtersExportedClipboard;
+
+  /// No description provided for @filtersImportedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters imported successfully.'**
+  String get filtersImportedSuccess;
+
+  /// No description provided for @filtersImportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid JSON'**
+  String get filtersImportError;
+
+  /// No description provided for @filtersOpenTwitchChannelFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a Twitch channel tab first to sync Blocked Terms.'**
+  String get filtersOpenTwitchChannelFirst;
 }
 
 class _AppLocalizationsDelegate

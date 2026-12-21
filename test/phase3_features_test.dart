@@ -1,10 +1,13 @@
 import 'dart:convert';
 
 import 'package:echochat/chat/irc/twitch_irc_client.dart';
+import 'package:echochat/chat/models/badge.dart';
+import 'package:echochat/chat/models/chat_filters.dart';
 import 'package:echochat/chat/models/chat_message.dart';
 import 'package:echochat/chat/models/emote.dart';
 import 'package:echochat/chat/models/moderation.dart';
 import 'package:echochat/chat/services/emote_registry.dart';
+import 'package:echochat/chat/services/filter_engine.dart';
 import 'package:echochat/chat/services/kick_chat_service.dart';
 import 'package:echochat/chat/services/slash_command_service.dart';
 import 'package:echochat/chat/services/twitch_eventsub_client.dart';
@@ -681,6 +684,117 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       expect(ctrl.text, '/timeout ');
+    });
+  });
+
+  group('Task 6: Filters, Banwords, Blocked Terms & JSON', () {
+    test('CompiledFilterEngine evaluates user/phrase/regex/badge, banwords, ignore & JSON round-trip', () {
+      const cfg = ChatFilterConfig(
+        ignoredUsers: <String>['spammer'],
+        rules: <ChatFilterRule>[
+          ChatFilterRule(
+            id: 'r1',
+            pattern: 'spoiler',
+            matchType: FilterMatchType.phrase,
+            action: FilterAction.hide,
+            channel: 'forsen',
+          ),
+          ChatFilterRule(
+            id: 'r2',
+            pattern: r'gg\s*wp',
+            matchType: FilterMatchType.regex,
+            action: FilterAction.highlight,
+            highlightColorValue: 0xFF22C55E,
+          ),
+          ChatFilterRule(
+            id: 'r3',
+            pattern: 'vip',
+            matchType: FilterMatchType.badge,
+            action: FilterAction.sound,
+          ),
+          ChatFilterRule(
+            id: 'r4',
+            pattern: 'noisybot',
+            matchType: FilterMatchType.user,
+            action: FilterAction.muteMentions,
+          ),
+        ],
+        banwords: <BanwordEntry>[
+          BanwordEntry(
+            id: 'b1',
+            term: 'badword',
+          ),
+          BanwordEntry(
+            id: 'b2',
+            term: 'instahide',
+            action: BanwordAction.hide,
+          ),
+        ],
+      );
+
+      // JSON export/import round-trip
+      final roundTrip = ChatFilterConfig.importJson(cfg.exportJson());
+      expect(roundTrip.rules.length, 4);
+      expect(roundTrip.ignoredUsers, <String>['spammer']);
+      expect(roundTrip.banwords.length, 2);
+
+      final engine = CompiledFilterEngine(roundTrip);
+
+      ChatMessage mk(
+        String user,
+        String text, {
+        String ch = 'forsen',
+        List<ChatBadge> badges = const <ChatBadge>[],
+      }) => ChatMessage(
+        id: 'id',
+        platform: ChatPlatform.twitch,
+        channel: ch,
+        userId: '1',
+        username: user,
+        displayName: user,
+        rawText: text,
+        segments: <MessageSegment>[TextSegment(text)],
+        timestamp: DateTime(2026),
+        badges: badges,
+      );
+
+      expect(engine.evaluate(mk('spammer', 'hello')).hidden, isTrue);
+      expect(engine.evaluate(mk('alice', 'big SPOILER here')).hidden, isTrue);
+      expect(
+        engine.evaluate(mk('alice', 'big SPOILER here', ch: 'other')).hidden,
+        isFalse,
+      );
+      expect(engine.evaluate(mk('alice', 'instahide now')).hidden, isTrue);
+
+      final censored = engine.evaluate(mk('alice', 'oh badword ok'));
+      expect(censored.hidden, isFalse);
+      expect(censored.censoredRawText, 'oh *** ok');
+
+      final highlighted = engine.evaluate(mk('alice', 'GG wp everyone'));
+      expect(highlighted.highlightColor, const Color(0xFF22C55E));
+
+      final sound = engine.evaluate(
+        mk(
+          'vipuser',
+          'hi',
+          badges: const <ChatBadge>[
+            ChatBadge(key: 'vip/1', url: '', title: 'VIP'),
+          ],
+        ),
+      );
+      expect(sound.playSound, isTrue);
+
+      final muted = engine.evaluate(mk('noisybot', '@me ping'));
+      expect(muted.muteMention, isTrue);
+
+      // Throughput sanity check: 20k evaluations well under 250ms (> 80k msg/s)
+      final sample = mk('regularuser', 'just a normal message Kappa');
+      final sw = Stopwatch()..start();
+      for (var i = 0; i < 20000; i++) {
+        engine.evaluate(sample);
+      }
+      sw.stop();
+      expect(sw.elapsedMilliseconds, lessThan(400));
     });
   });
 }

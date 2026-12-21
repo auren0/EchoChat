@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,10 +16,12 @@ import '../../theme/system_accent.dart';
 import '../irc/irc_parser.dart';
 import '../irc/twitch_irc_client.dart';
 import '../models/badge.dart';
+import '../models/chat_filters.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
 import '../models/moderation.dart';
 import '../services/emote_registry.dart';
+import '../services/filter_engine.dart';
 import '../services/kick_chat_service.dart';
 import '../services/message_tokenizer.dart';
 import '../services/slash_command_service.dart';
@@ -69,6 +72,13 @@ final twitchHelixServiceProvider = Provider<TwitchHelixService>((ref) {
   final service = TwitchHelixService();
   ref.onDispose(service.dispose);
   return service;
+});
+
+/// Precompiled filter & banword engine that recompiles only when [AppSettings.filters]
+/// changes, keeping per-message ingestion fast at 100+ msg/s.
+final filterEngineProvider = Provider<CompiledFilterEngine>((ref) {
+  final filters = ref.watch(settingsProvider.select((s) => s.filters));
+  return CompiledFilterEngine(filters);
 });
 
 // -----------------------------------------------------------------------------
@@ -211,6 +221,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   void setDeletedMessageMode(DeletedMessageMode mode) =>
       _update(state.copyWith(deletedMessageMode: mode));
+
+  void setFilters(ChatFilterConfig filters) =>
+      _update(state.copyWith(filters: filters));
 
   void setTwitchClientId(String id) =>
       _update(state.copyWith(twitchClientId: id.trim()));
@@ -371,6 +384,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
   TwitchEventSubClient? _eventSub;
   final Set<ChannelTabSession> _ownedTabs = <ChannelTabSession>{};
   int _localIdSeq = 0;
+  int _lastSoundMs = 0;
 
   @override
   ChatSessionState build() {
@@ -856,10 +870,102 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
   void ingestExternalMessage(ChatMessage message) {
     final tab = _findTab(message.platform, message.channel);
     if (tab == null) return;
-    ref.read(emoteCacheProvider).prefetchMessage(message);
-    tab.recordUser(message.displayName);
-    tab.buffer.enqueue(message);
-    _bumpUnreadIfInactive(tab, isMention: message.isMention);
+    final filtered = _applyFilters(message);
+    if (filtered == null) return;
+    ref.read(emoteCacheProvider).prefetchMessage(filtered);
+    tab.recordUser(filtered.displayName);
+    tab.buffer.enqueue(filtered);
+    _bumpUnreadIfInactive(tab, isMention: filtered.isMention);
+  }
+
+  /// Evaluates precompiled filters/banwords/ignores on an incoming message.
+  /// Returns `null` if hidden, or the (possibly highlighted/censored) message.
+  ChatMessage? _applyFilters(ChatMessage msg) {
+    final engine = ref.read(filterEngineProvider);
+    final eval = engine.evaluate(msg);
+    if (eval.hidden) return null;
+
+    var out = msg;
+    if (eval.censoredSegments != null ||
+        eval.highlightColor != null ||
+        eval.muteMention) {
+      out = msg.copyWith(
+        segments: eval.censoredSegments,
+        rawText: eval.censoredRawText,
+        isHighlight: eval.highlightColor != null ? true : msg.isHighlight,
+        highlightColor: eval.highlightColor,
+        isMention: eval.muteMention ? false : msg.isMention,
+      );
+    }
+
+    if (eval.playSound) {
+      _playAlertSoundThrottled();
+    }
+    return out;
+  }
+
+  void _playAlertSoundThrottled() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastSoundMs < 1500) return;
+    _lastSoundMs = now;
+    // ignore: unawaited_futures
+    SystemSound.play(SystemSoundType.alert);
+  }
+
+  /// Syncs the active Twitch channel's Blocked Terms into local banwords (for mods).
+  Future<({bool ok, String message})> syncChannelBlockedTerms(
+    ChannelTabSession tab,
+  ) async {
+    final account = ref.read(settingsProvider).account;
+    if (account == null) {
+      return (ok: false, message: 'Sign in to Twitch to sync Blocked Terms.');
+    }
+    if (account.scopes.isNotEmpty &&
+        !account.hasScope('moderator:manage:blocked_terms')) {
+      return (
+        ok: false,
+        message: 'Re-login required: missing moderator:manage:blocked_terms',
+      );
+    }
+    final broadcasterId =
+        tab.roomId ??
+        ref.read(emoteRegistryProvider).roomIdForChannel(tab.channel);
+    if (broadcasterId == null || broadcasterId.isEmpty) {
+      return (ok: false, message: 'Waiting for channel room ID…');
+    }
+
+    final res = await ref
+        .read(twitchHelixServiceProvider)
+        .fetchBlockedTerms(account: account, broadcasterId: broadcasterId);
+    if (!res.ok) return (ok: false, message: res.message);
+
+    final current = ref.read(settingsProvider).filters;
+    final existing = List<BanwordEntry>.of(current.banwords);
+    final existingByTwitchId = <String>{
+      for (final b in existing)
+        if (b.twitchTermId != null) b.twitchTermId!,
+    };
+    var added = 0;
+    for (final term in res.terms) {
+      if (existingByTwitchId.contains(term.id)) continue;
+      existing.add(
+        BanwordEntry(
+          id: 'tw_bt_${term.id}',
+          term: term.text,
+          action: BanwordAction.hide,
+          channel: tab.channel.toLowerCase(),
+          twitchTermId: term.id,
+        ),
+      );
+      added++;
+    }
+    ref
+        .read(settingsProvider.notifier)
+        .setFilters(current.copyWith(banwords: existing));
+    return (
+      ok: true,
+      message: 'Synced ${res.terms.length} channel Blocked Terms ($added new).',
+    );
   }
 
   void postSystemNotice({
@@ -1109,7 +1215,9 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
         }
 
       case 'PRIVMSG':
-        final msg = _buildTwitchChatMessage(irc, ch, registry);
+        final rawMsg = _buildTwitchChatMessage(irc, ch, registry);
+        final msg = _applyFilters(rawMsg);
+        if (msg == null) return;
         ref.read(emoteCacheProvider).prefetchMessage(msg);
         tab.recordUser(msg.displayName);
         tab.buffer.enqueue(msg);

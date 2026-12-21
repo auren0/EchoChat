@@ -117,6 +117,7 @@ class ChatMessage {
     this.isDeleted = false,
     this.isFirstMessage = false,
     this.isHighlight = false,
+    this.highlightColor,
     this.isMention = false,
     this.isMod = false,
     this.isSub = false,
@@ -142,6 +143,7 @@ class ChatMessage {
   final bool isDeleted;
   final bool isFirstMessage;
   final bool isHighlight;
+  final Color? highlightColor;
   final bool isMention;
   final bool isMod;
   final bool isSub;
@@ -153,6 +155,10 @@ class ChatMessage {
     SevenTvPaint? paint,
     List<ChatBadge>? badges,
     List<MessageSegment>? segments,
+    String? rawText,
+    bool? isHighlight,
+    Color? highlightColor,
+    bool? isMention,
   }) {
     return ChatMessage(
       id: id,
@@ -161,7 +167,7 @@ class ChatMessage {
       userId: userId,
       username: username,
       displayName: displayName,
-      rawText: rawText,
+      rawText: rawText ?? this.rawText,
       segments: segments ?? this.segments,
       timestamp: timestamp,
       userColor: userColor,
@@ -172,8 +178,9 @@ class ChatMessage {
       isSystem: isSystem,
       isDeleted: isDeleted ?? this.isDeleted,
       isFirstMessage: isFirstMessage,
-      isHighlight: isHighlight,
-      isMention: isMention,
+      isHighlight: isHighlight ?? this.isHighlight,
+      highlightColor: highlightColor ?? this.highlightColor,
+      isMention: isMention ?? this.isMention,
       isMod: isMod,
       isSub: isSub,
       subMonths: subMonths,
