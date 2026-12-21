@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/motion/echochat_motion.dart';
 import '../../l10n/l10n.dart';
 import '../models/chat_message.dart';
+import '../models/chatter_list.dart';
 import '../models/emote.dart';
 import '../models/moderation.dart';
 import '../spike/spike_benchmark_screen.dart';
@@ -19,6 +20,7 @@ import '../widgets/chat_input_bar.dart';
 import '../widgets/chat_message_row.dart';
 import '../widgets/chat_search_bar.dart';
 import '../widgets/chat_view.dart';
+import '../widgets/chatter_list_panel.dart';
 import '../widgets/emote_picker.dart';
 import '../widgets/mod_log_dialog.dart';
 import '../widgets/pinned_message_bar.dart';
@@ -40,6 +42,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final FocusNode _searchFocus = FocusNode();
   bool _showEmotePicker = false;
   bool _showSearch = false;
+  bool _showChatterList = false;
   List<ChatMessage> _searchMatches = const <ChatMessage>[];
   int _searchMatchIndex = 0;
 
@@ -49,6 +52,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       context: context,
       builder: (_) => UserCardDialog(message: message, tab: tab),
     );
+  }
+
+  void _openChatterUserCard(ChatterEntry entry, ChannelTabSession tab) {
+    final recent = tab.buffer.messagesByUser(entry.login, limit: 1);
+    final msg = recent.isNotEmpty
+        ? recent.first
+        : ChatMessage(
+            id: 'chatter_${entry.login}',
+            platform: tab.platform,
+            channel: tab.channel,
+            userId: entry.userId,
+            username: entry.login,
+            displayName: entry.effectiveDisplayName,
+            rawText: '',
+            segments: const <MessageSegment>[],
+            timestamp: entry.lastSeen ?? DateTime.now(),
+            userColor: entry.userColor,
+            isMod: entry.role == ChatterRole.moderator,
+          );
+    _openUserCard(msg, tab);
+  }
+
+  void _toggleChatterList() {
+    if (ref.read(chatSessionProvider).activeTab == null) return;
+    setState(() => _showChatterList = !_showChatterList);
+  }
+
+  void _openChatterList() {
+    if (ref.read(chatSessionProvider).activeTab == null) return;
+    if (!_showChatterList) {
+      setState(() => _showChatterList = true);
+    }
+  }
+
+  void _mentionChatter(ChatterEntry entry) {
+    final text = _inputCtrl.text;
+    final prefix = text.isNotEmpty && !text.endsWith(' ') ? ' ' : '';
+    final next = '$text$prefix@${entry.effectiveDisplayName} ';
+    _inputCtrl.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+  }
+
+  void _copyChatterName(ChatterEntry entry) {
+    Clipboard.setData(ClipboardData(text: entry.effectiveDisplayName));
+    _showToast(context.l10n.copiedToClipboard);
   }
 
   @override
@@ -336,6 +386,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             setState(() => _showEmotePicker = !_showEmotePicker);
           }
         },
+        const SingleActivator(LogicalKeyboardKey.keyL, control: true):
+            _toggleChatterList,
         const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
             ref.read(chatSessionProvider.notifier).selectTabByNumber(1),
         const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
@@ -359,6 +411,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             _closeSearch();
           } else if (_showEmotePicker) {
             setState(() => _showEmotePicker = false);
+          } else if (_showChatterList) {
+            setState(() => _showChatterList = false);
           } else if (session.replyingTo != null) {
             ref.read(chatSessionProvider.notifier).setReplyingTo(null);
           }
@@ -410,6 +464,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 platform: activeTab.platform,
                                 info: activeTab.streamInfo,
                                 modLogCount: session.modLog.length,
+                                chatterListOpen: _showChatterList,
+                                onToggleChatterList: _toggleChatterList,
                                 onOpenModLog: settings.account != null
                                     ? _openModLog
                                     : null,
@@ -471,46 +527,101 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 onClose: _closeSearch,
                               ),
                               Expanded(
-                                child: AnimatedSwitcher(
-                                  duration: EchoChatMotion.fast,
-                                  switchInCurve: EchoChatMotion.curve,
-                                  switchOutCurve: Curves.easeIn,
-                                  child: ChatView(
-                                    key: ValueKey<String>(activeTab.id),
-                                    buffer: activeTab.buffer,
-                                    emoteCache: emoteCache,
-                                    emoteClock: emoteClock,
-                                    fontSize: settings.fontSize,
-                                    emoteScale: settings.emoteScale,
-                                    showTimestamps: settings.showTimestamps,
-                                    timestampFormat: settings.timestampFormat,
-                                    alternatingRows: settings.alternatingRows,
-                                    pauseOnHover: settings.pauseOnHover,
-                                    showBadges: settings.showBadges,
-                                    showReplyThreads: settings.showReplyThreads,
-                                    showModButtons: settings.showModButtons,
-                                    modButtons: modButtons,
-                                    deletedMessageMode:
-                                        settings.deletedMessageMode,
-                                    clearedChatMessageMode:
-                                        settings.clearedChatMessageMode,
-                                    searchQuery: _showSearch
-                                        ? _searchCtrl.text
-                                        : null,
-                                    highlightedMessageId:
-                                        _showSearch && _searchMatches.isNotEmpty
-                                        ? _searchMatches[_searchMatchIndex].id
-                                        : null,
-                                    onUserTap: (msg) =>
-                                        _openUserCard(msg, activeTab),
-                                    onLinkTap: _openLink,
-                                    onModAction: (msg, btn) =>
-                                        _handleModAction(msg, btn, activeTab),
-                                    onReplyTap: (msg) => ref
-                                        .read(chatSessionProvider.notifier)
-                                        .setReplyingTo(msg),
-                                    onCopyMessage: _copyMessage,
-                                  ),
+                                child: Row(
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: AnimatedSwitcher(
+                                        duration: EchoChatMotion.fast,
+                                        switchInCurve: EchoChatMotion.curve,
+                                        switchOutCurve: Curves.easeIn,
+                                        child: ChatView(
+                                          key: ValueKey<String>(activeTab.id),
+                                          buffer: activeTab.buffer,
+                                          emoteCache: emoteCache,
+                                          emoteClock: emoteClock,
+                                          fontSize: settings.fontSize,
+                                          emoteScale: settings.emoteScale,
+                                          showTimestamps:
+                                              settings.showTimestamps,
+                                          timestampFormat:
+                                              settings.timestampFormat,
+                                          alternatingRows:
+                                              settings.alternatingRows,
+                                          pauseOnHover: settings.pauseOnHover,
+                                          showBadges: settings.showBadges,
+                                          showReplyThreads:
+                                              settings.showReplyThreads,
+                                          showModButtons:
+                                              settings.showModButtons,
+                                          modButtons: modButtons,
+                                          deletedMessageMode:
+                                              settings.deletedMessageMode,
+                                          clearedChatMessageMode:
+                                              settings.clearedChatMessageMode,
+                                          searchQuery: _showSearch
+                                              ? _searchCtrl.text
+                                              : null,
+                                          highlightedMessageId:
+                                              _showSearch &&
+                                                  _searchMatches.isNotEmpty
+                                              ? _searchMatches[_searchMatchIndex]
+                                                    .id
+                                              : null,
+                                          onUserTap: (msg) =>
+                                              _openUserCard(msg, activeTab),
+                                          onLinkTap: _openLink,
+                                          onModAction: (msg, btn) =>
+                                              _handleModAction(
+                                                msg,
+                                                btn,
+                                                activeTab,
+                                              ),
+                                          onReplyTap: (msg) => ref
+                                              .read(
+                                                chatSessionProvider.notifier,
+                                              )
+                                              .setReplyingTo(msg),
+                                          onCopyMessage: _copyMessage,
+                                        ),
+                                      ),
+                                    ),
+                                    AnimatedContainer(
+                                      duration: EchoChatMotion.normal,
+                                      curve: EchoChatMotion.curve,
+                                      width: _showChatterList ? 280 : 0,
+                                      child: ClipRect(
+                                        child: OverflowBox(
+                                          alignment: Alignment.topLeft,
+                                          minWidth: 280,
+                                          maxWidth: 280,
+                                          child: AnimatedOpacity(
+                                            duration: EchoChatMotion.fast,
+                                            opacity: _showChatterList ? 1 : 0,
+                                            child: _showChatterList
+                                                ? ChatterListPanel(
+                                                    tab: activeTab,
+                                                    onClose: () => setState(
+                                                      () => _showChatterList =
+                                                          false,
+                                                    ),
+                                                    onSelectUser: (entry) =>
+                                                        _openChatterUserCard(
+                                                          entry,
+                                                          activeTab,
+                                                        ),
+                                                    onMentionUser:
+                                                        _mentionChatter,
+                                                    onCopyUsername:
+                                                        _copyChatterName,
+                                                    onOpenAccountSettings:
+                                                        _openSettings,
+                                                  )
+                                                : const SizedBox.shrink(),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               PollPredictionBanner(
@@ -540,6 +651,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         .sendActiveMessage(
                                           text,
                                           l10n: context.l10n,
+                                          onOpenChatterList: _openChatterList,
                                         ),
                                     onToggleEmotePicker: () => setState(
                                       () =>

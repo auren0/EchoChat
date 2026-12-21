@@ -18,6 +18,7 @@ import '../irc/twitch_irc_client.dart';
 import '../models/badge.dart';
 import '../models/chat_filters.dart';
 import '../models/chat_message.dart';
+import '../models/chatter_list.dart';
 import '../models/emote.dart';
 import '../models/moderation.dart';
 import '../services/emote_registry.dart';
@@ -329,6 +330,7 @@ class ChannelTabSession {
   String? dismissedPinnedMessageId;
   final List<AutoModHeldMessage> heldAutoModMessages = <AutoModHeldMessage>[];
   final LinkedHashSet<String> recentUsers = LinkedHashSet<String>();
+  final RecentChattersIndex recentChatters = RecentChattersIndex();
 
   PinnedMessage? get visiblePinnedMessage {
     final pin = pinnedMessage;
@@ -776,11 +778,21 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
   }
 
   /// Sends a message or executes a slash command in the active tab.
-  bool sendActiveMessage(String text, {AppLocalizations? l10n}) {
+  bool sendActiveMessage(
+    String text, {
+    AppLocalizations? l10n,
+    VoidCallback? onOpenChatterList,
+  }) {
     final tab = state.activeTab;
     if (tab == null) return false;
     final trimmed = text.trim();
     if (trimmed.isEmpty) return false;
+
+    if (trimmed.toLowerCase() == '/chatters' ||
+        trimmed.toLowerCase().startsWith('/chatters ')) {
+      onOpenChatterList?.call();
+      return true;
+    }
 
     if (trimmed.startsWith('/') && l10n != null) {
       // ignore: unawaited_futures
@@ -886,6 +898,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
             ),
     );
     ref.read(emoteCacheProvider).prefetchMessage(localMsg);
+    tab.recentChatters.recordMessage(localMsg, channelLogin: tab.channel);
     tab.buffer.enqueue(localMsg);
     state = state.copyWith(clearReply: true);
     return true;
@@ -899,6 +912,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     if (filtered == null) return;
     ref.read(emoteCacheProvider).prefetchMessage(filtered);
     tab.recordUser(filtered.displayName);
+    tab.recentChatters.recordMessage(filtered, channelLogin: tab.channel);
     tab.buffer.enqueue(filtered);
     _bumpUnreadIfInactive(tab, isMention: filtered.isMention);
   }
@@ -1246,6 +1260,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
         if (msg == null) return;
         ref.read(emoteCacheProvider).prefetchMessage(msg);
         tab.recordUser(msg.displayName);
+        tab.recentChatters.recordMessage(msg, channelLogin: tab.channel);
         tab.buffer.enqueue(msg);
         _bumpUnreadIfInactive(tab, isMention: msg.isMention);
 

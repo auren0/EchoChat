@@ -770,4 +770,80 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get messageLimitLabel => 'Лимит сообщений на вкладку';
+
+  @override
+  String get cmdDescChatters => 'Открыть список зрителей канала';
+
+  @override
+  String get hotkeyChatterList => 'Показать/скрыть список зрителей';
+
+  @override
+  String get chattersTooltip => 'Список зрителей (Ctrl+L)';
+
+  @override
+  String chattersTitle(String channel) {
+    return 'Зрители - $channel';
+  }
+
+  @override
+  String get chattersRefresh => 'Обновить';
+
+  @override
+  String get chattersSearchHint => 'Поиск по нику…';
+
+  @override
+  String chattersUpdatedAt(String time) {
+    return 'Обновлено $time';
+  }
+
+  @override
+  String get chattersLoading => 'Загрузка списка…';
+
+  @override
+  String get chattersEmpty => 'Пока нет активных зрителей.';
+
+  @override
+  String get chattersNoMatches => 'Никого не найдено.';
+
+  @override
+  String get chattersCopyName => 'Копировать ник';
+
+  @override
+  String get chattersMention => 'Упомянуть в чате';
+
+  @override
+  String get chattersRoleBroadcaster => 'Стример';
+
+  @override
+  String get chattersRoleStaff => 'Персонал / Админы';
+
+  @override
+  String get chattersRoleModerators => 'Модераторы';
+
+  @override
+  String get chattersRoleVips => 'VIP';
+
+  @override
+  String get chattersRoleChatters => 'Зрители';
+
+  @override
+  String get chattersFallbackKick =>
+      'Показаны недавние зрители за эту сессию. Kick не предоставляет API полного списка зрителей.';
+
+  @override
+  String get chattersFallbackSignIn =>
+      'Показаны недавние зрители за эту сессию. Войдите в Twitch, чтобы загрузить полный список, если вы модератор канала.';
+
+  @override
+  String get chattersFallbackMissingScope =>
+      'Требуется повторный вход для права moderator:read:chatters. Показаны недавние зрители за сессию.';
+
+  @override
+  String get chattersFallbackNotMod =>
+      'Показаны недавние зрители за эту сессию. Полный список Twitch доступен только стримеру и модераторам.';
+
+  @override
+  String chattersFallbackError(String error) {
+    return 'Не удалось загрузить полный список ($error). Показаны недавние зрители.';
+  }
 }

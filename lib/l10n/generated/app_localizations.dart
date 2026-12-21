@@ -1490,6 +1490,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Message history limit per tab'**
   String get messageLimitLabel;
+
+  /// No description provided for @cmdDescChatters.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the channel chatter list'**
+  String get cmdDescChatters;
+
+  /// No description provided for @hotkeyChatterList.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle chatter list'**
+  String get hotkeyChatterList;
+
+  /// No description provided for @chattersTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Chatter list (Ctrl+L)'**
+  String get chattersTooltip;
+
+  /// No description provided for @chattersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chatters - {channel}'**
+  String chattersTitle(String channel);
+
+  /// No description provided for @chattersRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get chattersRefresh;
+
+  /// No description provided for @chattersSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter chatters…'**
+  String get chattersSearchHint;
+
+  /// No description provided for @chattersUpdatedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {time}'**
+  String chattersUpdatedAt(String time);
+
+  /// No description provided for @chattersLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading chatters…'**
+  String get chattersLoading;
+
+  /// No description provided for @chattersEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No chatters seen yet.'**
+  String get chattersEmpty;
+
+  /// No description provided for @chattersNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching chatters.'**
+  String get chattersNoMatches;
+
+  /// No description provided for @chattersCopyName.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy username'**
+  String get chattersCopyName;
+
+  /// No description provided for @chattersMention.
+  ///
+  /// In en, this message translates to:
+  /// **'Mention in chat'**
+  String get chattersMention;
+
+  /// No description provided for @chattersRoleBroadcaster.
+  ///
+  /// In en, this message translates to:
+  /// **'Broadcaster'**
+  String get chattersRoleBroadcaster;
+
+  /// No description provided for @chattersRoleStaff.
+  ///
+  /// In en, this message translates to:
+  /// **'Staff / Admins'**
+  String get chattersRoleStaff;
+
+  /// No description provided for @chattersRoleModerators.
+  ///
+  /// In en, this message translates to:
+  /// **'Moderators'**
+  String get chattersRoleModerators;
+
+  /// No description provided for @chattersRoleVips.
+  ///
+  /// In en, this message translates to:
+  /// **'VIPs'**
+  String get chattersRoleVips;
+
+  /// No description provided for @chattersRoleChatters.
+  ///
+  /// In en, this message translates to:
+  /// **'Chatters'**
+  String get chattersRoleChatters;
+
+  /// No description provided for @chattersFallbackKick.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing recent chatters from this session. Kick does not provide a full chatter list API.'**
+  String get chattersFallbackKick;
+
+  /// No description provided for @chattersFallbackSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing recent chatters from this session. Sign in to Twitch to load the full list if you moderate this channel.'**
+  String get chattersFallbackSignIn;
+
+  /// No description provided for @chattersFallbackMissingScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-login required for moderator:read:chatters scope. Showing recent chatters from this session.'**
+  String get chattersFallbackMissingScope;
+
+  /// No description provided for @chattersFallbackNotMod.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing recent chatters from this session. Full Twitch chatter list is only available to the broadcaster and moderators.'**
+  String get chattersFallbackNotMod;
+
+  /// No description provided for @chattersFallbackError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load full chatter list ({error}). Showing recent chatters.'**
+  String chattersFallbackError(String error);
 }
 
 class _AppLocalizationsDelegate

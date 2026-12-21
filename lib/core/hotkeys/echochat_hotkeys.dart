@@ -61,6 +61,11 @@ abstract final class EchoChatHotkeys {
       category: l10n.hotkeyCatChat,
     ),
     HotkeyEntry(
+      keys: const <String>['Ctrl', 'L'],
+      label: l10n.hotkeyChatterList,
+      category: l10n.hotkeyCatChat,
+    ),
+    HotkeyEntry(
       keys: const <String>['↑', '↓'],
       label: l10n.hotkeyRecallHistory,
       category: l10n.hotkeyCatChat,

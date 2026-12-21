@@ -39,6 +39,7 @@ class TwitchAuthService {
     'moderator:manage:announcements',
     'moderator:manage:shoutouts',
     'moderator:manage:blocked_terms',
+    'moderator:read:chatters',
     'channel:manage:vips',
     'channel:manage:moderators',
     'channel:manage:raids',

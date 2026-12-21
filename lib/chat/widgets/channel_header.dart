@@ -20,6 +20,8 @@ class ChannelHeader extends StatefulWidget {
     this.onOpenStream,
     this.onOpenModLog,
     this.modLogCount = 0,
+    this.onToggleChatterList,
+    this.chatterListOpen = false,
   });
 
   final String channel;
@@ -28,6 +30,8 @@ class ChannelHeader extends StatefulWidget {
   final VoidCallback? onOpenStream;
   final VoidCallback? onOpenModLog;
   final int modLogCount;
+  final VoidCallback? onToggleChatterList;
+  final bool chatterListOpen;
 
   @override
   State<ChannelHeader> createState() => _ChannelHeaderState();
@@ -232,6 +236,24 @@ class _ChannelHeaderState extends State<ChannelHeader> {
               ],
             ),
           ),
+          if (widget.onToggleChatterList != null) ...<Widget>[
+            const SizedBox(width: 6),
+            IconButton(
+              onPressed: widget.onToggleChatterList,
+              tooltip: l10n.chattersTooltip,
+              style: EchoChatSizing.rowIconButtonStyle(
+                size: EchoChatSizing.compactHeight,
+                radius: EchoChatSizing.compactRadius,
+                backgroundColor: widget.chatterListOpen
+                    ? scheme.primaryContainer
+                    : null,
+                foregroundColor: widget.chatterListOpen
+                    ? scheme.onPrimaryContainer
+                    : null,
+              ),
+              icon: const Icon(FluentIcons.people_20_regular, size: 20),
+            ),
+          ],
           if (widget.onOpenModLog != null &&
               widget.platform == ChatPlatform.twitch) ...<Widget>[
             const SizedBox(width: 6),

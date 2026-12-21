@@ -767,4 +767,80 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get messageLimitLabel => 'Message history limit per tab';
+
+  @override
+  String get cmdDescChatters => 'Open the channel chatter list';
+
+  @override
+  String get hotkeyChatterList => 'Toggle chatter list';
+
+  @override
+  String get chattersTooltip => 'Chatter list (Ctrl+L)';
+
+  @override
+  String chattersTitle(String channel) {
+    return 'Chatters - $channel';
+  }
+
+  @override
+  String get chattersRefresh => 'Refresh';
+
+  @override
+  String get chattersSearchHint => 'Filter chatters…';
+
+  @override
+  String chattersUpdatedAt(String time) {
+    return 'Updated $time';
+  }
+
+  @override
+  String get chattersLoading => 'Loading chatters…';
+
+  @override
+  String get chattersEmpty => 'No chatters seen yet.';
+
+  @override
+  String get chattersNoMatches => 'No matching chatters.';
+
+  @override
+  String get chattersCopyName => 'Copy username';
+
+  @override
+  String get chattersMention => 'Mention in chat';
+
+  @override
+  String get chattersRoleBroadcaster => 'Broadcaster';
+
+  @override
+  String get chattersRoleStaff => 'Staff / Admins';
+
+  @override
+  String get chattersRoleModerators => 'Moderators';
+
+  @override
+  String get chattersRoleVips => 'VIPs';
+
+  @override
+  String get chattersRoleChatters => 'Chatters';
+
+  @override
+  String get chattersFallbackKick =>
+      'Showing recent chatters from this session. Kick does not provide a full chatter list API.';
+
+  @override
+  String get chattersFallbackSignIn =>
+      'Showing recent chatters from this session. Sign in to Twitch to load the full list if you moderate this channel.';
+
+  @override
+  String get chattersFallbackMissingScope =>
+      'Re-login required for moderator:read:chatters scope. Showing recent chatters from this session.';
+
+  @override
+  String get chattersFallbackNotMod =>
+      'Showing recent chatters from this session. Full Twitch chatter list is only available to the broadcaster and moderators.';
+
+  @override
+  String chattersFallbackError(String error) {
+    return 'Could not load full chatter list ($error). Showing recent chatters.';
+  }
 }

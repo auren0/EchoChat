@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/storage/app_storage.dart';
+import '../models/chat_message.dart';
+import '../models/chatter_list.dart';
 
 @immutable
 class ChannelStreamInfo {
@@ -1280,6 +1282,329 @@ class TwitchHelixService {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Fetches channel chatters via official Helix `GET /helix/chat/chatters`.
+  ///
+  /// Paginates up to [maxChatters] (1000 per page) with rate-limit friendliness.
+  /// Returns `unauthorized: true` on HTTP 401/403 so callers can fall back to
+  /// session recent chatters.
+  Future<
+    ({
+      bool ok,
+      bool unauthorized,
+      int statusCode,
+      List<List<HelixChatterRaw>> pages,
+      int? total,
+      bool truncated,
+      String? errorMessage,
+    })
+  >
+  fetchChattersPages({
+    required AuthAccount account,
+    required String broadcasterId,
+    int maxChatters = 5000,
+    int pageSize = 1000,
+    Duration pageDelay = const Duration(milliseconds: 100),
+  }) async {
+    final pages = <List<HelixChatterRaw>>[];
+    final clampedPageSize = pageSize.clamp(1, 1000);
+    String? cursor;
+    int? total;
+    var collected = 0;
+    var truncated = false;
+    var pageCount = 0;
+    const maxPages = 10;
+
+    try {
+      while (pageCount < maxPages && collected < maxChatters) {
+        if (pageCount > 0 && pageDelay > Duration.zero) {
+          await Future<void>.delayed(pageDelay);
+        }
+        final params = <String, String>{
+          'broadcaster_id': broadcasterId,
+          'moderator_id': account.userId,
+          'first': '$clampedPageSize',
+          if (cursor != null && cursor.isNotEmpty) 'after': cursor,
+        };
+        final uri = Uri.https('api.twitch.tv', '/helix/chat/chatters', params);
+        final resp = await _http
+            .get(uri, headers: _headers(account))
+            .timeout(const Duration(seconds: 10));
+
+        if (resp.statusCode == 401 || resp.statusCode == 403) {
+          return (
+            ok: false,
+            unauthorized: true,
+            statusCode: resp.statusCode,
+            pages: const <List<HelixChatterRaw>>[],
+            total: null,
+            truncated: false,
+            errorMessage: _extractError(resp),
+          );
+        }
+        if (resp.statusCode != 200) {
+          return (
+            ok: false,
+            unauthorized: false,
+            statusCode: resp.statusCode,
+            pages: pages,
+            total: total,
+            truncated: truncated,
+            errorMessage: _extractError(resp),
+          );
+        }
+
+        final root = jsonDecode(resp.body) as Map<String, dynamic>;
+        total ??= (root['total'] as num?)?.toInt();
+        final data = root['data'] as List<dynamic>? ?? const <dynamic>[];
+        final page = <HelixChatterRaw>[];
+        for (final item in data) {
+          if (item is! Map<String, dynamic>) continue;
+          final login = item['user_login']?.toString() ?? '';
+          if (login.isEmpty) continue;
+          page.add(
+            HelixChatterRaw(
+              userId: item['user_id']?.toString() ?? '',
+              userLogin: login,
+              userName: item['user_name']?.toString() ?? login,
+            ),
+          );
+        }
+        pages.add(page);
+        collected += page.length;
+        pageCount++;
+
+        final pagination = root['pagination'] as Map<String, dynamic>?;
+        final nextCursor = pagination?['cursor']?.toString();
+        if (nextCursor == null || nextCursor.isEmpty || page.isEmpty) {
+          break;
+        }
+        if (collected >= maxChatters || pageCount >= maxPages) {
+          truncated = true;
+          break;
+        }
+
+        // Respect Twitch Helix rate-limit headers if remaining quota is low.
+        final remaining = int.tryParse(
+          resp.headers['ratelimit-remaining'] ?? '',
+        );
+        if (remaining != null && remaining <= 5) {
+          truncated = true;
+          break;
+        }
+        cursor = nextCursor;
+      }
+
+      return (
+        ok: true,
+        unauthorized: false,
+        statusCode: 200,
+        pages: pages,
+        total: total,
+        truncated: truncated,
+        errorMessage: null,
+      );
+    } catch (e) {
+      return (
+        ok: false,
+        unauthorized: false,
+        statusCode: 0,
+        pages: pages,
+        total: total,
+        truncated: truncated,
+        errorMessage: '$e',
+      );
+    }
+  }
+
+  /// Fetches channel moderator user IDs via Helix `GET /helix/moderation/moderators`.
+  /// Requires broadcaster token with `moderation:read` or `channel:manage:moderators`.
+  Future<Set<String>> fetchModeratorIds({
+    required AuthAccount account,
+    required String broadcasterId,
+    int maxPages = 5,
+  }) async {
+    return _fetchRoleUserIds(
+      path: '/helix/moderation/moderators',
+      account: account,
+      broadcasterId: broadcasterId,
+      maxPages: maxPages,
+    );
+  }
+
+  /// Fetches channel VIP user IDs via Helix `GET /helix/channels/vips`.
+  /// Requires broadcaster token with `channel:read:vips` or `channel:manage:vips`.
+  Future<Set<String>> fetchVipIds({
+    required AuthAccount account,
+    required String broadcasterId,
+    int maxPages = 5,
+  }) async {
+    return _fetchRoleUserIds(
+      path: '/helix/channels/vips',
+      account: account,
+      broadcasterId: broadcasterId,
+      maxPages: maxPages,
+    );
+  }
+
+  Future<Set<String>> _fetchRoleUserIds({
+    required String path,
+    required AuthAccount account,
+    required String broadcasterId,
+    int maxPages = 5,
+  }) async {
+    final ids = <String>{};
+    String? cursor;
+    var page = 0;
+    try {
+      while (page < maxPages) {
+        final params = <String, String>{
+          'broadcaster_id': broadcasterId,
+          'first': '100',
+          if (cursor != null && cursor.isNotEmpty) 'after': cursor,
+        };
+        final uri = Uri.https('api.twitch.tv', path, params);
+        final resp = await _http
+            .get(uri, headers: _headers(account))
+            .timeout(const Duration(seconds: 8));
+        if (resp.statusCode != 200) break;
+        final root = jsonDecode(resp.body) as Map<String, dynamic>;
+        final data = root['data'] as List<dynamic>? ?? const <dynamic>[];
+        for (final item in data) {
+          if (item is! Map<String, dynamic>) continue;
+          final uid = item['user_id']?.toString() ?? '';
+          if (uid.isNotEmpty) ids.add(uid);
+        }
+        final pagination = root['pagination'] as Map<String, dynamic>?;
+        final nextCursor = pagination?['cursor']?.toString();
+        if (nextCursor == null || nextCursor.isEmpty || data.isEmpty) break;
+        cursor = nextCursor;
+        page++;
+      }
+    } catch (_) {}
+    return ids;
+  }
+
+  /// High-level loader for the Chatter List panel with automatic fallback to
+  /// session recent chatters when Helix is unavailable, unauthorized, or on Kick.
+  Future<ChatterListSnapshot> fetchChatterListSnapshot({
+    required ChatPlatform platform,
+    required String channelLogin,
+    required RecentChattersIndex recentIndex,
+    String? broadcasterId,
+    AuthAccount? account,
+    int maxChatters = 5000,
+    Duration pageDelay = const Duration(milliseconds: 100),
+  }) async {
+    final now = DateTime.now();
+
+    ChatterListSnapshot fallback(
+      ChatterFallbackReason reason, {
+      String? errorMessage,
+    }) {
+      return ChatterListSnapshot(
+        entries: recentIndex.snapshotEntries(),
+        source: ChatterListSource.recentFallback,
+        fallbackReason: reason,
+        updatedAt: now,
+        errorMessage: errorMessage,
+      );
+    }
+
+    if (platform == ChatPlatform.kick) {
+      return fallback(ChatterFallbackReason.kickPlatform);
+    }
+    if (account == null || account.userId.isEmpty) {
+      return fallback(ChatterFallbackReason.notSignedIn);
+    }
+    if (account.scopes.isNotEmpty &&
+        !account.hasScope('moderator:read:chatters')) {
+      return fallback(ChatterFallbackReason.missingScope);
+    }
+
+    var resolvedBroadcasterId = broadcasterId;
+    if (resolvedBroadcasterId == null || resolvedBroadcasterId.isEmpty) {
+      resolvedBroadcasterId = await resolveUserId(
+        login: channelLogin,
+        account: account,
+      );
+    }
+    if (resolvedBroadcasterId == null || resolvedBroadcasterId.isEmpty) {
+      return fallback(
+        ChatterFallbackReason.error,
+        errorMessage: 'Could not resolve channel ID.',
+      );
+    }
+
+    final res = await fetchChattersPages(
+      account: account,
+      broadcasterId: resolvedBroadcasterId,
+      maxChatters: maxChatters,
+      pageDelay: pageDelay,
+    );
+
+    if (res.unauthorized) {
+      return fallback(ChatterFallbackReason.notModerator);
+    }
+    if (!res.ok) {
+      return fallback(
+        ChatterFallbackReason.error,
+        errorMessage: res.errorMessage,
+      );
+    }
+
+    // Fetch moderator & VIP lists only when the signed-in user is the broadcaster
+    // and holds the relevant scopes (Helix restricts these endpoints to broadcaster).
+    var modIds = const <String>{};
+    var vipIds = const <String>{};
+    final isBroadcaster = account.userId == resolvedBroadcasterId;
+    if (isBroadcaster) {
+      final canReadMods =
+          account.scopes.isEmpty ||
+          account.hasScope('moderation:read') ||
+          account.hasScope('channel:manage:moderators');
+      final canReadVips =
+          account.scopes.isEmpty ||
+          account.hasScope('channel:read:vips') ||
+          account.hasScope('channel:manage:vips');
+
+      final roleFutures = <Future<Set<String>>>[
+        canReadMods
+            ? fetchModeratorIds(
+                account: account,
+                broadcasterId: resolvedBroadcasterId,
+              )
+            : Future<Set<String>>.value(const <String>{}),
+        canReadVips
+            ? fetchVipIds(
+                account: account,
+                broadcasterId: resolvedBroadcasterId,
+              )
+            : Future<Set<String>>.value(const <String>{}),
+      ];
+      final roleResults = await Future.wait<Set<String>>(roleFutures);
+      modIds = roleResults[0];
+      vipIds = roleResults[1];
+    }
+
+    final merged = mergeHelixChattersPages(
+      pages: res.pages,
+      channelLogin: channelLogin,
+      broadcasterId: resolvedBroadcasterId,
+      moderatorIds: modIds,
+      vipIds: vipIds,
+      recentIndex: recentIndex,
+      maxEntries: maxChatters,
+    );
+
+    return ChatterListSnapshot(
+      entries: merged,
+      source: ChatterListSource.helix,
+      updatedAt: DateTime.now(),
+      totalReported: res.total,
+      truncated: res.truncated,
+    );
   }
 
   String _extractError(http.Response resp) {

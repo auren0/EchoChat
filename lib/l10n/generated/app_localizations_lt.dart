@@ -778,4 +778,80 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get messageLimitLabel => 'Žinučių istorijos riba skirtukui';
+
+  @override
+  String get cmdDescChatters => 'Atidaryti kanalo žiūrovų sąrašą';
+
+  @override
+  String get hotkeyChatterList => 'Rodyti/slėpti žiūrovų sąrašą';
+
+  @override
+  String get chattersTooltip => 'Žiūrovų sąrašas (Ctrl+L)';
+
+  @override
+  String chattersTitle(String channel) {
+    return 'Žiūrovai - $channel';
+  }
+
+  @override
+  String get chattersRefresh => 'Atnaujinti';
+
+  @override
+  String get chattersSearchHint => 'Filtruoti žiūrovus…';
+
+  @override
+  String chattersUpdatedAt(String time) {
+    return 'Atnaujinta $time';
+  }
+
+  @override
+  String get chattersLoading => 'Kraunamas sąrašas…';
+
+  @override
+  String get chattersEmpty => 'Dar nematyti jokie žiūrovai.';
+
+  @override
+  String get chattersNoMatches => 'Atitikmenų nerasta.';
+
+  @override
+  String get chattersCopyName => 'Kopijuoti vardą';
+
+  @override
+  String get chattersMention => 'Paminėti pokalbyje';
+
+  @override
+  String get chattersRoleBroadcaster => 'Transliuotojas';
+
+  @override
+  String get chattersRoleStaff => 'Personalas / Adminai';
+
+  @override
+  String get chattersRoleModerators => 'Moderatoriai';
+
+  @override
+  String get chattersRoleVips => 'VIP';
+
+  @override
+  String get chattersRoleChatters => 'Žiūrovai';
+
+  @override
+  String get chattersFallbackKick =>
+      'Rodomi paskutiniai šios sesijos žiūrovai. Kick neteikia pilno žiūrovų sąrašo API.';
+
+  @override
+  String get chattersFallbackSignIn =>
+      'Rodomi paskutiniai šios sesijos žiūrovai. Prisijunkite prie Twitch, kad matytumėte pilną sąrašą, jei moderuojate šį kanalą.';
+
+  @override
+  String get chattersFallbackMissingScope =>
+      'Reikia prisijungti iš naujo dėl moderator:read:chatters leidimo. Rodomi paskutiniai sesijos žiūrovai.';
+
+  @override
+  String get chattersFallbackNotMod =>
+      'Rodomi paskutiniai šios sesijos žiūrovai. Pilnas Twitch žiūrovų sąrašas prieinamas tik transliuotojui ir moderatoriams.';
+
+  @override
+  String chattersFallbackError(String error) {
+    return 'Nepavyko įkelti pilno sąrašo ($error). Rodomi paskutiniai žiūrovai.';
+  }
 }

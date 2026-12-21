@@ -193,6 +193,11 @@ abstract final class SlashCommandService {
       description: (l) => l.cmdDescMe,
     ),
     SlashCommandSpec(
+      name: 'chatters',
+      usage: '/chatters',
+      description: (l) => l.cmdDescChatters,
+    ),
+    SlashCommandSpec(
       name: 'block',
       usage: '/block <user>',
       description: (l) => l.cmdDescBlock,
