@@ -313,39 +313,54 @@ class ChatMessageRow extends StatelessWidget {
 
     // 5. Message segments (words + inline emotes + mentions + links)
     final actionTextColor = message.isAction ? nameColor : baseTextColor;
+    final segmentTextStyle = message.isAction
+        ? baseStyle.copyWith(color: actionTextColor)
+        : baseStyle;
+    final mentionSelfStyle = baseStyle.copyWith(
+      fontWeight: FontWeight.w600,
+      color: scheme.primary,
+    );
+    final mentionOtherStyle = baseStyle.copyWith(
+      fontWeight: FontWeight.w600,
+      color: scheme.secondary,
+    );
+    final linkStyle = baseStyle.copyWith(
+      color: scheme.primary,
+      decoration: TextDecoration.underline,
+    );
+
+    StringBuffer? pendingText;
+    void flushPendingText() {
+      if (pendingText == null || pendingText!.isEmpty) return;
+      spans.add(TextSpan(text: pendingText.toString(), style: segmentTextStyle));
+      pendingText = null;
+    }
+
     for (final seg in message.segments) {
       switch (seg) {
         case TextSegment(:final text):
-          spans.add(
-            TextSpan(
-              text: text,
-              style: baseStyle.copyWith(color: actionTextColor),
-            ),
-          );
+          (pendingText ??= StringBuffer()).write(text);
         case MentionSegment(:final text, :final isSelf):
+          flushPendingText();
           spans.add(
             TextSpan(
               text: text,
-              style: baseStyle.copyWith(
-                fontWeight: FontWeight.w600,
-                color: isSelf ? scheme.primary : scheme.secondary,
-              ),
+              style: isSelf ? mentionSelfStyle : mentionOtherStyle,
             ),
           );
         case LinkSegment(:final url):
+          flushPendingText();
           spans.add(
             TextSpan(
               text: url,
-              style: baseStyle.copyWith(
-                color: scheme.primary,
-                decoration: TextDecoration.underline,
-              ),
+              style: linkStyle,
               recognizer: onLinkTap == null
                   ? null
                   : (TapGestureRecognizer()..onTap = () => onLinkTap!(url)),
             ),
           );
         case EmoteSegment(:final emote, :final overlays, :final effects):
+          flushPendingText();
           final copyName = overlays.isEmpty
               ? emote.code
               : '${emote.code} ${overlays.map((o) => o.code).join(' ')}';
@@ -368,6 +383,7 @@ class ChatMessageRow extends StatelessWidget {
           );
       }
     }
+    flushPendingText();
 
     // 6. Compact moderation status label ("deleted", "banned", "timed out 10m")
     if (removal != MessageRemovalKind.none) {
@@ -501,32 +517,36 @@ class ChatMessageRow extends StatelessWidget {
       );
     }
 
-    final rowBody = Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: onSecondaryMessagePointerDown == null
-          ? null
-          : (event) {
-              if (event.buttons == kSecondaryMouseButton) {
-                onSecondaryMessagePointerDown!(message);
-              }
-            },
-      child: Container(
+    final Color? leftAccent = message.isFirstMessage
+        ? scheme.tertiary
+        : message.highlightColor ?? (message.isHighlight ? scheme.primary : null);
+
+    Widget rowBody = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: content,
+    );
+    if (leftAccent != null) {
+      rowBody = DecoratedBox(
         decoration: BoxDecoration(
           color: bg,
-          border: message.isFirstMessage
-              ? Border(left: BorderSide(color: scheme.tertiary, width: 3))
-              : message.highlightColor != null
-              ? Border(
-                  left: BorderSide(color: message.highlightColor!, width: 3),
-                )
-              : message.isHighlight
-              ? Border(left: BorderSide(color: scheme.primary, width: 3))
-              : null,
+          border: Border(left: BorderSide(color: leftAccent, width: 3)),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: content,
-      ),
-    );
+        child: rowBody,
+      );
+    } else if (bg != Colors.transparent) {
+      rowBody = ColoredBox(color: bg, child: rowBody);
+    }
+    if (onSecondaryMessagePointerDown != null) {
+      rowBody = Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (event) {
+          if (event.buttons == kSecondaryMouseButton) {
+            onSecondaryMessagePointerDown!(message);
+          }
+        },
+        child: rowBody,
+      );
+    }
 
     final hasHoverActions =
         !message.isSystem &&
@@ -691,10 +711,11 @@ class _HoverableMessageRow extends StatefulWidget {
 }
 
 class _HoverableMessageRowState extends State<_HoverableMessageRow> {
-  final LayerLink _layerLink = LayerLink();
   final OverlayPortalController _overlayController = OverlayPortalController();
   bool _rowHovered = false;
   bool _toolbarHovered = false;
+  Rect _rowOverlayRect = Rect.zero;
+  Size _overlaySize = Size.zero;
   bool _placeAbove = true;
   Timer? _hideTimer;
 
@@ -704,16 +725,26 @@ class _HoverableMessageRowState extends State<_HoverableMessageRow> {
     super.dispose();
   }
 
+  void _updateRowRect() {
+    final rowBox = context.findRenderObject() as RenderBox?;
+    final overlay = Overlay.maybeOf(context);
+    final overlayBox = overlay?.context.findRenderObject() as RenderBox?;
+    if (rowBox == null ||
+        !rowBox.hasSize ||
+        overlayBox == null ||
+        !overlayBox.hasSize) {
+      return;
+    }
+    final topLeft = rowBox.localToGlobal(Offset.zero, ancestor: overlayBox);
+    _rowOverlayRect = topLeft & rowBox.size;
+    _overlaySize = overlayBox.size;
+    _placeAbove = _rowOverlayRect.top >= 34.0;
+  }
+
   void _onRowEnter() {
     _hideTimer?.cancel();
     _rowHovered = true;
-    final box = context.findRenderObject() as RenderBox?;
-    if (box != null && box.hasSize) {
-      final topLeft = box.localToGlobal(Offset.zero);
-      _placeAbove = topLeft.dy >= 34.0;
-    } else {
-      _placeAbove = true;
-    }
+    _updateRowRect();
     if (!_overlayController.isShowing) {
       _overlayController.show();
     }
@@ -766,123 +797,119 @@ class _HoverableMessageRowState extends State<_HoverableMessageRow> {
     final l10n = context.l10n;
     const btnSize = 24.0;
     const btnRadius = 6.0;
+    final rightInset = (_overlaySize.width - _rowOverlayRect.right + 8.0).clamp(
+      4.0,
+      double.infinity,
+    );
 
     return Positioned(
-      left: 0,
-      top: 0,
-      child: CompositedTransformFollower(
-        link: _layerLink,
-        showWhenUnlinked: false,
-        targetAnchor: _placeAbove ? Alignment.topRight : Alignment.bottomRight,
-        followerAnchor: _placeAbove ? Alignment.bottomRight : Alignment.topRight,
-        offset: _placeAbove ? const Offset(-8, 2) : const Offset(-8, -2),
-        child: SelectionContainer.disabled(
-          child: MouseRegion(
-            onEnter: (_) => _onToolbarEnter(),
-            onExit: (_) => _onToolbarExit(),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: 0.0, end: 1.0),
-              duration: const Duration(milliseconds: 110),
-              curve: Curves.easeOutCubic,
-              builder: (context, t, child) {
-                return Opacity(
-                  opacity: t,
-                  child: Transform.scale(
-                    scale: 0.94 + 0.06 * t,
-                    alignment: _placeAbove
-                        ? Alignment.bottomRight
-                        : Alignment.topRight,
-                    child: child,
+      right: rightInset,
+      top: _placeAbove ? null : _rowOverlayRect.bottom - 2.0,
+      bottom: _placeAbove
+          ? (_overlaySize.height - _rowOverlayRect.top - 2.0).clamp(
+              4.0,
+              double.infinity,
+            )
+          : null,
+      child: SelectionContainer.disabled(
+        child: MouseRegion(
+          onEnter: (_) => _onToolbarEnter(),
+          onExit: (_) => _onToolbarExit(),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0.0, end: 1.0),
+            duration: const Duration(milliseconds: 110),
+            curve: Curves.easeOutCubic,
+            builder: (context, t, child) {
+              return Opacity(
+                opacity: t,
+                child: Transform.scale(
+                  scale: 0.94 + 0.06 * t,
+                  alignment: _placeAbove
+                      ? Alignment.bottomRight
+                      : Alignment.topRight,
+                  child: child,
+                ),
+              );
+            },
+            child: Material(
+              key: const ValueKey<String>('hover-mod-toolbar'),
+              elevation: 3,
+              shadowColor: Colors.black.withValues(alpha: 0.35),
+              color: scheme.surfaceContainerHigh.withValues(alpha: 0.98),
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.5),
                   ),
-                );
-              },
-              child: Material(
-                key: const ValueKey<String>('hover-mod-toolbar'),
-                elevation: 3,
-                shadowColor: Colors.black.withValues(alpha: 0.35),
-                color: scheme.surfaceContainerHigh.withValues(alpha: 0.98),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 3,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: scheme.outlineVariant.withValues(alpha: 0.5),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      if (widget.showModActions) ...<Widget>[
-                        for (final btn in widget.modButtons)
-                          IconButton(
-                            onPressed: () => _triggerMod(btn),
-                            tooltip: btn.type == ModActionType.timeout
-                                ? '${btn.label} (${l10n.shiftLongerTimeoutHint})'
-                                : btn.label,
-                            style: EchoChatSizing.rowIconButtonStyle(
-                              size: btnSize,
-                              radius: btnRadius,
-                              foregroundColor: btn.type == ModActionType.ban
-                                  ? scheme.error
-                                  : scheme.onSurfaceVariant,
-                            ),
-                            icon: Icon(btn.icon, size: 14),
-                          ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (widget.showModActions) ...<Widget>[
+                      for (final btn in widget.modButtons)
                         IconButton(
-                          onPressed: () => _triggerMod(
-                            const ModActionButton(
-                              label: 'Unban',
-                              icon: FluentIcons.arrow_undo_20_regular,
-                              type: ModActionType.unban,
-                            ),
-                          ),
-                          tooltip: l10n.unbanTooltip,
+                          onPressed: () => _triggerMod(btn),
+                          tooltip: btn.type == ModActionType.timeout
+                              ? '${btn.label} (${l10n.shiftLongerTimeoutHint})'
+                              : btn.label,
                           style: EchoChatSizing.rowIconButtonStyle(
                             size: btnSize,
                             radius: btnRadius,
-                            foregroundColor: scheme.onSurfaceVariant,
+                            foregroundColor: btn.type == ModActionType.ban
+                                ? scheme.error
+                                : scheme.onSurfaceVariant,
                           ),
-                          icon: const Icon(
-                            FluentIcons.arrow_undo_20_regular,
-                            size: 15,
+                          icon: Icon(btn.icon, size: 14),
+                        ),
+                      IconButton(
+                        onPressed: () => _triggerMod(
+                          const ModActionButton(
+                            label: 'Unban',
+                            icon: FluentIcons.arrow_undo_20_regular,
+                            type: ModActionType.unban,
                           ),
                         ),
-                      ],
-                      if (widget.onReplyTap != null)
-                        IconButton(
-                          onPressed: () => widget.onReplyTap!(widget.message),
-                          tooltip: l10n.replyTooltip,
-                          style: EchoChatSizing.rowIconButtonStyle(
-                            size: btnSize,
-                            radius: btnRadius,
-                            foregroundColor: scheme.onSurfaceVariant,
-                          ),
-                          icon: const Icon(
-                            FluentIcons.arrow_reply_20_regular,
-                            size: 15,
-                          ),
+                        tooltip: l10n.unbanTooltip,
+                        style: EchoChatSizing.rowIconButtonStyle(
+                          size: btnSize,
+                          radius: btnRadius,
+                          foregroundColor: scheme.onSurfaceVariant,
                         ),
-                      if (widget.onCopyMessage != null)
-                        IconButton(
-                          onPressed: () =>
-                              widget.onCopyMessage!(widget.message),
-                          tooltip: l10n.copyMessageTooltip,
-                          style: EchoChatSizing.rowIconButtonStyle(
-                            size: btnSize,
-                            radius: btnRadius,
-                            foregroundColor: scheme.onSurfaceVariant,
-                          ),
-                          icon: const Icon(
-                            FluentIcons.copy_20_regular,
-                            size: 15,
-                          ),
+                        icon: const Icon(
+                          FluentIcons.arrow_undo_20_regular,
+                          size: 15,
                         ),
+                      ),
                     ],
-                  ),
+                    if (widget.onReplyTap != null)
+                      IconButton(
+                        onPressed: () => widget.onReplyTap!(widget.message),
+                        tooltip: l10n.replyTooltip,
+                        style: EchoChatSizing.rowIconButtonStyle(
+                          size: btnSize,
+                          radius: btnRadius,
+                          foregroundColor: scheme.onSurfaceVariant,
+                        ),
+                        icon: const Icon(
+                          FluentIcons.arrow_reply_20_regular,
+                          size: 15,
+                        ),
+                      ),
+                    if (widget.onCopyMessage != null)
+                      IconButton(
+                        onPressed: () => widget.onCopyMessage!(widget.message),
+                        tooltip: l10n.copyMessageTooltip,
+                        style: EchoChatSizing.rowIconButtonStyle(
+                          size: btnSize,
+                          radius: btnRadius,
+                          foregroundColor: scheme.onSurfaceVariant,
+                        ),
+                        icon: const Icon(FluentIcons.copy_20_regular, size: 15),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -900,13 +927,10 @@ class _HoverableMessageRowState extends State<_HoverableMessageRow> {
     return OverlayPortal(
       controller: _overlayController,
       overlayChildBuilder: _buildFloatingToolbar,
-      child: CompositedTransformTarget(
-        link: _layerLink,
-        child: MouseRegion(
-          onEnter: (_) => _onRowEnter(),
-          onExit: (_) => _onRowExit(),
-          child: widget.child,
-        ),
+      child: MouseRegion(
+        onEnter: (_) => _onRowEnter(),
+        onExit: (_) => _onRowExit(),
+        child: widget.child,
       ),
     );
   }

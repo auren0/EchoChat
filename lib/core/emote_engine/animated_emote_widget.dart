@@ -136,7 +136,7 @@ class RenderAnimatedEmote extends RenderBox {
   int _lastOverlayHash = -1;
   int _lastElapsedMs = 0;
 
-  static final Paint _basePaint = Paint()..filterQuality = FilterQuality.medium;
+  static final Paint _basePaint = Paint()..filterQuality = FilterQuality.low;
 
   static const ColorFilter _cursedFilter = ColorFilter.matrix(<double>[
     0.35, 0.59, 0.11, 0, -25,
