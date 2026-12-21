@@ -262,49 +262,37 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                         ),
                         _sectionDivider(scheme),
 
-                        // Language row
-                        Row(
-                          children: <Widget>[
-                            _SettingRowLabel(label: l10n.languageLabel),
-                            const Spacer(),
-                            DropdownButtonHideUnderline(
-                              child: Container(
-                                height: EchoChatSizing.controlHeight,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: scheme.surfaceContainerHigh,
-                                  borderRadius: BorderRadius.circular(
-                                    EchoChatSizing.controlRadius,
-                                  ),
-                                  border: Border.all(
-                                    color: scheme.outlineVariant.withValues(
-                                      alpha: 0.4,
-                                    ),
-                                  ),
-                                ),
-                                child: DropdownButton<String?>(
-                                  value: settings.localeCode,
-                                  borderRadius: BorderRadius.circular(12),
-                                  isDense: true,
-                                  items: <DropdownMenuItem<String?>>[
-                                    for (final opt in echoChatLanguageOptions)
-                                      DropdownMenuItem<String?>(
-                                        value: opt.code,
-                                        child: Text(
-                                          opt.code == null
-                                              ? l10n.languageSystem
-                                              : opt.nativeName,
-                                          style: const TextStyle(fontSize: 13),
-                                        ),
-                                      ),
-                                  ],
-                                  onChanged: notifier.setLocaleCode,
-                                ),
+                        // Language picker — inline rounded card with ChoiceChips
+                        _SettingRowLabel(label: l10n.languageLabel),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHigh.withValues(
+                              alpha: 0.55,
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: scheme.outlineVariant.withValues(
+                                alpha: 0.35,
                               ),
                             ),
-                          ],
+                          ),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: <Widget>[
+                              for (final opt in echoChatLanguageOptions)
+                                _AnimatedLanguageChip(
+                                  label: opt.code == null
+                                      ? l10n.languageSystem
+                                      : opt.nativeName,
+                                  selected: settings.localeCode == opt.code,
+                                  onSelected: () =>
+                                      notifier.setLocaleCode(opt.code),
+                                ),
+                            ],
+                          ),
                         ),
                         _sectionDivider(scheme),
 
@@ -1165,4 +1153,58 @@ class _TwitchGlyphPainter extends CustomPainter {
   @override
   bool shouldRepaint(_TwitchGlyphPainter oldDelegate) =>
       oldDelegate.color != color;
+}
+
+class _AnimatedLanguageChip extends StatelessWidget {
+  const _AnimatedLanguageChip({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ext = context.echoChatTheme;
+
+    return AnimatedScale(
+      scale: selected ? 1.02 : 1.0,
+      duration: ext.motionFast,
+      curve: ext.motionCurve,
+      child: ChoiceChip(
+        label: AnimatedDefaultTextStyle(
+          duration: ext.motionFast,
+          curve: ext.motionCurve,
+          style: TextStyle(
+            fontFamily: EchoChatTheme.fontFamily,
+            fontSize: 12.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected
+                ? scheme.onSecondaryContainer
+                : scheme.onSurfaceVariant,
+          ),
+          child: Text(label),
+        ),
+        selected: selected,
+        showCheckmark: true,
+        checkmarkColor: scheme.onSecondaryContainer,
+        selectedColor: scheme.secondaryContainer,
+        backgroundColor: scheme.surfaceContainerLow,
+        side: BorderSide(
+          color: selected
+              ? scheme.primary.withValues(alpha: 0.55)
+              : scheme.outlineVariant.withValues(alpha: 0.35),
+          width: selected ? 1.3 : 1.0,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+        onSelected: (_) => onSelected(),
+      ),
+    );
+  }
 }

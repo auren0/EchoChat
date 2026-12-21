@@ -197,6 +197,14 @@ void main() {
     // Client ID field is hidden until Advanced is expanded.
     expect(find.text('Twitch Client ID (optional override)'), findsNothing);
 
+    // Inline language ChoiceChips (no DropdownButton popup).
+    expect(find.byType(DropdownButton<String?>), findsNothing);
+    expect(find.byType(ChoiceChip), findsNWidgets(5));
+    expect(find.widgetWithText(ChoiceChip, 'English'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'Русский'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'Українська'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'Lietuvių'), findsOneWidget);
+
     // Permanent rule check: no ListTile uses contentPadding == EdgeInsets.zero.
     for (final widget in tester.widgetList<ListTile>(find.byType(ListTile))) {
       expect(widget.contentPadding, isNot(EdgeInsets.zero));
