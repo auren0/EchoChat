@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
 import '../../core/motion/echochat_motion.dart';
+import '../../core/storage/app_storage.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
@@ -23,10 +24,12 @@ class ChatView extends StatefulWidget {
     this.pauseOnHover = true,
     this.showModButtons = false,
     this.modButtons = const <ModActionButton>[],
+    this.deletedMessageMode = DeletedMessageMode.strikeThrough,
     this.onUserTap,
     this.onLinkTap,
     this.onModAction,
     this.onReplyTap,
+    this.onCopyMessage,
     this.searchQuery,
     this.highlightedMessageId,
   });
@@ -40,10 +43,12 @@ class ChatView extends StatefulWidget {
   final bool pauseOnHover;
   final bool showModButtons;
   final List<ModActionButton> modButtons;
+  final DeletedMessageMode deletedMessageMode;
   final UserTapCallback? onUserTap;
   final LinkTapCallback? onLinkTap;
   final ModActionCallback? onModAction;
   final ReplyTapCallback? onReplyTap;
+  final CopyMessageCallback? onCopyMessage;
   final String? searchQuery;
   final String? highlightedMessageId;
 
@@ -224,11 +229,13 @@ class _ChatViewState extends State<ChatView> {
                         alternatingRows: widget.alternatingRows,
                         showModButtons: widget.showModButtons,
                         modButtons: widget.modButtons,
+                        deletedMessageMode: widget.deletedMessageMode,
                         isSearchFocused: isSearchFocused,
                         onUserTap: widget.onUserTap,
                         onLinkTap: widget.onLinkTap,
                         onModAction: widget.onModAction,
                         onReplyTap: widget.onReplyTap,
+                        onCopyMessage: widget.onCopyMessage,
                       );
                       return RepaintBoundary(
                         key: ValueKey<int>(absIdx),
@@ -325,11 +332,13 @@ class _MemoizedChatRow extends StatefulWidget {
     required this.alternatingRows,
     required this.showModButtons,
     required this.modButtons,
+    this.deletedMessageMode = DeletedMessageMode.strikeThrough,
     this.isSearchFocused = false,
     this.onUserTap,
     this.onLinkTap,
     this.onModAction,
     this.onReplyTap,
+    this.onCopyMessage,
   });
 
   final ChatMessage message;
@@ -341,11 +350,13 @@ class _MemoizedChatRow extends StatefulWidget {
   final bool alternatingRows;
   final bool showModButtons;
   final List<ModActionButton> modButtons;
+  final DeletedMessageMode deletedMessageMode;
   final bool isSearchFocused;
   final UserTapCallback? onUserTap;
   final LinkTapCallback? onLinkTap;
   final ModActionCallback? onModAction;
   final ReplyTapCallback? onReplyTap;
+  final CopyMessageCallback? onCopyMessage;
 
   @override
   State<_MemoizedChatRow> createState() => _MemoizedChatRowState();
@@ -364,6 +375,7 @@ class _MemoizedChatRowState extends State<_MemoizedChatRow> {
         oldWidget.showTimestamps != widget.showTimestamps ||
         oldWidget.alternatingRows != widget.alternatingRows ||
         oldWidget.showModButtons != widget.showModButtons ||
+        oldWidget.deletedMessageMode != widget.deletedMessageMode ||
         oldWidget.isSearchFocused != widget.isSearchFocused ||
         !identical(oldWidget.modButtons, widget.modButtons)) {
       _cached = null;
@@ -387,11 +399,13 @@ class _MemoizedChatRowState extends State<_MemoizedChatRow> {
       alternatingRows: widget.alternatingRows,
       showModButtons: widget.showModButtons,
       modButtons: widget.modButtons,
+      deletedMessageMode: widget.deletedMessageMode,
       isSearchFocused: widget.isSearchFocused,
       onUserTap: widget.onUserTap,
       onLinkTap: widget.onLinkTap,
       onModAction: widget.onModAction,
       onReplyTap: widget.onReplyTap,
+      onCopyMessage: widget.onCopyMessage,
     );
   }
 }

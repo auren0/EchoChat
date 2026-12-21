@@ -26,15 +26,33 @@ class TwitchAuthService {
   }
 
   static const String redirectUri = 'http://localhost:3000';
+
+  /// Minimal set of Twitch OAuth scopes actually required by EchoChat features
+  /// (chat, moderation, AutoMod, slash commands, blocked terms, polls/predictions).
   static const List<String> scopes = <String>[
     'chat:read',
     'chat:edit',
     'moderator:manage:banned_users',
     'moderator:manage:chat_messages',
+    'moderator:manage:automod',
+    'moderator:manage:chat_settings',
+    'moderator:manage:announcements',
+    'moderator:manage:shoutouts',
+    'moderator:manage:blocked_terms',
+    'channel:manage:vips',
+    'channel:manage:moderators',
+    'channel:manage:raids',
+    'channel:manage:broadcast',
     'channel:read:polls',
     'channel:read:predictions',
-    'channel:manage:polls',
-    'channel:manage:predictions',
+    'user:manage:blocked_users',
+  ];
+
+  /// Scopes checked for the core moderation experience.
+  static const List<String> moderationScopes = <String>[
+    'moderator:manage:banned_users',
+    'moderator:manage:chat_messages',
+    'moderator:manage:automod',
   ];
 
   final http.Client _http;
@@ -168,6 +186,10 @@ class TwitchAuthService {
     final login = (data['login'] as String?)?.toLowerCase() ?? '';
     final userId = (data['user_id'] as String?) ?? '';
     final clientId = (data['client_id'] as String?) ?? '';
+    final rawScopes = data['scopes'] as List<dynamic>?;
+    final grantedScopes =
+        rawScopes?.whereType<String>().toList(growable: false) ??
+        const <String>[];
     if (login.isEmpty) {
       throw StateError('Token validation did not return a Twitch username.');
     }
@@ -227,6 +249,7 @@ class TwitchAuthService {
       login: login,
       displayName: displayName,
       avatarUrl: avatarUrl,
+      scopes: grantedScopes,
     );
   }
 

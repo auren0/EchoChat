@@ -17,12 +17,16 @@ class ChannelHeader extends StatefulWidget {
     required this.platform,
     this.info,
     this.onOpenStream,
+    this.onOpenModLog,
+    this.modLogCount = 0,
   });
 
   final String channel;
   final ChatPlatform platform;
   final ChannelStreamInfo? info;
   final VoidCallback? onOpenStream;
+  final VoidCallback? onOpenModLog;
+  final int modLogCount;
 
   @override
   State<ChannelHeader> createState() => _ChannelHeaderState();
@@ -227,8 +231,25 @@ class _ChannelHeaderState extends State<ChannelHeader> {
               ],
             ),
           ),
+          if (widget.onOpenModLog != null &&
+              widget.platform == ChatPlatform.twitch) ...<Widget>[
+            const SizedBox(width: 6),
+            IconButton(
+              onPressed: widget.onOpenModLog,
+              tooltip: l10n.modLogTooltip,
+              style: EchoChatSizing.rowIconButtonStyle(
+                size: EchoChatSizing.compactHeight,
+                radius: EchoChatSizing.compactRadius,
+              ),
+              icon: Badge(
+                isLabelVisible: widget.modLogCount > 0,
+                label: Text('${widget.modLogCount}'),
+                child: const Icon(Icons.shield_outlined, size: 16),
+              ),
+            ),
+          ],
           if (widget.onOpenStream != null) ...<Widget>[
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             IconButton(
               onPressed: widget.onOpenStream,
               tooltip: l10n.openStreamTooltip,

@@ -3,18 +3,23 @@ import 'dart:convert';
 import 'package:echochat/chat/irc/twitch_irc_client.dart';
 import 'package:echochat/chat/models/chat_message.dart';
 import 'package:echochat/chat/models/emote.dart';
+import 'package:echochat/chat/models/moderation.dart';
 import 'package:echochat/chat/services/emote_registry.dart';
 import 'package:echochat/chat/services/kick_chat_service.dart';
+import 'package:echochat/chat/services/twitch_eventsub_client.dart';
 import 'package:echochat/chat/services/twitch_helix_service.dart';
 import 'package:echochat/chat/state/echochat_providers.dart';
 import 'package:echochat/chat/state/message_buffer.dart';
+import 'package:echochat/chat/widgets/automod_queue_banner.dart';
 import 'package:echochat/chat/widgets/channel_tab_bar.dart';
 import 'package:echochat/chat/widgets/chat_input_bar.dart';
+import 'package:echochat/chat/widgets/chat_message_row.dart';
 import 'package:echochat/chat/widgets/chat_search_bar.dart';
 import 'package:echochat/chat/widgets/pinned_message_bar.dart';
 import 'package:echochat/chat/widgets/quick_switcher_dialog.dart';
 import 'package:echochat/core/emote_engine/emote_cache.dart';
 import 'package:echochat/core/emote_engine/shared_emote_clock.dart';
+import 'package:echochat/core/storage/app_storage.dart';
 import 'package:echochat/l10n/l10n.dart';
 import 'package:echochat/theme/echochat_theme.dart';
 import 'package:flutter/gestures.dart';
@@ -425,6 +430,126 @@ void main() {
       expect(nextTapped, isTrue);
       await tester.tap(find.byIcon(Icons.close_rounded));
       expect(closed, isTrue);
+    });
+  });
+
+  group('Task 4: Moderation, Hover Toolbar, AutoMod & Scopes', () {
+    test('shiftEscalatedTimeout & AuthAccount.missingScopes', () {
+      expect(shiftEscalatedTimeout(60), 600);
+      expect(shiftEscalatedTimeout(600), 3600);
+      expect(shiftEscalatedTimeout(3600), 86400);
+
+      const acc = AuthAccount(
+        accessToken: 'tok',
+        clientId: 'cid',
+        userId: '1',
+        login: 'mod',
+        displayName: 'Mod',
+        scopes: <String>['chat:read', 'chat:edit'],
+      );
+      expect(
+        acc.missingScopes(<String>[
+          'chat:read',
+          'moderator:manage:banned_users',
+        ]),
+        <String>['moderator:manage:banned_users'],
+      );
+    });
+
+    test('TwitchEventSubClient.parseAutoModHoldEvent parses v2 payload', () {
+      final held = TwitchEventSubClient.parseAutoModHoldEvent(<String, dynamic>{
+        'message_id': 'am-1',
+        'broadcaster_user_id': '100',
+        'user_id': '200',
+        'user_login': 'troll',
+        'user_name': 'Troll',
+        'reason': 'automod',
+        'automod': <String, dynamic>{'category': 'swearing', 'level': 2},
+        'message': <String, dynamic>{'text': 'bad words here'},
+        'held_at': '2026-12-21T16:00:00Z',
+      });
+      expect(held, isNotNull);
+      expect(held!.messageId, 'am-1');
+      expect(held.category, 'swearing');
+      expect(held.text, 'bad words here');
+    });
+
+    testWidgets('AutoModQueueBanner approves and denies held messages', (
+      tester,
+    ) async {
+      final held = AutoModHeldMessage(
+        messageId: 'am-99',
+        broadcasterId: '100',
+        userId: '200',
+        username: 'user1',
+        displayName: 'User1',
+        text: 'held text',
+        reason: 'automod',
+        category: 'aggression',
+        heldAt: DateTime(2026),
+      );
+      var approved = false;
+      var denied = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: EchoChatTheme.build(brightness: Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: AutoModQueueBanner(
+              heldMessages: <AutoModHeldMessage>[held],
+              onApprove: (_) => approved = true,
+              onDeny: (_) => denied = true,
+            ),
+          ),
+        ),
+      );
+      expect(find.text('held text'), findsOneWidget);
+      await tester.tap(find.text('Approve'));
+      expect(approved, isTrue);
+      await tester.tap(find.text('Deny'));
+      expect(denied, isTrue);
+    });
+
+    testWidgets('ChatMessageRow hides deleted messages when mode is hide', (
+      tester,
+    ) async {
+      final cache = EmoteCache();
+      final clock = SharedEmoteClock();
+      addTearDown(() {
+        cache.dispose();
+        clock.dispose();
+      });
+      final deletedMsg = ChatMessage(
+        id: 'd1',
+        platform: ChatPlatform.twitch,
+        channel: 'forsen',
+        userId: '1',
+        username: 'bob',
+        displayName: 'Bob',
+        rawText: 'secret deleted',
+        segments: const <MessageSegment>[TextSegment('secret deleted')],
+        timestamp: DateTime(2026),
+        isDeleted: true,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: EchoChatTheme.build(brightness: Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ChatMessageRow(
+              message: deletedMsg,
+              rowIndex: 0,
+              emoteCache: cache,
+              emoteClock: clock,
+              deletedMessageMode: DeletedMessageMode.hide,
+            ),
+          ),
+        ),
+      );
+      expect(find.textContaining('secret deleted'), findsNothing);
     });
   });
 }

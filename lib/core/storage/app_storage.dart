@@ -8,6 +8,8 @@ import '../../chat/models/chat_message.dart';
 import '../../chat/widgets/chat_message_row.dart';
 import '../../theme/echochat_theme.dart';
 
+enum DeletedMessageMode { strikeThrough, hide }
+
 @immutable
 class AuthAccount {
   const AuthAccount({
@@ -17,6 +19,7 @@ class AuthAccount {
     required this.login,
     required this.displayName,
     this.avatarUrl,
+    this.scopes = const <String>[],
   });
 
   final String accessToken;
@@ -25,6 +28,14 @@ class AuthAccount {
   final String login;
   final String displayName;
   final String? avatarUrl;
+  final List<String> scopes;
+
+  bool hasScope(String scope) => scopes.contains(scope);
+
+  List<String> missingScopes(Iterable<String> required) {
+    final granted = scopes.toSet();
+    return required.where((s) => !granted.contains(s)).toList(growable: false);
+  }
 
   AuthAccount copyWith({
     String? accessToken,
@@ -33,6 +44,7 @@ class AuthAccount {
     String? login,
     String? displayName,
     String? avatarUrl,
+    List<String>? scopes,
   }) {
     return AuthAccount(
       accessToken: accessToken ?? this.accessToken,
@@ -41,6 +53,7 @@ class AuthAccount {
       login: login ?? this.login,
       displayName: displayName ?? this.displayName,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      scopes: scopes ?? this.scopes,
     );
   }
 
@@ -51,6 +64,7 @@ class AuthAccount {
     'login': login,
     'displayName': displayName,
     'avatarUrl': avatarUrl,
+    'scopes': scopes,
   };
 
   static AuthAccount? fromJson(Object? raw) {
@@ -60,6 +74,7 @@ class AuthAccount {
     if (token == null || token.isEmpty || login == null || login.isEmpty) {
       return null;
     }
+    final rawScopes = raw['scopes'] as List<dynamic>?;
     return AuthAccount(
       accessToken: token,
       clientId: (raw['clientId'] as String?) ?? '',
@@ -67,6 +82,7 @@ class AuthAccount {
       login: login,
       displayName: (raw['displayName'] as String?) ?? login,
       avatarUrl: raw['avatarUrl'] as String?,
+      scopes: rawScopes?.whereType<String>().toList() ?? const <String>[],
     );
   }
 }
@@ -117,6 +133,7 @@ class PersistedModButton {
       ModActionType.delete => Icons.delete_outline_rounded,
       ModActionType.timeout => Icons.timer_outlined,
       ModActionType.ban => Icons.gavel_rounded,
+      ModActionType.unban => Icons.undo_rounded,
     },
   );
 
@@ -155,6 +172,7 @@ class AppSettings {
     this.alternatingRows = true,
     this.pauseOnHover = true,
     this.showModButtons = false,
+    this.deletedMessageMode = DeletedMessageMode.strikeThrough,
     this.twitchClientId = '',
     this.modButtons = defaultModButtons,
     this.favoriteEmotes = const <String>[],
@@ -189,6 +207,7 @@ class AppSettings {
   final bool alternatingRows;
   final bool pauseOnHover;
   final bool showModButtons;
+  final DeletedMessageMode deletedMessageMode;
   final String twitchClientId;
   final List<PersistedModButton> modButtons;
   final List<String> favoriteEmotes;
@@ -210,6 +229,7 @@ class AppSettings {
     bool? alternatingRows,
     bool? pauseOnHover,
     bool? showModButtons,
+    DeletedMessageMode? deletedMessageMode,
     String? twitchClientId,
     List<PersistedModButton>? modButtons,
     List<String>? favoriteEmotes,
@@ -228,6 +248,7 @@ class AppSettings {
       alternatingRows: alternatingRows ?? this.alternatingRows,
       pauseOnHover: pauseOnHover ?? this.pauseOnHover,
       showModButtons: showModButtons ?? this.showModButtons,
+      deletedMessageMode: deletedMessageMode ?? this.deletedMessageMode,
       twitchClientId: twitchClientId ?? this.twitchClientId,
       modButtons: modButtons ?? this.modButtons,
       favoriteEmotes: favoriteEmotes ?? this.favoriteEmotes,
@@ -248,6 +269,7 @@ class AppSettings {
     'alternatingRows': alternatingRows,
     'pauseOnHover': pauseOnHover,
     'showModButtons': showModButtons,
+    'deletedMessageMode': deletedMessageMode.name,
     'twitchClientId': twitchClientId,
     'modButtons': modButtons.map((b) => b.toJson()).toList(),
     'favoriteEmotes': favoriteEmotes,
@@ -292,6 +314,10 @@ class AppSettings {
       alternatingRows: (json['alternatingRows'] as bool?) ?? true,
       pauseOnHover: (json['pauseOnHover'] as bool?) ?? true,
       showModButtons: (json['showModButtons'] as bool?) ?? false,
+      deletedMessageMode: DeletedMessageMode.values.firstWhere(
+        (m) => m.name == json['deletedMessageMode'],
+        orElse: () => DeletedMessageMode.strikeThrough,
+      ),
       twitchClientId: (json['twitchClientId'] as String?) ?? '',
       modButtons: (parsedMod != null && parsedMod.isNotEmpty)
           ? parsedMod

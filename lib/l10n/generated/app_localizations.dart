@@ -854,6 +854,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close popups, search, or reply'**
   String get hotkeyClosePopups;
+
+  /// No description provided for @autoModQueueHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoMod queue ({count})'**
+  String autoModQueueHeader(int count);
+
+  /// No description provided for @autoModApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get autoModApprove;
+
+  /// No description provided for @autoModDeny.
+  ///
+  /// In en, this message translates to:
+  /// **'Deny'**
+  String get autoModDeny;
+
+  /// No description provided for @modLogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Moderation Action Log'**
+  String get modLogTitle;
+
+  /// No description provided for @modLogTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Moderation action log'**
+  String get modLogTooltip;
+
+  /// No description provided for @modLogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No moderation actions in this session.'**
+  String get modLogEmpty;
+
+  /// No description provided for @clearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clearAll;
+
+  /// No description provided for @undoAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undoAction;
+
+  /// No description provided for @undoneBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get undoneBadge;
+
+  /// No description provided for @reloginRequiredScopes.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-login required — missing Twitch scopes: {scopes}'**
+  String reloginRequiredScopes(String scopes);
+
+  /// No description provided for @reloginAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-login'**
+  String get reloginAction;
+
+  /// No description provided for @shiftLongerTimeoutHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift+click = longer timeout'**
+  String get shiftLongerTimeoutHint;
+
+  /// No description provided for @unbanTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Unban / remove timeout'**
+  String get unbanTooltip;
+
+  /// No description provided for @unbanLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Unban'**
+  String get unbanLabel;
+
+  /// No description provided for @replyTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get replyTooltip;
+
+  /// No description provided for @copyMessageTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy message'**
+  String get copyMessageTooltip;
+
+  /// No description provided for @copyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get copyLabel;
+
+  /// No description provided for @copiedToClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied to clipboard'**
+  String get copiedToClipboard;
 }
 
 class _AppLocalizationsDelegate

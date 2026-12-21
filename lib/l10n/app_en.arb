@@ -176,5 +176,33 @@
   "hotkeyEmotePicker": "Toggle emote picker",
   "hotkeyRecallHistory": "Recall sent messages",
   "hotkeyOpenSettings": "Open Settings",
-  "hotkeyClosePopups": "Close popups, search, or reply"
+  "hotkeyClosePopups": "Close popups, search, or reply",
+  "autoModQueueHeader": "AutoMod queue ({count})",
+  "@autoModQueueHeader": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "autoModApprove": "Approve",
+  "autoModDeny": "Deny",
+  "modLogTitle": "Moderation Action Log",
+  "modLogTooltip": "Moderation action log",
+  "modLogEmpty": "No moderation actions in this session.",
+  "clearAll": "Clear",
+  "undoAction": "Undo",
+  "undoneBadge": "Undone",
+  "reloginRequiredScopes": "Re-login required — missing Twitch scopes: {scopes}",
+  "@reloginRequiredScopes": {
+    "placeholders": {
+      "scopes": { "type": "String" }
+    }
+  },
+  "reloginAction": "Re-login",
+  "shiftLongerTimeoutHint": "Shift+click = longer timeout",
+  "unbanTooltip": "Unban / remove timeout",
+  "unbanLabel": "Unban",
+  "replyTooltip": "Reply",
+  "copyMessageTooltip": "Copy message",
+  "copyLabel": "Copy",
+  "copiedToClipboard": "Copied to clipboard"
 }

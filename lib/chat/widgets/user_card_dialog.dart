@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +6,8 @@ import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
+import '../models/moderation.dart';
+import '../services/twitch_auth_service.dart';
 import '../services/twitch_helix_service.dart';
 import '../state/echochat_providers.dart';
 import 'chat_message_row.dart';
@@ -124,6 +127,20 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
         messageId: widget.message.id,
       );
       if (res.ok) widget.tab.buffer.markDeletedById(widget.message.id);
+    } else if (type == ModActionType.unban) {
+      if (targetUserId.isEmpty) {
+        setState(() {
+          _busyMod = false;
+          _modError = true;
+          _modStatus = 'Target user ID unavailable.';
+        });
+        return;
+      }
+      res = await helix.unbanUser(
+        account: account,
+        broadcasterId: broadcasterId,
+        targetUserId: targetUserId,
+      );
     } else {
       if (targetUserId.isEmpty) {
         setState(() {
@@ -133,15 +150,38 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
         });
         return;
       }
+      final effectiveDur = type == ModActionType.ban
+          ? null
+          : (HardwareKeyboard.instance.isShiftPressed && durationSeconds != null
+                ? shiftEscalatedTimeout(durationSeconds)
+                : durationSeconds);
       res = await helix.banOrTimeoutUser(
         account: account,
         broadcasterId: broadcasterId,
         targetUserId: targetUserId,
-        durationSeconds: type == ModActionType.ban ? null : durationSeconds,
+        durationSeconds: effectiveDur,
         reason: _reasonCtrl.text.trim(),
       );
       if (res.ok) widget.tab.buffer.markDeletedByUser(widget.message.username);
     }
+
+    ref
+        .read(chatSessionProvider.notifier)
+        .recordModLog(
+          ModLogEntry(
+            id: 'uc_${DateTime.now().microsecondsSinceEpoch}',
+            timestamp: DateTime.now(),
+            channel: widget.tab.channel,
+            broadcasterId: broadcasterId,
+            action: type.name,
+            targetUser: widget.message.username,
+            targetUserId: targetUserId,
+            durationSeconds: durationSeconds,
+            reason: _reasonCtrl.text.trim(),
+            ok: res.ok,
+            detail: res.message,
+          ),
+        );
 
     if (!mounted) return;
     setState(() {
@@ -312,7 +352,38 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    // Quick configurable action buttons
+                    if (settings.account != null &&
+                        settings.account!.scopes.isNotEmpty &&
+                        settings.account!
+                            .missingScopes(TwitchAuthService.moderationScopes)
+                            .isNotEmpty) ...<Widget>[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.errorContainer.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          l10n.reloginRequiredScopes(
+                            settings.account!
+                                .missingScopes(
+                                  TwitchAuthService.moderationScopes,
+                                )
+                                .join(', '),
+                          ),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onErrorContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                    // Quick configurable action buttons + Unban + Copy
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
@@ -341,6 +412,36 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                             icon: Icon(btn.toButton().icon, size: 15),
                             label: Text(btn.label),
                           ),
+                        FilledButton.tonalIcon(
+                          onPressed: _busyMod
+                              ? null
+                              : () => _runModAction(type: ModActionType.unban),
+                          style: EchoChatSizing.rowButtonStyle(
+                            height: EchoChatSizing.compactHeight,
+                            radius: EchoChatSizing.compactRadius,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                          icon: const Icon(Icons.undo_rounded, size: 15),
+                          label: Text(l10n.unbanLabel),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            Clipboard.setData(
+                              ClipboardData(text: widget.message.displayName),
+                            );
+                            setState(() {
+                              _modError = false;
+                              _modStatus = l10n.copiedToClipboard;
+                            });
+                          },
+                          style: EchoChatSizing.rowButtonStyle(
+                            height: EchoChatSizing.compactHeight,
+                            radius: EchoChatSizing.compactRadius,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                          icon: const Icon(Icons.copy_rounded, size: 14),
+                          label: Text(l10n.copyLabel),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 10),

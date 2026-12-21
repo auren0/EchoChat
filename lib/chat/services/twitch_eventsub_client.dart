@@ -6,20 +6,27 @@ import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 
 import '../../core/storage/app_storage.dart';
+import '../models/moderation.dart';
 import 'twitch_helix_service.dart';
 
 /// Live Twitch EventSub WebSocket client for real-time polls, predictions,
-/// and moderation notifications without aggressive REST polling.
+/// and AutoMod held-message notifications without aggressive REST polling.
 class TwitchEventSubClient {
   TwitchEventSubClient({
     required this.onPollUpdate,
     required this.onPredictionUpdate,
+    this.onAutoModHold,
+    this.onAutoModResolved,
     http.Client? httpClient,
   }) : _http = httpClient ?? http.Client();
 
   final void Function(String broadcasterId, ChannelPoll? poll) onPollUpdate;
   final void Function(String broadcasterId, ChannelPrediction? prediction)
   onPredictionUpdate;
+  final void Function(String broadcasterId, AutoModHeldMessage held)?
+  onAutoModHold;
+  final void Function(String broadcasterId, String messageId)?
+  onAutoModResolved;
   final http.Client _http;
 
   WebSocket? _ws;
@@ -183,7 +190,44 @@ class TwitchEventSubClient {
         broadcasterId,
         (status == 'ACTIVE' || status == 'LOCKED') ? pred : null,
       );
+    } else if (type == 'automod.message.hold') {
+      final held = parseAutoModHoldEvent(event);
+      if (held != null) {
+        onAutoModHold?.call(broadcasterId, held);
+      }
+    } else if (type == 'automod.message.update') {
+      final msgId = event['message_id']?.toString() ?? '';
+      if (msgId.isNotEmpty) {
+        onAutoModResolved?.call(broadcasterId, msgId);
+      }
     }
+  }
+
+  /// Pure parser for EventSub `automod.message.hold` event payload.
+  static AutoModHeldMessage? parseAutoModHoldEvent(Map<String, dynamic> event) {
+    final msgId = event['message_id']?.toString() ?? '';
+    final broadcasterId = event['broadcaster_user_id']?.toString() ?? '';
+    if (msgId.isEmpty || broadcasterId.isEmpty) return null;
+    final msgObj = event['message'] as Map<String, dynamic>?;
+    final text = msgObj?['text']?.toString() ?? '';
+    final login = event['user_login']?.toString().toLowerCase() ?? '';
+    final display = event['user_name']?.toString();
+    final reason = event['reason']?.toString() ?? 'automod';
+    final automod = event['automod'] as Map<String, dynamic>?;
+    return AutoModHeldMessage(
+      messageId: msgId,
+      broadcasterId: broadcasterId,
+      userId: event['user_id']?.toString() ?? '',
+      username: login,
+      displayName: (display != null && display.isNotEmpty) ? display : login,
+      text: text,
+      reason: reason,
+      category: automod?['category']?.toString(),
+      level: (automod?['level'] as num?)?.toInt(),
+      heldAt:
+          DateTime.tryParse(event['held_at']?.toString() ?? '')?.toLocal() ??
+          DateTime.now(),
+    );
   }
 
   Future<void> _subscribeForBroadcaster(String broadcasterId) async {
@@ -193,18 +237,71 @@ class TwitchEventSubClient {
       return;
     }
 
-    const types = <String>[
-      'channel.poll.begin',
-      'channel.poll.progress',
-      'channel.poll.end',
-      'channel.prediction.begin',
-      'channel.prediction.progress',
-      'channel.prediction.lock',
-      'channel.prediction.end',
+    final specs = <({String type, String version, Map<String, String> cond})>[
+      if (account.scopes.isEmpty || account.hasScope('channel:read:polls')) ...[
+        (
+          type: 'channel.poll.begin',
+          version: '1',
+          cond: <String, String>{'broadcaster_user_id': broadcasterId},
+        ),
+        (
+          type: 'channel.poll.progress',
+          version: '1',
+          cond: <String, String>{'broadcaster_user_id': broadcasterId},
+        ),
+        (
+          type: 'channel.poll.end',
+          version: '1',
+          cond: <String, String>{'broadcaster_user_id': broadcasterId},
+        ),
+      ],
+      if (account.scopes.isEmpty ||
+          account.hasScope('channel:read:predictions')) ...[
+        (
+          type: 'channel.prediction.begin',
+          version: '1',
+          cond: <String, String>{'broadcaster_user_id': broadcasterId},
+        ),
+        (
+          type: 'channel.prediction.progress',
+          version: '1',
+          cond: <String, String>{'broadcaster_user_id': broadcasterId},
+        ),
+        (
+          type: 'channel.prediction.lock',
+          version: '1',
+          cond: <String, String>{'broadcaster_user_id': broadcasterId},
+        ),
+        (
+          type: 'channel.prediction.end',
+          version: '1',
+          cond: <String, String>{'broadcaster_user_id': broadcasterId},
+        ),
+      ],
+      if (account.userId.isNotEmpty &&
+          (account.scopes.isEmpty ||
+              account.hasScope('moderator:manage:automod'))) ...[
+        (
+          type: 'automod.message.hold',
+          version: '2',
+          cond: <String, String>{
+            'broadcaster_user_id': broadcasterId,
+            'moderator_user_id': account.userId,
+          },
+        ),
+        (
+          type: 'automod.message.update',
+          version: '2',
+          cond: <String, String>{
+            'broadcaster_user_id': broadcasterId,
+            'moderator_user_id': account.userId,
+          },
+        ),
+      ],
     ];
 
-    for (final type in types) {
-      final key = '$broadcasterId:$type';
+    for (final spec in specs) {
+      final key = '$broadcasterId:${spec.type}';
       if (!_subscribedKeys.add(key)) continue;
       try {
         await _http
@@ -216,11 +313,9 @@ class TwitchEventSubClient {
                 'Content-Type': 'application/json',
               },
               body: jsonEncode(<String, Object?>{
-                'type': type,
-                'version': '1',
-                'condition': <String, String>{
-                  'broadcaster_user_id': broadcasterId,
-                },
+                'type': spec.type,
+                'version': spec.version,
+                'condition': spec.cond,
                 'transport': <String, String>{
                   'method': 'websocket',
                   'session_id': sessionId,

@@ -431,4 +431,63 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get hotkeyClosePopups =>
       'Uždaryti iškylančius langus, paiešką ar atsakymą';
+
+  @override
+  String autoModQueueHeader(int count) {
+    return 'AutoMod eilė ($count)';
+  }
+
+  @override
+  String get autoModApprove => 'Patvirtinti';
+
+  @override
+  String get autoModDeny => 'Atmesti';
+
+  @override
+  String get modLogTitle => 'Moderavimo veiksmų žurnalas';
+
+  @override
+  String get modLogTooltip => 'Moderavimo veiksmų žurnalas';
+
+  @override
+  String get modLogEmpty => 'Šioje sesijoje moderavimo veiksmų nebuvo.';
+
+  @override
+  String get clearAll => 'Išvalyti';
+
+  @override
+  String get undoAction => 'Atšaukti';
+
+  @override
+  String get undoneBadge => 'Atšaukta';
+
+  @override
+  String reloginRequiredScopes(String scopes) {
+    return 'Reikia prisijungti iš naujo — trūksta Twitch leidimų: $scopes';
+  }
+
+  @override
+  String get reloginAction => 'Prisijungti iš naujo';
+
+  @override
+  String get shiftLongerTimeoutHint =>
+      'Shift+spustelėjimas = ilgesnis nutildymas';
+
+  @override
+  String get unbanTooltip => 'Atblokuoti / nuimti nutildymą';
+
+  @override
+  String get unbanLabel => 'Atblokuoti';
+
+  @override
+  String get replyTooltip => 'Atsakyti';
+
+  @override
+  String get copyMessageTooltip => 'Kopijuoti žinutę';
+
+  @override
+  String get copyLabel => 'Kopijuoti';
+
+  @override
+  String get copiedToClipboard => 'Nukopijuota į iškarpinę';
 }

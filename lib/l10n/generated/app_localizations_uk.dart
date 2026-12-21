@@ -427,4 +427,62 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get hotkeyClosePopups => 'Закрити вікна, пошук або відповідь';
+
+  @override
+  String autoModQueueHeader(int count) {
+    return 'Черга AutoMod ($count)';
+  }
+
+  @override
+  String get autoModApprove => 'Схвалити';
+
+  @override
+  String get autoModDeny => 'Відхилити';
+
+  @override
+  String get modLogTitle => 'Журнал модерації';
+
+  @override
+  String get modLogTooltip => 'Журнал дій модерації';
+
+  @override
+  String get modLogEmpty => 'У цій сесії дій модерації не було.';
+
+  @override
+  String get clearAll => 'Очистити';
+
+  @override
+  String get undoAction => 'Скасувати';
+
+  @override
+  String get undoneBadge => 'Скасовано';
+
+  @override
+  String reloginRequiredScopes(String scopes) {
+    return 'Потрібен повторний вхід — бракує дозволів Twitch: $scopes';
+  }
+
+  @override
+  String get reloginAction => 'Переувійти';
+
+  @override
+  String get shiftLongerTimeoutHint => 'Shift+клік = довший таймаут';
+
+  @override
+  String get unbanTooltip => 'Розбанити / зняти таймаут';
+
+  @override
+  String get unbanLabel => 'Розбан';
+
+  @override
+  String get replyTooltip => 'Відповісти';
+
+  @override
+  String get copyMessageTooltip => 'Копіювати повідомлення';
+
+  @override
+  String get copyLabel => 'Копіювати';
+
+  @override
+  String get copiedToClipboard => 'Скопійовано в буфер';
 }

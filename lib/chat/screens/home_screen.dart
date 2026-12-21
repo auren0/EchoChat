@@ -7,9 +7,11 @@ import '../../core/motion/echochat_motion.dart';
 import '../../l10n/l10n.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
+import '../models/moderation.dart';
 import '../spike/spike_benchmark_screen.dart';
 import '../state/echochat_providers.dart';
 import '../widgets/add_channel_dialog.dart';
+import '../widgets/automod_queue_banner.dart';
 import '../widgets/channel_header.dart';
 import '../widgets/channel_tab_bar.dart';
 import '../widgets/chat_input_bar.dart';
@@ -17,6 +19,7 @@ import '../widgets/chat_message_row.dart';
 import '../widgets/chat_search_bar.dart';
 import '../widgets/chat_view.dart';
 import '../widgets/emote_picker.dart';
+import '../widgets/mod_log_dialog.dart';
 import '../widgets/pinned_message_bar.dart';
 import '../widgets/poll_prediction_banner.dart';
 import '../widgets/quick_switcher_dialog.dart';
@@ -113,6 +116,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
+  Future<void> _openModLog() async {
+    await EchoChatMotion.showAnimatedDialog<void>(
+      context: context,
+      builder: (_) => ModLogDialog(onOpenAccountSettings: _openSettings),
+    );
+  }
+
   Future<void> _openQuickSwitcher() async {
     final session = ref.read(chatSessionProvider);
     final res = await EchoChatMotion.showAnimatedDialog<QuickSwitcherResult>(
@@ -160,6 +170,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       return;
     }
 
+    final requiredScope = action.type == ModActionType.delete
+        ? 'moderator:manage:chat_messages'
+        : 'moderator:manage:banned_users';
+    if (account.scopes.isNotEmpty && !account.hasScope(requiredScope)) {
+      _showToast(
+        l10n.reloginRequiredScopes(requiredScope),
+        actionLabel: l10n.reloginAction,
+        onAction: _openSettings,
+      );
+      return;
+    }
+
     final helix = ref.read(twitchHelixServiceProvider);
     final ({bool ok, String message}) res;
     if (action.type == ModActionType.delete) {
@@ -169,6 +191,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         messageId: message.id,
       );
       if (res.ok) tab.buffer.markDeletedById(message.id);
+    } else if (action.type == ModActionType.unban) {
+      if (message.userId.isEmpty) {
+        _showToast(l10n.missingTargetUserId);
+        return;
+      }
+      res = await helix.unbanUser(
+        account: account,
+        broadcasterId: broadcasterId,
+        targetUserId: message.userId,
+      );
     } else {
       if (message.userId.isEmpty) {
         _showToast(l10n.missingTargetUserId);
@@ -184,10 +216,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       );
       if (res.ok) tab.buffer.markDeletedByUser(message.username);
     }
-    _showToast(res.message);
+
+    final logEntry = ModLogEntry(
+      id: 'mod_${DateTime.now().microsecondsSinceEpoch}',
+      timestamp: DateTime.now(),
+      channel: tab.channel,
+      broadcasterId: broadcasterId,
+      action: action.type.name,
+      targetUser: message.username,
+      targetUserId: message.userId,
+      durationSeconds: action.durationSeconds,
+      ok: res.ok,
+      detail: res.message,
+    );
+    ref.read(chatSessionProvider.notifier).recordModLog(logEntry);
+
+    if (res.ok && logEntry.canUndo) {
+      _showToast(
+        res.message,
+        actionLabel: l10n.undoAction,
+        onAction: () =>
+            ref.read(chatSessionProvider.notifier).undoModLogEntry(logEntry),
+      );
+    } else {
+      _showToast(res.message);
+    }
   }
 
-  void _showToast(String msg) {
+  void _copyMessage(ChatMessage message) {
+    Clipboard.setData(
+      ClipboardData(text: '${message.displayName}: ${message.rawText}'),
+    );
+    _showToast(context.l10n.copiedToClipboard);
+  }
+
+  void _showToast(
+    String msg, {
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -195,7 +262,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         SnackBar(
           content: Text(msg),
           behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
+          duration: Duration(seconds: actionLabel != null ? 4 : 2),
+          action: actionLabel != null && onAction != null
+              ? SnackBarAction(label: actionLabel, onPressed: onAction)
+              : null,
         ),
       );
   }
@@ -332,6 +402,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 channel: activeTab.channel,
                                 platform: activeTab.platform,
                                 info: activeTab.streamInfo,
+                                modLogCount: session.modLog.length,
+                                onOpenModLog: settings.account != null
+                                    ? _openModLog
+                                    : null,
                                 onOpenStream: () {
                                   final url =
                                       activeTab.platform == ChatPlatform.kick
@@ -353,6 +427,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     .read(chatSessionProvider.notifier)
                                     .dismissPinnedMessage(activeTab),
                                 onLinkTap: _openLink,
+                              ),
+                              AutoModQueueBanner(
+                                heldMessages: activeTab.heldAutoModMessages,
+                                onApprove: (held) async {
+                                  final res = await ref
+                                      .read(chatSessionProvider.notifier)
+                                      .resolveAutoModMessage(
+                                        tab: activeTab,
+                                        held: held,
+                                        allow: true,
+                                      );
+                                  _showToast(res.message);
+                                },
+                                onDeny: (held) async {
+                                  final res = await ref
+                                      .read(chatSessionProvider.notifier)
+                                      .resolveAutoModMessage(
+                                        tab: activeTab,
+                                        held: held,
+                                        allow: false,
+                                      );
+                                  _showToast(res.message);
+                                },
                               ),
                               ChatSearchBar(
                                 visible: _showSearch,
@@ -382,6 +479,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     pauseOnHover: settings.pauseOnHover,
                                     showModButtons: settings.showModButtons,
                                     modButtons: modButtons,
+                                    deletedMessageMode:
+                                        settings.deletedMessageMode,
                                     searchQuery: _showSearch
                                         ? _searchCtrl.text
                                         : null,
@@ -397,6 +496,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     onReplyTap: (msg) => ref
                                         .read(chatSessionProvider.notifier)
                                         .setReplyingTo(msg),
+                                    onCopyMessage: _copyMessage,
                                   ),
                                 ),
                               ),

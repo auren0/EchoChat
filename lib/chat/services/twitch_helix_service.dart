@@ -639,6 +639,64 @@ class TwitchHelixService {
     }
   }
 
+  /// Unbans or removes a timeout for [targetUserId] via Helix Moderation API.
+  Future<({bool ok, String message})> unbanUser({
+    required AuthAccount account,
+    required String broadcasterId,
+    required String targetUserId,
+  }) async {
+    try {
+      final uri = Uri.https(
+        'api.twitch.tv',
+        '/helix/moderation/bans',
+        <String, String>{
+          'broadcaster_id': broadcasterId,
+          'moderator_id': account.userId,
+          'user_id': targetUserId,
+        },
+      );
+      final resp = await _http
+          .delete(uri, headers: _headers(account))
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 204) {
+        return (ok: true, message: 'User unbanned / untimed out');
+      }
+      return (ok: false, message: _extractError(resp));
+    } catch (e) {
+      return (ok: false, message: 'Unban failed: $e');
+    }
+  }
+
+  /// Approves (`allow: true`) or denies (`allow: false`) a held AutoMod message.
+  Future<({bool ok, String message})> manageAutoModMessage({
+    required AuthAccount account,
+    required String msgId,
+    required bool allow,
+  }) async {
+    try {
+      final resp = await _http
+          .post(
+            Uri.parse('https://api.twitch.tv/helix/moderation/automod/message'),
+            headers: _headers(account),
+            body: jsonEncode(<String, String>{
+              'user_id': account.userId,
+              'msg_id': msgId,
+              'action': allow ? 'ALLOW' : 'DENY',
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 204) {
+        return (
+          ok: true,
+          message: allow ? 'AutoMod message approved' : 'AutoMod message denied',
+        );
+      }
+      return (ok: false, message: _extractError(resp));
+    } catch (e) {
+      return (ok: false, message: 'AutoMod action failed: $e');
+    }
+  }
+
   /// Fetches the active pinned chat message via Twitch's official Helix API
   /// (`GET /helix/chat/pins`).
   ///

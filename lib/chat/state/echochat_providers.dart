@@ -16,6 +16,7 @@ import '../irc/twitch_irc_client.dart';
 import '../models/badge.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
+import '../models/moderation.dart';
 import '../services/emote_registry.dart';
 import '../services/kick_chat_service.dart';
 import '../services/message_tokenizer.dart';
@@ -206,6 +207,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   void setShowModButtons(bool v) => _update(state.copyWith(showModButtons: v));
 
+  void setDeletedMessageMode(DeletedMessageMode mode) =>
+      _update(state.copyWith(deletedMessageMode: mode));
+
   void setTwitchClientId(String id) =>
       _update(state.copyWith(twitchClientId: id.trim()));
 
@@ -288,6 +292,7 @@ class ChannelTabSession {
   ChannelPrediction? activePrediction;
   PinnedMessage? pinnedMessage;
   String? dismissedPinnedMessageId;
+  final List<AutoModHeldMessage> heldAutoModMessages = <AutoModHeldMessage>[];
   final LinkedHashSet<String> recentUsers = LinkedHashSet<String>();
 
   PinnedMessage? get visiblePinnedMessage {
@@ -313,6 +318,7 @@ class ChatSessionState {
     this.activeIndex = 0,
     this.twitchStatus = ConnectionStatus.disconnected,
     this.replyingTo,
+    this.modLog = const <ModLogEntry>[],
     this.revision = 0,
   });
 
@@ -320,6 +326,7 @@ class ChatSessionState {
   final int activeIndex;
   final ConnectionStatus twitchStatus;
   final ChatMessage? replyingTo;
+  final List<ModLogEntry> modLog;
   final int revision;
 
   ChannelTabSession? get activeTab =>
@@ -333,6 +340,7 @@ class ChatSessionState {
     ConnectionStatus? twitchStatus,
     ChatMessage? replyingTo,
     bool clearReply = false,
+    List<ModLogEntry>? modLog,
     int? revision,
   }) {
     return ChatSessionState(
@@ -340,6 +348,7 @@ class ChatSessionState {
       activeIndex: activeIndex ?? this.activeIndex,
       twitchStatus: twitchStatus ?? this.twitchStatus,
       replyingTo: clearReply ? null : (replyingTo ?? this.replyingTo),
+      modLog: modLog ?? this.modLog,
       revision: revision ?? this.revision,
     );
   }
@@ -422,6 +431,35 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
                   registry.roomIdForChannel(tab.channel) == broadcasterId)) {
             tab.activePrediction = prediction;
             state = state.copyWith(revision: state.revision + 1);
+          }
+        }
+      },
+      onAutoModHold: (broadcasterId, held) {
+        for (final tab in state.tabs) {
+          if (tab.platform == ChatPlatform.twitch &&
+              (tab.roomId == broadcasterId ||
+                  registry.roomIdForChannel(tab.channel) == broadcasterId)) {
+            tab.heldAutoModMessages.removeWhere(
+              (m) => m.messageId == held.messageId,
+            );
+            tab.heldAutoModMessages.insert(0, held);
+            if (tab.heldAutoModMessages.length > 50) {
+              tab.heldAutoModMessages.removeLast();
+            }
+            state = state.copyWith(revision: state.revision + 1);
+          }
+        }
+      },
+      onAutoModResolved: (broadcasterId, messageId) {
+        for (final tab in state.tabs) {
+          if (tab.platform == ChatPlatform.twitch &&
+              (tab.roomId == broadcasterId ||
+                  registry.roomIdForChannel(tab.channel) == broadcasterId)) {
+            final before = tab.heldAutoModMessages.length;
+            tab.heldAutoModMessages.removeWhere((m) => m.messageId == messageId);
+            if (tab.heldAutoModMessages.length != before) {
+              state = state.copyWith(revision: state.revision + 1);
+            }
           }
         }
       },
@@ -826,6 +864,89 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     if (pin == null) return;
     tab.dismissedPinnedMessageId = pin.id;
     state = state.copyWith(revision: state.revision + 1);
+  }
+
+  void recordModLog(ModLogEntry entry) {
+    final next = <ModLogEntry>[entry, ...state.modLog];
+    if (next.length > 200) next.removeLast();
+    state = state.copyWith(modLog: next, revision: state.revision + 1);
+  }
+
+  void clearModLog() {
+    state = state.copyWith(
+      modLog: const <ModLogEntry>[],
+      revision: state.revision + 1,
+    );
+  }
+
+  Future<({bool ok, String message})> resolveAutoModMessage({
+    required ChannelTabSession tab,
+    required AutoModHeldMessage held,
+    required bool allow,
+  }) async {
+    final account = ref.read(settingsProvider).account;
+    if (account == null) {
+      return (ok: false, message: 'Sign in to Twitch to manage AutoMod.');
+    }
+    final res = await ref
+        .read(twitchHelixServiceProvider)
+        .manageAutoModMessage(
+          account: account,
+          msgId: held.messageId,
+          allow: allow,
+        );
+    if (res.ok) {
+      tab.heldAutoModMessages.removeWhere((m) => m.messageId == held.messageId);
+      state = state.copyWith(revision: state.revision + 1);
+    }
+    recordModLog(
+      ModLogEntry(
+        id: 'mod_${DateTime.now().microsecondsSinceEpoch}_${_localIdSeq++}',
+        timestamp: DateTime.now(),
+        channel: tab.channel,
+        broadcasterId: held.broadcasterId,
+        action: allow ? 'automod_allow' : 'automod_deny',
+        targetUser: held.username,
+        targetUserId: held.userId,
+        ok: res.ok,
+        detail: res.message,
+      ),
+    );
+    return res;
+  }
+
+  Future<({bool ok, String message})> undoModLogEntry(ModLogEntry entry) async {
+    final account = ref.read(settingsProvider).account;
+    if (account == null) {
+      return (ok: false, message: 'Sign in to Twitch to undo moderation.');
+    }
+    final res = await ref
+        .read(twitchHelixServiceProvider)
+        .unbanUser(
+          account: account,
+          broadcasterId: entry.broadcasterId,
+          targetUserId: entry.targetUserId,
+        );
+    if (res.ok) {
+      final updated = state.modLog
+          .map((e) => e.id == entry.id ? e.copyWith(undone: true) : e)
+          .toList(growable: false);
+      state = state.copyWith(modLog: updated, revision: state.revision + 1);
+    }
+    recordModLog(
+      ModLogEntry(
+        id: 'mod_${DateTime.now().microsecondsSinceEpoch}_${_localIdSeq++}',
+        timestamp: DateTime.now(),
+        channel: entry.channel,
+        broadcasterId: entry.broadcasterId,
+        action: 'unban',
+        targetUser: entry.targetUser,
+        targetUserId: entry.targetUserId,
+        ok: res.ok,
+        detail: res.message,
+      ),
+    );
+    return res;
   }
 
   Future<void> refreshActiveChannelPolls() async {

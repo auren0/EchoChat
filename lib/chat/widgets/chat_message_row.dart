@@ -1,14 +1,17 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../core/emote_engine/decoded_emote.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../core/storage/app_storage.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
+import '../models/moderation.dart';
 
 /// Quick moderation action button configuration shown on message rows when enabled.
 @immutable
@@ -26,13 +29,14 @@ class ModActionButton {
   final int? durationSeconds;
 }
 
-enum ModActionType { delete, timeout, ban }
+enum ModActionType { delete, timeout, ban, unban }
 
 typedef UserTapCallback = void Function(ChatMessage message);
 typedef LinkTapCallback = void Function(String url);
 typedef ModActionCallback =
     void Function(ChatMessage message, ModActionButton action);
 typedef ReplyTapCallback = void Function(ChatMessage message);
+typedef CopyMessageCallback = void Function(ChatMessage message);
 
 /// High-performance single chat message row.
 ///
@@ -50,11 +54,13 @@ class ChatMessageRow extends StatelessWidget {
     this.alternatingRows = true,
     this.showModButtons = false,
     this.modButtons = const <ModActionButton>[],
+    this.deletedMessageMode = DeletedMessageMode.strikeThrough,
     this.isSearchFocused = false,
     this.onUserTap,
     this.onLinkTap,
     this.onModAction,
     this.onReplyTap,
+    this.onCopyMessage,
   });
 
   final ChatMessage message;
@@ -66,14 +72,19 @@ class ChatMessageRow extends StatelessWidget {
   final bool alternatingRows;
   final bool showModButtons;
   final List<ModActionButton> modButtons;
+  final DeletedMessageMode deletedMessageMode;
   final bool isSearchFocused;
   final UserTapCallback? onUserTap;
   final LinkTapCallback? onLinkTap;
   final ModActionCallback? onModAction;
   final ReplyTapCallback? onReplyTap;
+  final CopyMessageCallback? onCopyMessage;
 
   @override
   Widget build(BuildContext context) {
+    if (message.isDeleted && deletedMessageMode == DeletedMessageMode.hide) {
+      return const SizedBox.shrink();
+    }
     final theme = Theme.of(context);
     final ripple = context.echoChatTheme;
     final scheme = theme.colorScheme;
@@ -391,7 +402,7 @@ class ChatMessageRow extends StatelessWidget {
       );
     }
 
-    return Container(
+    final rowBody = Container(
       decoration: BoxDecoration(
         color: bg,
         border: message.isFirstMessage
@@ -408,6 +419,24 @@ class ChatMessageRow extends StatelessWidget {
               onSecondaryTap: () => onReplyTap!(message),
               child: content,
             ),
+    );
+
+    final hasHoverActions =
+        !message.isSystem &&
+        (onCopyMessage != null ||
+            onReplyTap != null ||
+            (onModAction != null && message.platform == ChatPlatform.twitch));
+    if (!hasHoverActions) return rowBody;
+
+    return _HoverableMessageRow(
+      message: message,
+      modButtons: modButtons,
+      showModActions:
+          onModAction != null && message.platform == ChatPlatform.twitch,
+      onModAction: onModAction,
+      onReplyTap: onReplyTap,
+      onCopyMessage: onCopyMessage,
+      child: rowBody,
     );
   }
 
@@ -493,6 +522,154 @@ class ChatMessageRow extends StatelessWidget {
       return hsl.withLightness(0.38).toColor();
     }
     return color;
+  }
+}
+
+class _HoverableMessageRow extends StatefulWidget {
+  const _HoverableMessageRow({
+    required this.message,
+    required this.modButtons,
+    required this.showModActions,
+    required this.child,
+    this.onModAction,
+    this.onReplyTap,
+    this.onCopyMessage,
+  });
+
+  final ChatMessage message;
+  final List<ModActionButton> modButtons;
+  final bool showModActions;
+  final Widget child;
+  final ModActionCallback? onModAction;
+  final ReplyTapCallback? onReplyTap;
+  final CopyMessageCallback? onCopyMessage;
+
+  @override
+  State<_HoverableMessageRow> createState() => _HoverableMessageRowState();
+}
+
+class _HoverableMessageRowState extends State<_HoverableMessageRow> {
+  bool _hovered = false;
+
+  void _triggerMod(ModActionButton btn) {
+    if (widget.onModAction == null) return;
+    var effective = btn;
+    if (btn.type == ModActionType.timeout &&
+        HardwareKeyboard.instance.isShiftPressed) {
+      final base = btn.durationSeconds ?? 600;
+      final escalated = shiftEscalatedTimeout(base);
+      effective = ModActionButton(
+        label: '${escalated}s',
+        icon: btn.icon,
+        type: btn.type,
+        durationSeconds: escalated,
+      );
+    }
+    widget.onModAction!(widget.message, effective);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Fast path: zero toolbar widget allocation when not hovered (100 msg/s safe).
+    if (!_hovered) {
+      return MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        child: widget.child,
+      );
+    }
+
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    const btnSize = 26.0;
+    const btnRadius = 7.0;
+
+    return MouseRegion(
+      onExit: (_) => setState(() => _hovered = false),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          widget.child,
+          Positioned(
+            right: 8,
+            top: 2,
+            child: Material(
+              elevation: 2,
+              color: scheme.surfaceContainerHigh.withValues(alpha: 0.96),
+              borderRadius: BorderRadius.circular(9),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (widget.showModActions) ...<Widget>[
+                      for (final btn in widget.modButtons)
+                        IconButton(
+                          onPressed: () => _triggerMod(btn),
+                          tooltip: btn.type == ModActionType.timeout
+                              ? '${btn.label} (${l10n.shiftLongerTimeoutHint})'
+                              : btn.label,
+                          style: EchoChatSizing.rowIconButtonStyle(
+                            size: btnSize,
+                            radius: btnRadius,
+                            foregroundColor: btn.type == ModActionType.ban
+                                ? scheme.error
+                                : scheme.onSurfaceVariant,
+                          ),
+                          icon: Icon(btn.icon, size: 14),
+                        ),
+                      IconButton(
+                        onPressed: () => _triggerMod(
+                          const ModActionButton(
+                            label: 'Unban',
+                            icon: Icons.undo_rounded,
+                            type: ModActionType.unban,
+                          ),
+                        ),
+                        tooltip: l10n.unbanTooltip,
+                        style: EchoChatSizing.rowIconButtonStyle(
+                          size: btnSize,
+                          radius: btnRadius,
+                          foregroundColor: scheme.onSurfaceVariant,
+                        ),
+                        icon: const Icon(Icons.undo_rounded, size: 14),
+                      ),
+                    ],
+                    if (widget.onReplyTap != null)
+                      IconButton(
+                        onPressed: () => widget.onReplyTap!(widget.message),
+                        tooltip: l10n.replyTooltip,
+                        style: EchoChatSizing.rowIconButtonStyle(
+                          size: btnSize,
+                          radius: btnRadius,
+                          foregroundColor: scheme.onSurfaceVariant,
+                        ),
+                        icon: const Icon(Icons.reply_rounded, size: 14),
+                      ),
+                    if (widget.onCopyMessage != null)
+                      IconButton(
+                        onPressed: () => widget.onCopyMessage!(widget.message),
+                        tooltip: l10n.copyMessageTooltip,
+                        style: EchoChatSizing.rowIconButtonStyle(
+                          size: btnSize,
+                          radius: btnRadius,
+                          foregroundColor: scheme.onSurfaceVariant,
+                        ),
+                        icon: const Icon(Icons.copy_rounded, size: 13.5),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

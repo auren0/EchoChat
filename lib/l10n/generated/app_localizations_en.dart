@@ -424,4 +424,62 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hotkeyClosePopups => 'Close popups, search, or reply';
+
+  @override
+  String autoModQueueHeader(int count) {
+    return 'AutoMod queue ($count)';
+  }
+
+  @override
+  String get autoModApprove => 'Approve';
+
+  @override
+  String get autoModDeny => 'Deny';
+
+  @override
+  String get modLogTitle => 'Moderation Action Log';
+
+  @override
+  String get modLogTooltip => 'Moderation action log';
+
+  @override
+  String get modLogEmpty => 'No moderation actions in this session.';
+
+  @override
+  String get clearAll => 'Clear';
+
+  @override
+  String get undoAction => 'Undo';
+
+  @override
+  String get undoneBadge => 'Undone';
+
+  @override
+  String reloginRequiredScopes(String scopes) {
+    return 'Re-login required — missing Twitch scopes: $scopes';
+  }
+
+  @override
+  String get reloginAction => 'Re-login';
+
+  @override
+  String get shiftLongerTimeoutHint => 'Shift+click = longer timeout';
+
+  @override
+  String get unbanTooltip => 'Unban / remove timeout';
+
+  @override
+  String get unbanLabel => 'Unban';
+
+  @override
+  String get replyTooltip => 'Reply';
+
+  @override
+  String get copyMessageTooltip => 'Copy message';
+
+  @override
+  String get copyLabel => 'Copy';
+
+  @override
+  String get copiedToClipboard => 'Copied to clipboard';
 }

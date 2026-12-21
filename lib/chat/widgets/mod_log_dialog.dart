@@ -1,0 +1,241 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../l10n/l10n.dart';
+import '../../theme/echochat_theme.dart';
+import '../models/moderation.dart';
+import '../services/twitch_auth_service.dart';
+import '../state/echochat_providers.dart';
+
+/// Session moderation action log with one-click Undo / Untimeout and missing
+/// OAuth scope notice.
+class ModLogDialog extends ConsumerWidget {
+  const ModLogDialog({super.key, this.onOpenAccountSettings});
+
+  final VoidCallback? onOpenAccountSettings;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    final session = ref.watch(chatSessionProvider);
+    final account = ref.watch(settingsProvider).account;
+    final missingScopes = account == null
+        ? const <String>[]
+        : account.missingScopes(TwitchAuthService.moderationScopes);
+    final log = session.modLog;
+
+    return Dialog(
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 600),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+              child: Row(
+                children: <Widget>[
+                  Icon(Icons.shield_rounded, size: 20, color: scheme.primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      l10n.modLogTitle,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  if (log.isNotEmpty)
+                    TextButton(
+                      onPressed: () =>
+                          ref.read(chatSessionProvider.notifier).clearModLog(),
+                      child: Text(l10n.clearAll),
+                    ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded, size: 19),
+                  ),
+                ],
+              ),
+            ),
+            if (account != null &&
+                account.scopes.isNotEmpty &&
+                missingScopes.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: _MissingScopesBanner(
+                  missingScopes: missingScopes,
+                  onRelogin: () {
+                    Navigator.of(context).pop();
+                    onOpenAccountSettings?.call();
+                  },
+                ),
+              ),
+            Divider(
+              height: 1,
+              color: scheme.outlineVariant.withValues(alpha: 0.35),
+            ),
+            Expanded(
+              child: log.isEmpty
+                  ? Center(
+                      child: Text(
+                        l10n.modLogEmpty,
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(12),
+                      itemCount: log.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 4),
+                      itemBuilder: (context, index) {
+                        final entry = log[index];
+                        return _ModLogTile(
+                          entry: entry,
+                          onUndo: entry.canUndo
+                              ? () => ref
+                                    .read(chatSessionProvider.notifier)
+                                    .undoModLogEntry(entry)
+                              : null,
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ModLogTile extends StatelessWidget {
+  const _ModLogTile({required this.entry, this.onUndo});
+
+  final ModLogEntry entry;
+  final VoidCallback? onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    final hh = entry.timestamp.hour.toString().padLeft(2, '0');
+    final mm = entry.timestamp.minute.toString().padLeft(2, '0');
+    final ss = entry.timestamp.second.toString().padLeft(2, '0');
+
+    final icon = switch (entry.action) {
+      'delete' => Icons.delete_outline_rounded,
+      'timeout' => Icons.timer_outlined,
+      'ban' => Icons.gavel_rounded,
+      'unban' => Icons.undo_rounded,
+      'automod_allow' => Icons.check_circle_outline_rounded,
+      'automod_deny' => Icons.block_rounded,
+      _ => Icons.shield_outlined,
+    };
+
+    return ListTile(
+      shape: EchoChatSizing.tileShape(),
+      contentPadding: EchoChatSizing.tilePadding,
+      tileColor: scheme.surfaceContainerHigh.withValues(alpha: 0.45),
+      leading: Icon(
+        icon,
+        size: 18,
+        color: !entry.ok
+            ? scheme.error
+            : entry.action == 'ban'
+            ? scheme.error
+            : scheme.primary,
+      ),
+      title: Text(
+        '${entry.action.toUpperCase()} ${entry.targetUser.isNotEmpty ? "@${entry.targetUser}" : ""} · #${entry.channel}',
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          decoration: entry.undone ? TextDecoration.lineThrough : null,
+        ),
+      ),
+      subtitle: Text(
+        '$hh:$mm:$ss — ${entry.detail}${entry.reason.isNotEmpty ? " (${entry.reason})" : ""}',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 11.5,
+          color: entry.ok ? scheme.onSurfaceVariant : scheme.error,
+        ),
+      ),
+      trailing: onUndo != null
+          ? FilledButton.tonalIcon(
+              onPressed: onUndo,
+              style: EchoChatSizing.rowButtonStyle(
+                height: EchoChatSizing.compactHeight,
+                radius: EchoChatSizing.compactRadius,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              icon: const Icon(Icons.undo_rounded, size: 14),
+              label: Text(l10n.undoAction),
+            )
+          : entry.undone
+          ? Text(
+              l10n.undoneBadge,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurfaceVariant,
+              ),
+            )
+          : null,
+    );
+  }
+}
+
+class _MissingScopesBanner extends StatelessWidget {
+  const _MissingScopesBanner({
+    required this.missingScopes,
+    this.onRelogin,
+  });
+
+  final List<String> missingScopes;
+  final VoidCallback? onRelogin;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.error.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(Icons.warning_amber_rounded, size: 18, color: scheme.error),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              l10n.reloginRequiredScopes(missingScopes.join(', ')),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onErrorContainer,
+              ),
+            ),
+          ),
+          if (onRelogin != null) ...<Widget>[
+            const SizedBox(width: 8),
+            FilledButton.tonal(
+              onPressed: onRelogin,
+              style: EchoChatSizing.rowButtonStyle(
+                height: EchoChatSizing.compactHeight,
+                radius: EchoChatSizing.compactRadius,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              child: Text(l10n.reloginAction),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

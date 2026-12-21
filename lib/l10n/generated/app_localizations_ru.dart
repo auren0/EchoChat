@@ -426,4 +426,62 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get hotkeyClosePopups => 'Закрыть окна, поиск или ответ';
+
+  @override
+  String autoModQueueHeader(int count) {
+    return 'Очередь AutoMod ($count)';
+  }
+
+  @override
+  String get autoModApprove => 'Одобрить';
+
+  @override
+  String get autoModDeny => 'Отклонить';
+
+  @override
+  String get modLogTitle => 'Журнал модерации';
+
+  @override
+  String get modLogTooltip => 'Журнал действий модерации';
+
+  @override
+  String get modLogEmpty => 'В этой сессии действий модерации не было.';
+
+  @override
+  String get clearAll => 'Очистить';
+
+  @override
+  String get undoAction => 'Отменить';
+
+  @override
+  String get undoneBadge => 'Отменено';
+
+  @override
+  String reloginRequiredScopes(String scopes) {
+    return 'Требуется повторный вход — нет разрешений Twitch: $scopes';
+  }
+
+  @override
+  String get reloginAction => 'Перевойти';
+
+  @override
+  String get shiftLongerTimeoutHint => 'Shift+клик = дольше таймаут';
+
+  @override
+  String get unbanTooltip => 'Разбанить / снять таймаут';
+
+  @override
+  String get unbanLabel => 'Разбан';
+
+  @override
+  String get replyTooltip => 'Ответить';
+
+  @override
+  String get copyMessageTooltip => 'Копировать сообщение';
+
+  @override
+  String get copyLabel => 'Копировать';
+
+  @override
+  String get copiedToClipboard => 'Скопировано в буфер';
 }
