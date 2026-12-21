@@ -280,6 +280,8 @@ class _ChatInputBarState extends State<ChatInputBar> {
                                           cache: widget.emoteCache,
                                           clock: widget.emoteClock,
                                           height: 20,
+                                          aspectRatio:
+                                              _suggestions[i].emote!.aspectRatio,
                                         ),
                                         const SizedBox(width: 6),
                                       ],

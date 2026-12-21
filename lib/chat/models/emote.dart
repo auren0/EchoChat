@@ -17,6 +17,7 @@ class ChatEmote {
     this.animated = false,
     this.zeroWidth = false,
     this.effects = EmoteEffects.none,
+    this.aspectRatio,
     this.author,
   });
 
@@ -28,6 +29,9 @@ class ChatEmote {
   final bool animated;
   final bool zeroWidth;
   final EmoteEffects effects;
+  /// Known width/height ratio from emote metadata so layout reserves the exact
+  /// box before the image finishes loading.
+  final double? aspectRatio;
   final String? author;
 
   String get cacheKey => '${provider.name}:$id';

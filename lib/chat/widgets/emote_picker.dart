@@ -251,6 +251,7 @@ class _EmotePickerState extends State<EmotePicker> {
                                       cache: widget.emoteCache,
                                       clock: widget.emoteClock,
                                       height: 32,
+                                      aspectRatio: emote.aspectRatio,
                                     ),
                                   ),
                                   if (isFav)

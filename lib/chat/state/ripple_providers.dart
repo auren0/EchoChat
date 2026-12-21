@@ -493,13 +493,17 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       unawaited(_refreshChannelHeader(session));
       unawaited(
         ref.read(emoteRegistryProvider).loadTwitchChannel(channel).then((_) {
-          final roomId = ref
-              .read(emoteRegistryProvider)
-              .roomIdForChannel(channel);
+          if (!ref.mounted) return;
+          final registry = ref.read(emoteRegistryProvider);
+          final roomId = registry.roomIdForChannel(channel);
           if (roomId != null && roomId.isNotEmpty) {
             session.roomId ??= roomId;
             _eventSub?.watchBroadcaster(roomId);
           }
+          // Warm-prefetch top channel + global emotes into EmoteCache.
+          final cache = ref.read(emoteCacheProvider);
+          cache.prefetchEmotes(registry.channelEmotes(channel), limit: 48);
+          cache.prefetchEmotes(registry.globalEmotes, limit: 24);
         }),
       );
       // ignore: unawaited_futures
@@ -654,28 +658,28 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
           registry.resolveEmote(tab.channel, w, senderUserId: account?.userId),
       selfUsername: login,
     );
-    tab.buffer.enqueue(
-      ChatMessage(
-        id: 'local_${DateTime.now().microsecondsSinceEpoch}_${_localIdSeq++}',
-        platform: ChatPlatform.twitch,
-        channel: tab.channel,
-        userId: account?.userId ?? '',
-        username: login,
-        displayName: account?.displayName ?? login,
-        rawText: trimmed,
-        segments: tokenized.segments,
-        timestamp: DateTime.now(),
-        paint: account != null ? registry.resolvePaint(account.userId) : null,
-        reply: reply == null
-            ? null
-            : ReplyContext(
-                parentMsgId: reply.id,
-                parentUserLogin: reply.username,
-                parentDisplayName: reply.displayName,
-                parentMsgBody: reply.rawText,
-              ),
-      ),
+    final localMsg = ChatMessage(
+      id: 'local_${DateTime.now().microsecondsSinceEpoch}_${_localIdSeq++}',
+      platform: ChatPlatform.twitch,
+      channel: tab.channel,
+      userId: account?.userId ?? '',
+      username: login,
+      displayName: account?.displayName ?? login,
+      rawText: trimmed,
+      segments: tokenized.segments,
+      timestamp: DateTime.now(),
+      paint: account != null ? registry.resolvePaint(account.userId) : null,
+      reply: reply == null
+          ? null
+          : ReplyContext(
+              parentMsgId: reply.id,
+              parentUserLogin: reply.username,
+              parentDisplayName: reply.displayName,
+              parentMsgBody: reply.rawText,
+            ),
     );
+    ref.read(emoteCacheProvider).prefetchMessage(localMsg);
+    tab.buffer.enqueue(localMsg);
     state = state.copyWith(clearReply: true);
     return true;
   }
@@ -684,6 +688,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
   void ingestExternalMessage(ChatMessage message) {
     final tab = _findTab(message.platform, message.channel);
     if (tab == null) return;
+    ref.read(emoteCacheProvider).prefetchMessage(message);
     tab.recordUser(message.displayName);
     tab.buffer.enqueue(message);
     _bumpUnreadIfInactive(tab, isMention: message.isMention);
@@ -771,6 +776,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
 
       case 'PRIVMSG':
         final msg = _buildTwitchChatMessage(irc, ch, registry);
+        ref.read(emoteCacheProvider).prefetchMessage(msg);
         tab.recordUser(msg.displayName);
         tab.buffer.enqueue(msg);
         _bumpUnreadIfInactive(tab, isMention: msg.isMention);
@@ -786,6 +792,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
             systemNotice: sysMsg.isNotEmpty ? sysMsg : null,
             forceHighlight: true,
           );
+          ref.read(emoteCacheProvider).prefetchMessage(msg);
           tab.buffer.enqueue(msg);
         } else if (sysMsg.isNotEmpty) {
           tab.buffer.enqueue(

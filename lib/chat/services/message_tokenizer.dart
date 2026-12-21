@@ -2,6 +2,7 @@ import '../../core/emote_engine/animated_emote_widget.dart';
 import '../irc/irc_parser.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
+import 'emote_registry.dart';
 
 /// Fast single-pass tokenizer turning raw chat text into [MessageSegment]s.
 ///
@@ -89,7 +90,7 @@ class MessageTokenizer {
           id: occ.id,
           code: code,
           url:
-              'https://static-cdn.jtvnw.net/emoticons/v2/${occ.id}/default/dark/2.0',
+              'https://static-cdn.jtvnw.net/emoticons/v2/${occ.id}/default/dark/${EmoteRegistry.twitchScaleSuffix}',
           provider: EmoteProvider.twitch,
           scope: EmoteScope.global,
           animated: true, // Twitch v2 /default/ serves animated GIF when available

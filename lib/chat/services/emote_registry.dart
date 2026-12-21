@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -61,6 +62,18 @@ class EmoteRegistry extends ChangeNotifier {
   final Map<String, String> _channelToRoomId = <String, String>{};
   final Map<String, String> _sevenTvSetToChannel = <String, String>{};
   final Set<String> _loadedChannels = <String>{};
+  final Map<String, Future<void>> _inflightChannelLoads =
+      <String, Future<void>>{};
+  Future<void>? _globalsFuture;
+
+  /// Picks 1x on standard displays (<= 1.25 DPR) and 2x on HiDPI displays.
+  static bool get preferHighDpi =>
+      (ui.PlatformDispatcher.instance.views.firstOrNull?.devicePixelRatio ??
+          1.0) >
+      1.25;
+
+  static String get twitchScaleSuffix => preferHighDpi ? '2.0' : '1.0';
+  static String get bttvScaleSuffix => preferHighDpi ? '2x' : '1x';
 
   // 7TV EventAPI v3 WebSocket state.
   WebSocket? _sevenTvWs;
@@ -153,10 +166,14 @@ class EmoteRegistry extends ChangeNotifier {
   String? roomIdForChannel(String channel) =>
       _channelToRoomId[channel.toLowerCase()];
 
-  /// Loads global 7TV, BTTV, FFZ emotes and global Twitch badges once.
-  Future<void> ensureGlobalsLoaded() async {
-    if (_globalsLoaded || !enableNetwork) return;
-    _globalsLoaded = true;
+  /// Loads global 7TV, BTTV, FFZ emotes and global Twitch badges once (deduped).
+  Future<void> ensureGlobalsLoaded() {
+    if (!enableNetwork) return Future<void>.value();
+    if (_globalsLoaded) return Future<void>.value();
+    return _globalsFuture ??= _runLoadGlobals();
+  }
+
+  Future<void> _runLoadGlobals() async {
     await Future.wait<void>(<Future<void>>[
       _loadSevenTvGlobal(),
       _loadBttvGlobal(),
@@ -164,6 +181,7 @@ class EmoteRegistry extends ChangeNotifier {
       _loadTwitchGlobalBadges(),
     ]);
     _seedFallbackTwitchGlobals();
+    _globalsLoaded = true;
     if (!_disposed) notifyListeners();
     // Connect 7TV EventAPI v3 WebSocket for live updates & cosmetics.
     // ignore: unawaited_futures
@@ -192,15 +210,28 @@ class EmoteRegistry extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  /// Loads channel badges + 7TV/BTTV/FFZ emotes for a Twitch channel.
-  Future<void> loadTwitchChannel(String channel, {String? roomId}) async {
-    if (!enableNetwork) return;
+  /// Loads global + channel badges & 7TV/BTTV/FFZ sets in parallel (deduped).
+  Future<void> loadTwitchChannel(String channel, {String? roomId}) {
+    if (!enableNetwork) return Future<void>.value();
     final lower = channel.trim().toLowerCase();
-    if (lower.isEmpty) return;
+    if (lower.isEmpty) return Future<void>.value();
 
-    await ensureGlobalsLoaded();
+    final inflightKey = '$lower:${roomId ?? ''}';
+    final existing = _inflightChannelLoads[inflightKey];
+    if (existing != null) return existing;
 
+    final future = _runLoadTwitchChannel(lower, roomId: roomId);
+    _inflightChannelLoads[inflightKey] = future;
+    future.whenComplete(() => _inflightChannelLoads.remove(inflightKey));
+    return future;
+  }
+
+  Future<void> _runLoadTwitchChannel(String lower, {String? roomId}) async {
+    // Run globals + room-ID resolution + channel badges in parallel!
+    final globalsFuture = ensureGlobalsLoaded();
     var resolvedRoomId = roomId ?? _channelToRoomId[lower];
+    final badgesFuture = _loadTwitchChannelBadges(lower);
+
     if (resolvedRoomId == null || resolvedRoomId.isEmpty) {
       resolvedRoomId = await _resolveTwitchRoomId(lower);
     }
@@ -209,14 +240,18 @@ class EmoteRegistry extends ChangeNotifier {
     }
 
     final loadKey = '$lower:${resolvedRoomId ?? ''}';
-    if (_loadedChannels.contains(loadKey)) return;
+    if (_loadedChannels.contains(loadKey)) {
+      await Future.wait<void>(<Future<void>>[globalsFuture, badgesFuture]);
+      return;
+    }
     _loadedChannels.add(loadKey);
 
     _channelEmotes.putIfAbsent(lower, () => <String, ChatEmote>{});
     _channelBadges.putIfAbsent(lower, () => <String, ChatBadge>{});
 
     await Future.wait<void>(<Future<void>>[
-      _loadTwitchChannelBadges(lower),
+      globalsFuture,
+      badgesFuture,
       if (resolvedRoomId != null && resolvedRoomId.isNotEmpty) ...<Future<void>>[
         _loadSevenTvChannel(lower, resolvedRoomId),
         _loadBttvChannel(lower, resolvedRoomId),
@@ -304,8 +339,9 @@ class EmoteRegistry extends ChangeNotifier {
       for (final v in versions) {
         if (v is! Map<String, dynamic>) continue;
         final vId = v['id']?.toString();
-        final url =
-            (v['image_url_2x'] ?? v['image_url_1x'])?.toString() ?? '';
+        final url = preferHighDpi
+            ? (v['image_url_2x'] ?? v['image_url_1x'])?.toString() ?? ''
+            : (v['image_url_1x'] ?? v['image_url_2x'])?.toString() ?? '';
         final title = v['title']?.toString() ?? setId;
         if (vId != null && url.isNotEmpty) {
           final key = '$setId/$vId';
@@ -346,7 +382,7 @@ class EmoteRegistry extends ChangeNotifier {
             id: id,
             code: name,
             url:
-                'https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/2.0',
+                'https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/$twitchScaleSuffix',
             provider: EmoteProvider.twitch,
             scope: EmoteScope.global,
             animated: formats.contains('animated'),
@@ -377,7 +413,7 @@ class EmoteRegistry extends ChangeNotifier {
             id: id,
             code: name,
             url:
-                'https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/2.0',
+                'https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/$twitchScaleSuffix',
             provider: EmoteProvider.twitch,
             scope: EmoteScope.personal,
             animated: formats.contains('animated'),
@@ -409,7 +445,7 @@ class EmoteRegistry extends ChangeNotifier {
           id: entry.value,
           code: entry.key,
           url:
-              'https://static-cdn.jtvnw.net/emoticons/v2/${entry.value}/default/dark/2.0',
+              'https://static-cdn.jtvnw.net/emoticons/v2/${entry.value}/default/dark/$twitchScaleSuffix',
           provider: EmoteProvider.twitch,
           scope: EmoteScope.global,
         ),
@@ -500,24 +536,44 @@ class EmoteRegistry extends ChangeNotifier {
     final hostUrl = host?['url']?.toString();
     final files = host?['files'] as List<dynamic>? ?? const <dynamic>[];
 
-    // Prefer 2x.webp (Flutter natively decodes animated & static WebP!), fall back to 2x.gif/png.
-    var fileName = '2x.webp';
-    final availableNames = files
-        .whereType<Map<String, dynamic>>()
-        .map((f) => f['name']?.toString() ?? '')
-        .toSet();
-    for (final preferred in const <String>[
-      '2x.webp',
-      '1x.webp',
-      '2x.gif',
-      '2x.png',
-      '1x.gif',
-      '1x.png',
-    ]) {
-      if (availableNames.contains(preferred)) {
+    // Pick smallest sharp scale (1x on 100% displays, 2x on HiDPI) in WebP first.
+    final preferredOrder = preferHighDpi
+        ? const <String>[
+            '2x.webp',
+            '1x.webp',
+            '2x.gif',
+            '2x.png',
+            '1x.gif',
+            '1x.png',
+          ]
+        : const <String>[
+            '1x.webp',
+            '2x.webp',
+            '1x.gif',
+            '1x.png',
+            '2x.gif',
+            '2x.png',
+          ];
+    var fileName = preferredOrder.first;
+    final filesByName = <String, Map<String, dynamic>>{};
+    for (final f in files.whereType<Map<String, dynamic>>()) {
+      final n = f['name']?.toString();
+      if (n != null && n.isNotEmpty) filesByName[n] = f;
+    }
+    Map<String, dynamic>? chosenFile;
+    for (final preferred in preferredOrder) {
+      final match = filesByName[preferred];
+      if (match != null) {
         fileName = preferred;
+        chosenFile = match;
         break;
       }
+    }
+    double? aspectRatio;
+    final fw = (chosenFile?['width'] as num?)?.toDouble();
+    final fh = (chosenFile?['height'] as num?)?.toDouble();
+    if (fw != null && fh != null && fw > 0 && fh > 0) {
+      aspectRatio = fw / fh;
     }
 
     final base = hostUrl != null && hostUrl.isNotEmpty
@@ -534,6 +590,7 @@ class EmoteRegistry extends ChangeNotifier {
       scope: scope,
       animated: animated,
       zeroWidth: zeroWidth,
+      aspectRatio: aspectRatio,
       author: author,
     );
   }
@@ -910,7 +967,7 @@ class EmoteRegistry extends ChangeNotifier {
     return ChatEmote(
       id: id,
       code: code,
-      url: 'https://cdn.betterttv.net/emote/$id/2x.webp',
+      url: 'https://cdn.betterttv.net/emote/$id/$bttvScaleSuffix.webp',
       provider: EmoteProvider.bttv,
       scope: scope,
       animated: animated,
@@ -975,10 +1032,18 @@ class EmoteRegistry extends ChangeNotifier {
       if (id == null || name == null || name.isEmpty) continue;
       final animatedMap = item['animated'] as Map<String, dynamic>?;
       final urls = animatedMap ?? (item['urls'] as Map<String, dynamic>?);
-      var url =
-          (urls?['2'] ?? urls?['1'] ?? urls?['4'])?.toString() ?? '';
+      var url = preferHighDpi
+          ? (urls?['2'] ?? urls?['1'] ?? urls?['4'])?.toString() ?? ''
+          : (urls?['1'] ?? urls?['2'] ?? urls?['4'])?.toString() ?? '';
       if (url.isEmpty) continue;
       if (url.startsWith('//')) url = 'https:$url';
+
+      double? aspectRatio;
+      final fw = (item['width'] as num?)?.toDouble();
+      final fh = (item['height'] as num?)?.toDouble();
+      if (fw != null && fh != null && fw > 0 && fh > 0) {
+        aspectRatio = fw / fh;
+      }
 
       final isModifier = (item['modifier'] as bool?) ?? false;
       final modFlags = (item['modifier_flags'] as num?)?.toInt() ?? 0;
@@ -993,6 +1058,7 @@ class EmoteRegistry extends ChangeNotifier {
         animated: animatedMap != null,
         zeroWidth: isModifier && !effects.hasAny,
         effects: effects,
+        aspectRatio: aspectRatio,
       );
     }
   }

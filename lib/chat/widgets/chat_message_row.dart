@@ -456,6 +456,7 @@ class ChatMessageRow extends StatelessWidget {
       cache: emoteCache,
       clock: emoteClock,
       height: height,
+      aspectRatio: emote.aspectRatio,
       overlaySpecs: overlaySpecs,
       effects: effects,
     );

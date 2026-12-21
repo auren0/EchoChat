@@ -392,6 +392,7 @@ class CachedEmoteWidget extends StatefulWidget {
     required this.cache,
     required this.clock,
     this.height = 28.0,
+    this.aspectRatio,
     this.overlaySpecs = const <({String key, String url})>[],
     this.effects = EmoteEffects.none,
     this.tooltip,
@@ -403,6 +404,7 @@ class CachedEmoteWidget extends StatefulWidget {
   final EmoteCache cache;
   final SharedEmoteClock clock;
   final double height;
+  final double? aspectRatio;
   final List<({String key, String url})> overlaySpecs;
   final EmoteEffects effects;
   final String? tooltip;
@@ -414,6 +416,7 @@ class CachedEmoteWidget extends StatefulWidget {
 class _CachedEmoteWidgetState extends State<CachedEmoteWidget> {
   DecodedEmote? _primary;
   List<DecodedEmote> _overlays = const <DecodedEmote>[];
+  bool _failed = false;
 
   @override
   void initState() {
@@ -426,6 +429,7 @@ class _CachedEmoteWidgetState extends State<CachedEmoteWidget> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.cacheKey != widget.cacheKey ||
         oldWidget.overlaySpecs.length != widget.overlaySpecs.length) {
+      _failed = false;
       _resolveSyncOrAsync();
     }
   }
@@ -446,6 +450,13 @@ class _CachedEmoteWidgetState extends State<CachedEmoteWidget> {
     }
     _overlays = resolvedOverlays;
 
+    if (hit == null &&
+        !widget.url.startsWith('http://') &&
+        !widget.url.startsWith('https://')) {
+      _failed = true;
+      return;
+    }
+
     if (hit == null || missingOverlay) {
       // ignore: unawaited_futures
       _loadAsync();
@@ -454,12 +465,15 @@ class _CachedEmoteWidgetState extends State<CachedEmoteWidget> {
 
   Future<void> _loadAsync() async {
     final key = widget.cacheKey;
+    final targetH = EmoteCache.recommendedTargetHeight(
+      logicalHeight: widget.height,
+    );
     final primary =
         _primary ??
         await widget.cache.load(
           widget.url,
           cacheKey: key,
-          targetHeight: (widget.height * 2).round().clamp(32, 96),
+          targetHeight: targetH,
         );
 
     final overlays = <DecodedEmote>[];
@@ -467,7 +481,7 @@ class _CachedEmoteWidgetState extends State<CachedEmoteWidget> {
       final o = await widget.cache.load(
         spec.url,
         cacheKey: spec.key,
-        targetHeight: (widget.height * 2).round().clamp(32, 96),
+        targetHeight: targetH,
       );
       if (o != null) overlays.add(o);
     }
@@ -477,7 +491,10 @@ class _CachedEmoteWidgetState extends State<CachedEmoteWidget> {
       setState(() {
         _primary = primary;
         _overlays = overlays;
+        _failed = false;
       });
+    } else if (!_failed) {
+      setState(() => _failed = true);
     }
   }
 
@@ -485,15 +502,39 @@ class _CachedEmoteWidgetState extends State<CachedEmoteWidget> {
   Widget build(BuildContext context) {
     final primary = _primary;
     if (primary == null) {
+      final aspect = (widget.aspectRatio ?? 1.0).clamp(0.6, 3.5);
+      final wideScale = widget.effects.wide ? 1.85 : 1.0;
+      final reservedWidth = (widget.height * aspect * wideScale).clamp(
+        16.0,
+        112.0,
+      );
+      if (_failed && widget.fallbackCode.isNotEmpty) {
+        return SizedBox(
+          height: widget.height,
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              widget.fallbackCode,
+              style: TextStyle(
+                fontSize: widget.height * 0.45,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        );
+      }
+      // Fixed-size soft placeholder prevents layout jumping while decoding.
       return SizedBox(
+        width: reservedWidth,
         height: widget.height,
-        child: Center(
-          widthFactor: 1,
-          child: Text(
-            widget.fallbackCode,
-            style: TextStyle(
-              fontSize: widget.height * 0.48,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 1),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Theme.of(
+                context,
+              ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(6),
             ),
           ),
         ),
