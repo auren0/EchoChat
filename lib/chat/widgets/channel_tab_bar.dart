@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
-import '../../theme/ripple_theme.dart';
+import '../../theme/echochat_theme.dart';
 import '../irc/twitch_irc_client.dart';
 import '../models/chat_message.dart';
-import '../state/ripple_providers.dart';
+import '../state/echochat_providers.dart';
 
 class ChannelTabBar extends StatelessWidget {
   const ChannelTabBar({
@@ -33,7 +33,7 @@ class ChannelTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final ripple = context.rippleTheme;
+    final ripple = context.echoChatTheme;
     final l10n = context.l10n;
 
     return Container(
@@ -53,7 +53,7 @@ class ChannelTabBar extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 10, left: 6),
             child: Text(
-              'Ripple',
+              'EchoChat',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
@@ -75,9 +75,9 @@ class ChannelTabBar extends StatelessWidget {
                       onPressed: onAddChannel,
                       tooltip: l10n.joinChannelTooltip,
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      style: RippleSizing.rowIconButtonStyle(
-                        size: RippleSizing.compactHeight,
-                        radius: RippleSizing.compactRadius,
+                      style: EchoChatSizing.rowIconButtonStyle(
+                        size: EchoChatSizing.compactHeight,
+                        radius: EchoChatSizing.compactRadius,
                       ),
                     ),
                   );
@@ -92,13 +92,13 @@ class ChannelTabBar extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: ripple.motionFast,
                     curve: ripple.motionCurve,
-                    height: RippleSizing.compactHeight,
+                    height: EchoChatSizing.compactHeight,
                     decoration: BoxDecoration(
                       color: active
                           ? scheme.secondaryContainer.withValues(alpha: 0.9)
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(
-                        RippleSizing.compactRadius,
+                        EchoChatSizing.compactRadius,
                       ),
                       border: Border.all(
                         color: active
@@ -108,7 +108,7 @@ class ChannelTabBar extends StatelessWidget {
                     ),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(
-                        RippleSizing.compactRadius,
+                        EchoChatSizing.compactRadius,
                       ),
                       onTap: () => onSelectTab(index),
                       child: Padding(
@@ -231,11 +231,11 @@ class _ConnectionChip extends StatelessWidget {
       ConnectionStatus.disconnected => (scheme.outline, l10n.statusOffline),
     };
     return Container(
-      height: RippleSizing.compactHeight,
+      height: EchoChatSizing.compactHeight,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(RippleSizing.compactRadius),
+        borderRadius: BorderRadius.circular(EchoChatSizing.compactRadius),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

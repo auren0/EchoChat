@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app.dart';
 import '../../core/storage/app_storage.dart';
 import '../../l10n/l10n.dart';
-import '../../theme/ripple_theme.dart';
+import '../../theme/echochat_theme.dart';
 import '../services/twitch_auth_service.dart';
-import '../state/ripple_providers.dart';
+import '../state/echochat_providers.dart';
 import 'chat_message_row.dart';
 
 class SettingsDialog extends ConsumerStatefulWidget {
@@ -121,7 +121,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     final notifier = ref.read(settingsProvider.notifier);
     final sysAccent = ref.watch(systemAccentColorProvider);
     final scheme = Theme.of(context).colorScheme;
-    final ripple = context.rippleTheme;
+    final ripple = context.echoChatTheme;
     final l10n = context.l10n;
 
     return Dialog(
@@ -242,7 +242,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                                 children: <Widget>[
                                   _SystemAccentChip(
                                     label: l10n.accentSystem,
-                                    color: sysAccent ?? RippleTheme.defaultSeed,
+                                    color: sysAccent ?? EchoChatTheme.defaultSeed,
                                     selected: settings.useSystemAccent,
                                     onTap: notifier.setUseSystemAccent,
                                   ),
@@ -268,14 +268,14 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                             const Spacer(),
                             DropdownButtonHideUnderline(
                               child: Container(
-                                height: RippleSizing.controlHeight,
+                                height: EchoChatSizing.controlHeight,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
                                 ),
                                 decoration: BoxDecoration(
                                   color: scheme.surfaceContainerHigh,
                                   borderRadius: BorderRadius.circular(
-                                    RippleSizing.controlRadius,
+                                    EchoChatSizing.controlRadius,
                                   ),
                                   border: Border.all(
                                     color: scheme.outlineVariant.withValues(
@@ -288,7 +288,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                                   borderRadius: BorderRadius.circular(12),
                                   isDense: true,
                                   items: <DropdownMenuItem<String?>>[
-                                    for (final opt in rippleLanguageOptions)
+                                    for (final opt in echoChatLanguageOptions)
                                       DropdownMenuItem<String?>(
                                         value: opt.code,
                                         child: Text(
@@ -364,8 +364,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                     child: Column(
                       children: <Widget>[
                         SwitchListTile(
-                          shape: RippleSizing.tileShape(),
-                          contentPadding: RippleSizing.tilePadding,
+                          shape: EchoChatSizing.tileShape(),
+                          contentPadding: EchoChatSizing.tilePadding,
                           title: Text(
                             l10n.showTimestamps,
                             style: const TextStyle(
@@ -385,8 +385,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                         ),
                         _subtleTileDivider(scheme),
                         SwitchListTile(
-                          shape: RippleSizing.tileShape(),
-                          contentPadding: RippleSizing.tilePadding,
+                          shape: EchoChatSizing.tileShape(),
+                          contentPadding: EchoChatSizing.tilePadding,
                           title: Text(
                             l10n.alternatingRows,
                             style: const TextStyle(
@@ -406,8 +406,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                         ),
                         _subtleTileDivider(scheme),
                         SwitchListTile(
-                          shape: RippleSizing.tileShape(),
-                          contentPadding: RippleSizing.tilePadding,
+                          shape: EchoChatSizing.tileShape(),
+                          contentPadding: EchoChatSizing.tilePadding,
                           title: Text(
                             l10n.pauseOnHover,
                             style: const TextStyle(
@@ -443,8 +443,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         SwitchListTile(
-                          shape: RippleSizing.tileShape(),
-                          contentPadding: RippleSizing.tilePadding,
+                          shape: EchoChatSizing.tileShape(),
+                          contentPadding: EchoChatSizing.tilePadding,
                           title: Text(
                             l10n.showModButtons,
                             style: const TextStyle(
@@ -556,7 +556,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     AppLocalizations l10n,
   ) {
     final scheme = Theme.of(context).colorScheme;
-    final ripple = context.rippleTheme;
+    final ripple = context.echoChatTheme;
     final account = settings.account;
 
     if (account != null) {
@@ -643,7 +643,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
             const SizedBox(width: 12),
             OutlinedButton.icon(
               onPressed: notifier.signOut,
-              style: RippleSizing.rowButtonStyle(),
+              style: EchoChatSizing.rowButtonStyle(),
               icon: const Icon(Icons.logout_rounded, size: 16),
               label: Text(l10n.signOut),
             ),
@@ -705,7 +705,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
               const SizedBox(width: 12),
               FilledButton.icon(
                 onPressed: _signingIn ? null : _startOAuthLogin,
-                style: RippleSizing.rowButtonStyle(
+                style: EchoChatSizing.rowButtonStyle(
                   backgroundColor: ripple.twitchAccent,
                   foregroundColor: Colors.white,
                 ),
@@ -734,7 +734,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                       _authMessage = l10n.loginCancelled;
                     });
                   },
-                  style: RippleSizing.rowButtonStyle(),
+                  style: EchoChatSizing.rowButtonStyle(),
                   child: Text(l10n.cancel),
                 ),
               ],
@@ -758,8 +758,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
         const SizedBox(height: 10),
         // Collapsible Advanced area (Client ID override + manual token paste)
         ListTile(
-          shape: RippleSizing.tileShape(),
-          contentPadding: RippleSizing.tilePadding,
+          shape: EchoChatSizing.tileShape(),
+          contentPadding: EchoChatSizing.tilePadding,
           dense: true,
           tileColor: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
           leading: Icon(
@@ -807,7 +807,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                         children: <Widget>[
                           Expanded(
                             child: SizedBox(
-                              height: RippleSizing.controlHeight,
+                              height: EchoChatSizing.controlHeight,
                               child: TextField(
                                 controller: _manualTokenCtrl,
                                 obscureText: true,
@@ -826,7 +826,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                           const SizedBox(width: 8),
                           FilledButton.tonal(
                             onPressed: _signingIn ? null : _applyManualToken,
-                            style: RippleSizing.rowButtonStyle(),
+                            style: EchoChatSizing.rowButtonStyle(),
                             child: Text(l10n.useToken),
                           ),
                         ],
@@ -966,7 +966,7 @@ class _SystemAccentChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final ripple = context.rippleTheme;
+    final ripple = context.echoChatTheme;
     return InkWell(
       borderRadius: BorderRadius.circular(20),
       onTap: onTap,
@@ -1021,7 +1021,7 @@ class _AccentSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final ripple = context.rippleTheme;
+    final ripple = context.echoChatTheme;
     return InkWell(
       borderRadius: BorderRadius.circular(20),
       onTap: onTap,

@@ -1,16 +1,16 @@
 import 'dart:io';
 
+import 'package:echochat/chat/irc/irc_parser.dart';
+import 'package:echochat/chat/models/chat_message.dart';
+import 'package:echochat/chat/models/emote.dart';
+import 'package:echochat/chat/services/message_tokenizer.dart';
+import 'package:echochat/chat/widgets/emote_picker.dart';
+import 'package:echochat/core/emote_engine/emote_cache.dart';
+import 'package:echochat/core/emote_engine/shared_emote_clock.dart';
+import 'package:echochat/core/storage/app_storage.dart';
+import 'package:echochat/theme/echochat_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:ripple/chat/irc/irc_parser.dart';
-import 'package:ripple/chat/models/chat_message.dart';
-import 'package:ripple/chat/models/emote.dart';
-import 'package:ripple/chat/services/message_tokenizer.dart';
-import 'package:ripple/chat/widgets/emote_picker.dart';
-import 'package:ripple/core/emote_engine/emote_cache.dart';
-import 'package:ripple/core/emote_engine/shared_emote_clock.dart';
-import 'package:ripple/core/storage/app_storage.dart';
-import 'package:ripple/theme/ripple_theme.dart';
 
 void main() {
   test('MessageTokenizer handles Twitch, 7TV zero-width, BTTV effects, mentions & links', () {
@@ -106,7 +106,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        theme: RippleTheme.build(brightness: Brightness.dark),
+        theme: EchoChatTheme.build(brightness: Brightness.dark),
         home: Scaffold(
           body: EmotePicker(
             channelEmotes: emotes,

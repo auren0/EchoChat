@@ -1,7 +1,7 @@
 {
   "@@locale": "lt",
-  "appTitle": "Ripple",
-  "welcomeTitle": "Sveiki atvykę į Ripple",
+  "appTitle": "EchoChat",
+  "welcomeTitle": "Sveiki atvykę į EchoChat",
   "welcomeSubtitle": "Vietinis Twitch ir Kick darbalaukio pokalbių klientas su 7TV, BTTV, FFZ ir sklandžiais 60fps jaustukais.",
   "joinChannelShortcut": "Atidaryti kanalą (Ctrl+T)",
   "twitchLogin": "Twitch prisijungimas",
@@ -31,7 +31,7 @@
   "advanced": "Išplėstiniai",
   "advancedDesc": "Savitas Client ID arba rankinis OAuth prieigos raktas",
   "twitchClientIdLabel": "Twitch Client ID (nebūtina)",
-  "twitchClientIdHint": "Palikite tuščią, kad būtų naudojamas Ripple Client ID",
+  "twitchClientIdHint": "Palikite tuščią, kad būtų naudojamas EchoChat Client ID",
   "manualTokenLabel": "Įklijuokite OAuth prieigos raktą",
   "manualTokenHint": "oauth:xxxxxxxx…",
   "useToken": "Naudoti raktą",

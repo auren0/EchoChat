@@ -1,17 +1,17 @@
 import 'dart:convert';
 
+import 'package:echochat/chat/models/chat_message.dart';
+import 'package:echochat/chat/services/emote_registry.dart';
+import 'package:echochat/chat/services/kick_chat_service.dart';
+import 'package:echochat/chat/services/twitch_helix_service.dart';
+import 'package:echochat/chat/state/echochat_providers.dart';
+import 'package:echochat/chat/widgets/poll_prediction_banner.dart';
+import 'package:echochat/chat/widgets/user_card_dialog.dart';
+import 'package:echochat/core/emote_engine/animated_emote_widget.dart';
+import 'package:echochat/theme/echochat_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:ripple/chat/models/chat_message.dart';
-import 'package:ripple/chat/services/emote_registry.dart';
-import 'package:ripple/chat/services/kick_chat_service.dart';
-import 'package:ripple/chat/services/twitch_helix_service.dart';
-import 'package:ripple/chat/state/ripple_providers.dart';
-import 'package:ripple/chat/widgets/poll_prediction_banner.dart';
-import 'package:ripple/chat/widgets/user_card_dialog.dart';
-import 'package:ripple/core/emote_engine/animated_emote_widget.dart';
-import 'package:ripple/theme/ripple_theme.dart';
 
 void main() {
   test('KickChatService parses Pusher ChatMessageEvent with Kick emotes & replies', () {
@@ -104,7 +104,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        theme: RippleTheme.build(brightness: Brightness.dark),
+        theme: EchoChatTheme.build(brightness: Brightness.dark),
         home: const Scaffold(
           body: PollPredictionBanner(poll: poll, prediction: pred),
         ),
@@ -158,7 +158,7 @@ void main() {
           }),
         ],
         child: MaterialApp(
-          theme: RippleTheme.build(brightness: Brightness.dark),
+          theme: EchoChatTheme.build(brightness: Brightness.dark),
           home: Scaffold(
             body: UserCardDialog(message: msg, tab: tab),
           ),

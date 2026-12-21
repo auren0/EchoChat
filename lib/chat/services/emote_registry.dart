@@ -280,7 +280,7 @@ class EmoteRegistry extends ChangeNotifier {
       final resp = await _http
           .get(
             Uri.parse('https://api.ivr.fi/v2/twitch/user?login=$channelLogin'),
-            headers: const <String, String>{'User-Agent': 'RippleChat/0.1'},
+            headers: const <String, String>{'User-Agent': 'EchoChat/0.1'},
           )
           .timeout(const Duration(seconds: 8));
       if (resp.statusCode != 200) return null;
@@ -302,7 +302,7 @@ class EmoteRegistry extends ChangeNotifier {
       final resp = await _http
           .get(
             Uri.parse('https://api.ivr.fi/v2/twitch/badges/global'),
-            headers: const <String, String>{'User-Agent': 'RippleChat/0.1'},
+            headers: const <String, String>{'User-Agent': 'EchoChat/0.1'},
           )
           .timeout(const Duration(seconds: 10));
       if (resp.statusCode != 200) return;
@@ -317,7 +317,7 @@ class EmoteRegistry extends ChangeNotifier {
             Uri.parse(
               'https://api.ivr.fi/v2/twitch/badges/channel?login=$channel',
             ),
-            headers: const <String, String>{'User-Agent': 'RippleChat/0.1'},
+            headers: const <String, String>{'User-Agent': 'EchoChat/0.1'},
           )
           .timeout(const Duration(seconds: 10));
       if (resp.statusCode != 200) return;

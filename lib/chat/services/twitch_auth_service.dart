@@ -13,10 +13,10 @@ class TwitchAuthService {
     : _http = httpClient ?? http.Client();
 
   /// Built-in Twitch OAuth Client ID so regular users can sign in with one click.
-  /// Can be overridden at compile time via `--dart-define=RIPPLE_TWITCH_CLIENT_ID=...`
+  /// Can be overridden at compile time via `--dart-define=ECHOCHAT_TWITCH_CLIENT_ID=...`
   /// or at runtime in Settings -> Account -> Advanced.
   static const String builtInClientId = String.fromEnvironment(
-    'RIPPLE_TWITCH_CLIENT_ID',
+    'ECHOCHAT_TWITCH_CLIENT_ID',
     defaultValue: 'q6batx0epp608isickayubi39itsckt',
   );
 
@@ -104,7 +104,7 @@ class TwitchAuthService {
             ..headers.contentType = ContentType.html
             ..write(
               token != null && token.isNotEmpty
-                  ? '<!doctype html><html><body style="font-family:system-ui;background:#101116;color:#eee;display:flex;align-items:center;justify-content:center;height:100vh"><div><h2>Ripple connected to Twitch!</h2><p>You can close this tab and return to Ripple.</p></div></body></html>'
+                  ? '<!doctype html><html><body style="font-family:system-ui;background:#101116;color:#eee;display:flex;align-items:center;justify-content:center;height:100vh"><div><h2>EchoChat connected to Twitch!</h2><p>You can close this tab and return to EchoChat.</p></div></body></html>'
                   : '<!doctype html><html><body style="font-family:system-ui;background:#101116;color:#f88;display:flex;align-items:center;justify-content:center;height:100vh"><div><h2>Login failed</h2><p>${err ?? 'Missing token'}</p></div></body></html>',
             );
           await req.response.close();
@@ -126,9 +126,9 @@ class TwitchAuthService {
             ..write('''
 <!doctype html>
 <html>
-<head><meta charset="utf-8"><title>Ripple Twitch Login</title></head>
+<head><meta charset="utf-8"><title>EchoChat Twitch Login</title></head>
 <body style="font-family:system-ui;background:#101116;color:#eee;display:flex;align-items:center;justify-content:center;height:100vh">
-  <p>Completing Ripple sign-in…</p>
+  <p>Completing EchoChat sign-in…</p>
   <script>
     const params = new URLSearchParams(window.location.hash.substring(1));
     const token = params.get('access_token');
@@ -205,7 +205,7 @@ class TwitchAuthService {
         final ivrResp = await _http
             .get(
               Uri.parse('https://api.ivr.fi/v2/twitch/user?login=$login'),
-              headers: const <String, String>{'User-Agent': 'RippleChat/0.1'},
+              headers: const <String, String>{'User-Agent': 'EchoChat/0.1'},
             )
             .timeout(const Duration(seconds: 6));
         if (ivrResp.statusCode == 200) {

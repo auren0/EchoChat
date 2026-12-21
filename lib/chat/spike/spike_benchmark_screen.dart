@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/emote_engine/decoded_emote.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
-import '../../theme/ripple_theme.dart';
+import '../../theme/echochat_theme.dart';
 import '../irc/irc_parser.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
@@ -74,7 +74,7 @@ class _SpikeBenchmarkScreenState extends State<SpikeBenchmarkScreen> {
 
   static const String _sampleIrcLine =
       '@badge-info=subscriber/24;badges=subscriber/24,vip/1;color=#7C5CFF;'
-      'display-name=RippleTester;emotes=25:0-4/425618:18-20;first-msg=0;'
+      'display-name=EchoChatTester;emotes=25:0-4/425618:18-20;first-msg=0;'
       'id=11111111-2222-3333-4444-555555555555;mod=0;room-id=12345;'
       'subscriber=1;tmi-sent-ts=1700000000000;user-id=987654 '
       ':rippletester!rippletester@rippletester.tmi.twitch.tv PRIVMSG #forsen '
@@ -276,13 +276,13 @@ class _SpikeBenchmarkScreenState extends State<SpikeBenchmarkScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ripple — Phase 0 Benchmark Spike'),
+        title: const Text('EchoChat — Phase 0 Benchmark Spike'),
         actions: <Widget>[
           FilledButton.tonalIcon(
             onPressed: _ready ? () => _toggleStream(!_streaming) : null,
-            style: RippleSizing.rowButtonStyle(
-              height: RippleSizing.compactHeight,
-              radius: RippleSizing.compactRadius,
+            style: EchoChatSizing.rowButtonStyle(
+              height: EchoChatSizing.compactHeight,
+              radius: EchoChatSizing.compactRadius,
             ),
             icon: Icon(_streaming ? Icons.pause_rounded : Icons.play_arrow_rounded),
             label: Text(_streaming ? 'Pause 100 msg/s' : 'Start 100 msg/s'),

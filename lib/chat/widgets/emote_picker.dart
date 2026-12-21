@@ -4,7 +4,7 @@ import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
 import '../../l10n/l10n.dart';
-import '../../theme/ripple_theme.dart';
+import '../../theme/echochat_theme.dart';
 import '../models/emote.dart';
 
 /// Material 3 Emote Picker popover with tabs (Favorites, Channel, Personal,
@@ -126,7 +126,7 @@ class _EmotePickerState extends State<EmotePicker> {
                 children: <Widget>[
                   Expanded(
                     child: SizedBox(
-                      height: RippleSizing.compactHeight,
+                      height: EchoChatSizing.compactHeight,
                       child: TextField(
                         controller: _searchCtrl,
                         autofocus: true,
@@ -141,16 +141,16 @@ class _EmotePickerState extends State<EmotePicker> {
                           prefixIcon: const Icon(Icons.search_rounded, size: 17),
                           prefixIconConstraints: const BoxConstraints(
                             minWidth: 32,
-                            minHeight: RippleSizing.compactHeight,
+                            minHeight: EchoChatSizing.compactHeight,
                           ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(
-                              RippleSizing.compactRadius,
+                              EchoChatSizing.compactRadius,
                             ),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(
-                              RippleSizing.compactRadius,
+                              EchoChatSizing.compactRadius,
                             ),
                             borderSide: BorderSide(
                               color: scheme.outlineVariant.withValues(alpha: 0.35),
@@ -158,7 +158,7 @@ class _EmotePickerState extends State<EmotePicker> {
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(
-                              RippleSizing.compactRadius,
+                              EchoChatSizing.compactRadius,
                             ),
                             borderSide: BorderSide(
                               color: scheme.primary,
@@ -172,9 +172,9 @@ class _EmotePickerState extends State<EmotePicker> {
                   const SizedBox(width: 6),
                   IconButton(
                     onPressed: widget.onClose,
-                    style: RippleSizing.rowIconButtonStyle(
-                      size: RippleSizing.compactHeight,
-                      radius: RippleSizing.compactRadius,
+                    style: EchoChatSizing.rowIconButtonStyle(
+                      size: EchoChatSizing.compactHeight,
+                      radius: EchoChatSizing.compactRadius,
                     ),
                     icon: const Icon(Icons.close_rounded, size: 18),
                   ),

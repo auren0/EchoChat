@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Custom Material 3 theme extension for Ripple chat surfaces, typography, and motion.
+/// Custom Material 3 theme extension for EchoChat chat surfaces, typography, and motion.
 @immutable
-class RippleThemeData extends ThemeExtension<RippleThemeData> {
-  const RippleThemeData({
+class EchoChatThemeData extends ThemeExtension<EchoChatThemeData> {
+  const EchoChatThemeData({
     required this.chatBackground,
     required this.chatRowAlt,
     required this.chatRowHover,
@@ -33,9 +33,9 @@ class RippleThemeData extends ThemeExtension<RippleThemeData> {
   final Duration motionNormal;
   final Curve motionCurve;
 
-  static RippleThemeData fromScheme(ColorScheme scheme) {
+  static EchoChatThemeData fromScheme(ColorScheme scheme) {
     final isDark = scheme.brightness == Brightness.dark;
-    return RippleThemeData(
+    return EchoChatThemeData(
       chatBackground: isDark ? const Color(0xFF101116) : scheme.surface,
       chatRowAlt: isDark
           ? const Color(0xFF15171E)
@@ -61,7 +61,7 @@ class RippleThemeData extends ThemeExtension<RippleThemeData> {
   }
 
   @override
-  RippleThemeData copyWith({
+  EchoChatThemeData copyWith({
     Color? chatBackground,
     Color? chatRowAlt,
     Color? chatRowHover,
@@ -76,7 +76,7 @@ class RippleThemeData extends ThemeExtension<RippleThemeData> {
     Duration? motionNormal,
     Curve? motionCurve,
   }) {
-    return RippleThemeData(
+    return EchoChatThemeData(
       chatBackground: chatBackground ?? this.chatBackground,
       chatRowAlt: chatRowAlt ?? this.chatRowAlt,
       chatRowHover: chatRowHover ?? this.chatRowHover,
@@ -94,9 +94,9 @@ class RippleThemeData extends ThemeExtension<RippleThemeData> {
   }
 
   @override
-  RippleThemeData lerp(ThemeExtension<RippleThemeData>? other, double t) {
-    if (other is! RippleThemeData) return this;
-    return RippleThemeData(
+  EchoChatThemeData lerp(ThemeExtension<EchoChatThemeData>? other, double t) {
+    if (other is! EchoChatThemeData) return this;
+    return EchoChatThemeData(
       chatBackground: Color.lerp(chatBackground, other.chatBackground, t)!,
       chatRowAlt: Color.lerp(chatRowAlt, other.chatRowAlt, t)!,
       chatRowHover: Color.lerp(chatRowHover, other.chatRowHover, t)!,
@@ -117,7 +117,7 @@ class RippleThemeData extends ThemeExtension<RippleThemeData> {
 
 /// Shared control heights, corner radii, and button shapes so every button and
 /// icon button in a row shares identical geometry.
-abstract final class RippleSizing {
+abstract final class EchoChatSizing {
   static const double controlHeight = 38.0;
   static const double controlRadius = 11.0;
 
@@ -189,7 +189,7 @@ abstract final class RippleSizing {
   }
 }
 
-class RippleTheme {
+class EchoChatTheme {
   static const Color defaultSeed = Color(0xFF7C5CFF);
   static const String fontFamily = 'Inter';
 
@@ -201,7 +201,7 @@ class RippleTheme {
       seedColor: seedColor,
       brightness: brightness,
     );
-    final ext = RippleThemeData.fromScheme(scheme);
+    final ext = EchoChatThemeData.fromScheme(scheme);
 
     return ThemeData(
       useMaterial3: true,
@@ -216,34 +216,34 @@ class RippleTheme {
         elevation: 0,
         color: scheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(RippleSizing.cardRadius),
+          borderRadius: BorderRadius.circular(EchoChatSizing.cardRadius),
           side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
         ),
       ),
       listTileTheme: ListTileThemeData(
-        shape: RippleSizing.tileShape(),
-        contentPadding: RippleSizing.tilePadding,
+        shape: EchoChatSizing.tileShape(),
+        contentPadding: EchoChatSizing.tilePadding,
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: RippleSizing.rowButtonStyle(),
+        style: EchoChatSizing.rowButtonStyle(),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: RippleSizing.rowButtonStyle(),
+        style: EchoChatSizing.rowButtonStyle(),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: RippleSizing.rowButtonStyle(),
+        style: EchoChatSizing.rowButtonStyle(),
       ),
       iconButtonTheme: IconButtonThemeData(
-        style: RippleSizing.rowIconButtonStyle(
-          size: RippleSizing.compactHeight,
-          radius: RippleSizing.compactRadius,
+        style: EchoChatSizing.rowIconButtonStyle(
+          size: EchoChatSizing.compactHeight,
+          radius: EchoChatSizing.compactRadius,
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           shape: WidgetStatePropertyAll<OutlinedBorder>(
             RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(RippleSizing.controlRadius),
+              borderRadius: BorderRadius.circular(EchoChatSizing.controlRadius),
             ),
           ),
           side: WidgetStatePropertyAll<BorderSide>(
@@ -276,19 +276,19 @@ class RippleTheme {
           vertical: 10,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(RippleSizing.controlRadius),
+          borderRadius: BorderRadius.circular(EchoChatSizing.controlRadius),
           borderSide: BorderSide(
             color: scheme.outlineVariant.withValues(alpha: 0.4),
           ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(RippleSizing.controlRadius),
+          borderRadius: BorderRadius.circular(EchoChatSizing.controlRadius),
           borderSide: BorderSide(
             color: scheme.outlineVariant.withValues(alpha: 0.35),
           ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(RippleSizing.controlRadius),
+          borderRadius: BorderRadius.circular(EchoChatSizing.controlRadius),
           borderSide: BorderSide(color: scheme.primary, width: 1.5),
         ),
       ),
@@ -312,7 +312,7 @@ class RippleTheme {
   }
 }
 
-extension RippleThemeContext on BuildContext {
-  RippleThemeData get rippleTheme =>
-      Theme.of(this).extension<RippleThemeData>()!;
+extension EchoChatThemeContext on BuildContext {
+  EchoChatThemeData get echoChatTheme =>
+      Theme.of(this).extension<EchoChatThemeData>()!;
 }

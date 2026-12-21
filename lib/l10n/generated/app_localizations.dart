@@ -102,13 +102,13 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
-  /// **'Ripple'**
+  /// **'EchoChat'**
   String get appTitle;
 
   /// No description provided for @welcomeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Welcome to Ripple'**
+  /// **'Welcome to EchoChat'**
   String get welcomeTitle;
 
   /// No description provided for @welcomeSubtitle.
@@ -288,7 +288,7 @@ abstract class AppLocalizations {
   /// No description provided for @twitchClientIdHint.
   ///
   /// In en, this message translates to:
-  /// **'Leave blank to use Ripple\'s built-in Client ID'**
+  /// **'Leave blank to use EchoChat\'s built-in Client ID'**
   String get twitchClientIdHint;
 
   /// No description provided for @manualTokenLabel.

@@ -1,7 +1,7 @@
 {
   "@@locale": "en",
-  "appTitle": "Ripple",
-  "welcomeTitle": "Welcome to Ripple",
+  "appTitle": "EchoChat",
+  "welcomeTitle": "Welcome to EchoChat",
   "welcomeSubtitle": "Native Twitch & Kick desktop chat with 7TV, BTTV, FFZ, and locked 60fps animated emotes.",
   "joinChannelShortcut": "Join a Channel (Ctrl+T)",
   "twitchLogin": "Twitch Login",
@@ -31,7 +31,7 @@
   "advanced": "Advanced",
   "advancedDesc": "Custom Client ID or manual OAuth access token",
   "twitchClientIdLabel": "Twitch Client ID (optional override)",
-  "twitchClientIdHint": "Leave blank to use Ripple's built-in Client ID",
+  "twitchClientIdHint": "Leave blank to use EchoChat's built-in Client ID",
   "manualTokenLabel": "Paste OAuth access token",
   "manualTokenHint": "oauth:xxxxxxxx…",
   "useToken": "Use Token",

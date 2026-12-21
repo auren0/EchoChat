@@ -129,7 +129,7 @@ class TwitchIrcClient {
       // Periodic keepalive ping every 4 minutes
       _pingTimer?.cancel();
       _pingTimer = Timer.periodic(const Duration(minutes: 4), (_) {
-        _sendRaw('PING :ripple');
+        _sendRaw('PING :echochat');
       });
     } catch (_) {
       _handleDisconnect();

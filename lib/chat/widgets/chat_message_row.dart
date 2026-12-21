@@ -6,7 +6,7 @@ import '../../core/emote_engine/decoded_emote.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
 import '../../l10n/l10n.dart';
-import '../../theme/ripple_theme.dart';
+import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
 
@@ -73,7 +73,7 @@ class ChatMessageRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final ripple = context.rippleTheme;
+    final ripple = context.echoChatTheme;
     final scheme = theme.colorScheme;
 
     Color bg = Colors.transparent;
@@ -106,7 +106,7 @@ class ChatMessageRow extends StatelessWidget {
         ? scheme.onSurface.withValues(alpha: 0.42)
         : scheme.onSurface.withValues(alpha: 0.94);
     final baseStyle = TextStyle(
-      fontFamily: RippleTheme.fontFamily,
+      fontFamily: EchoChatTheme.fontFamily,
       fontSize: fontSize,
       fontWeight: FontWeight.w400,
       height: 1.44,
@@ -127,7 +127,7 @@ class ChatMessageRow extends StatelessWidget {
         TextSpan(
           text: '$hh:$mm ',
           style: TextStyle(
-            fontFamily: RippleTheme.fontFamily,
+            fontFamily: EchoChatTheme.fontFamily,
             fontSize: (fontSize - 2.0).clamp(10.0, 16.0),
             fontWeight: FontWeight.w500,
             color: ripple.chatTimestampColor,
@@ -234,7 +234,7 @@ class ChatMessageRow extends StatelessWidget {
         TextSpan(
           text: message.displayName,
           style: TextStyle(
-            fontFamily: RippleTheme.fontFamily,
+            fontFamily: EchoChatTheme.fontFamily,
             fontSize: fontSize,
             fontWeight: FontWeight.w600,
             letterSpacing: -0.1,
@@ -511,7 +511,7 @@ class _PaintedUsername extends StatelessWidget {
       child: Text(
         name,
         style: TextStyle(
-          fontFamily: RippleTheme.fontFamily,
+          fontFamily: EchoChatTheme.fontFamily,
           fontSize: fontSize,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.1,

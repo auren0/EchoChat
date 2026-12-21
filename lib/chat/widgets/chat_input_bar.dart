@@ -5,7 +5,7 @@ import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
 import '../../l10n/l10n.dart';
-import '../../theme/ripple_theme.dart';
+import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
 import '../services/twitch_helix_service.dart';
@@ -208,7 +208,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final ripple = context.rippleTheme;
+    final ripple = context.echoChatTheme;
     final l10n = context.l10n;
     final canSend =
         widget.platform == ChatPlatform.twitch && widget.isAuthenticated;
@@ -376,7 +376,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
               ],
               Expanded(
                 child: SizedBox(
-                  height: RippleSizing.controlHeight,
+                  height: EchoChatSizing.controlHeight,
                   child: Focus(
                     onKeyEvent: _handleKey,
                     child: TextField(
@@ -406,21 +406,21 @@ class _ChatInputBarState extends State<ChatInputBar> {
               IconButton.filledTonal(
                 onPressed: widget.onToggleEmotePicker,
                 tooltip: l10n.emotePickerTooltip,
-                style: RippleSizing.rowIconButtonStyle(),
+                style: EchoChatSizing.rowIconButtonStyle(),
                 icon: const Icon(Icons.emoji_emotions_outlined, size: 19),
               ),
               const SizedBox(width: 6),
               if (canSend)
                 FilledButton.icon(
                   onPressed: _submit,
-                  style: RippleSizing.rowButtonStyle(),
+                  style: EchoChatSizing.rowButtonStyle(),
                   icon: const Icon(Icons.send_rounded, size: 16),
                   label: Text(l10n.send),
                 )
               else if (widget.platform == ChatPlatform.twitch)
                 FilledButton.tonalIcon(
                   onPressed: widget.onRequestSignIn,
-                  style: RippleSizing.rowButtonStyle(),
+                  style: EchoChatSizing.rowButtonStyle(),
                   icon: const Icon(Icons.login_rounded, size: 16),
                   label: Text(l10n.signIn),
                 ),
@@ -450,16 +450,16 @@ class _ChannelPointsChip extends StatelessWidget {
           ? l10n.claimBonusTooltip
           : l10n.channelPointsTooltip,
       child: InkWell(
-        borderRadius: BorderRadius.circular(RippleSizing.controlRadius),
+        borderRadius: BorderRadius.circular(EchoChatSizing.controlRadius),
         onTap: points.hasBonusChest ? onClaimBonus : null,
         child: Container(
-          height: RippleSizing.controlHeight,
+          height: EchoChatSizing.controlHeight,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             color: points.hasBonusChest
                 ? const Color(0xFF22C55E).withValues(alpha: 0.2)
                 : scheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(RippleSizing.controlRadius),
+            borderRadius: BorderRadius.circular(EchoChatSizing.controlRadius),
             border: Border.all(
               color: points.hasBonusChest
                   ? const Color(0xFF22C55E).withValues(alpha: 0.65)

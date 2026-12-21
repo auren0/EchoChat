@@ -1,23 +1,23 @@
 import 'dart:math' as math;
 
+import 'package:echochat/chat/irc/irc_parser.dart';
+import 'package:echochat/chat/models/chat_message.dart';
+import 'package:echochat/chat/models/emote.dart';
+import 'package:echochat/chat/spike/synthetic_gif.dart';
+import 'package:echochat/chat/state/message_buffer.dart';
+import 'package:echochat/chat/widgets/chat_view.dart';
+import 'package:echochat/core/emote_engine/decoded_emote.dart';
+import 'package:echochat/core/emote_engine/emote_cache.dart';
+import 'package:echochat/core/emote_engine/shared_emote_clock.dart';
+import 'package:echochat/theme/echochat_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:ripple/chat/irc/irc_parser.dart';
-import 'package:ripple/chat/models/chat_message.dart';
-import 'package:ripple/chat/models/emote.dart';
-import 'package:ripple/chat/spike/synthetic_gif.dart';
-import 'package:ripple/chat/state/message_buffer.dart';
-import 'package:ripple/chat/widgets/chat_view.dart';
-import 'package:ripple/core/emote_engine/decoded_emote.dart';
-import 'package:ripple/core/emote_engine/emote_cache.dart';
-import 'package:ripple/core/emote_engine/shared_emote_clock.dart';
-import 'package:ripple/theme/ripple_theme.dart';
 
 void main() {
   test('Phase 0: Pure-Dart IRCv3 parser throughput exceeds 50k msg/s', () {
     const sample =
         '@badge-info=subscriber/24;badges=subscriber/24,vip/1;color=#7C5CFF;'
-        'display-name=Ripple\\sTester;emotes=25:0-4/425618:18-20;first-msg=0;'
+        'display-name=EchoChat\\sTester;emotes=25:0-4/425618:18-20;first-msg=0;'
         'id=11111111-2222-3333-4444-555555555555;mod=0;room-id=12345;'
         'subscriber=1;tmi-sent-ts=1700000000000;user-id=987654 '
         ':rippletester!rippletester@rippletester.tmi.twitch.tv PRIVMSG #forsen '
@@ -28,7 +28,7 @@ void main() {
     expect(parsed.command, 'PRIVMSG');
     expect(parsed.channel, 'forsen');
     expect(parsed.senderLogin, 'rippletester');
-    expect(parsed.tags['display-name'], 'Ripple Tester');
+    expect(parsed.tags['display-name'], 'EchoChat Tester');
     expect(parsed.trailing, 'Kappa hello world LUL this is a benchmark message!');
     final emotes = IrcParser.parseEmotesTag(parsed.tags['emotes']);
     expect(emotes.length, 2);
@@ -122,7 +122,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: RippleTheme.build(brightness: Brightness.dark),
+          theme: EchoChatTheme.build(brightness: Brightness.dark),
           home: Scaffold(
             body: ChatView(
               buffer: buffer,

@@ -1,4 +1,4 @@
-# Ripple
+# EchoChat
 
 Native Twitch + Kick desktop chat client built with Flutter (Windows & Linux only).
 

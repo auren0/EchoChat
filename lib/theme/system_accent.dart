@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/painting.dart';
 
 /// Reads the OS system accent color on Windows (DWM registry) and falls back
-/// to `null` on Linux so Ripple uses its default seed color.
+/// to `null` on Linux so EchoChat uses its default seed color.
 abstract final class SystemAccent {
   static Color? _cached;
   static bool _attempted = false;

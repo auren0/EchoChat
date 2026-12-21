@@ -111,7 +111,7 @@ class KickChatService {
               headers: const <String, String>{
                 'Accept': 'application/json',
                 'User-Agent':
-                    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) RippleChat/0.1',
+                    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) EchoChat/0.1',
               },
             )
             .timeout(const Duration(seconds: 10));

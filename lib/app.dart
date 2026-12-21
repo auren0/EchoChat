@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'chat/screens/home_screen.dart';
 import 'l10n/l10n.dart';
-import 'theme/ripple_theme.dart';
+import 'theme/echochat_theme.dart';
 
 final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
   ThemeModeNotifier.new,
@@ -33,7 +33,7 @@ final seedColorProvider = NotifierProvider<SeedColorNotifier, Color>(
 
 class SeedColorNotifier extends Notifier<Color> {
   @override
-  Color build() => RippleTheme.defaultSeed;
+  Color build() => EchoChatTheme.defaultSeed;
 
   void setSeed(Color color) => state = color;
 }
@@ -52,7 +52,7 @@ class LocaleCodeNotifier extends Notifier<String?> {
 
 /// Resolves a device/requested locale against [supportedLocales], falling back
 /// to English (`en`) when the system language is unsupported.
-Locale resolveRippleLocale(
+Locale resolveEchoChatLocale(
   Locale? locale,
   Iterable<Locale> supportedLocales,
 ) {
@@ -66,8 +66,8 @@ Locale resolveRippleLocale(
   return const Locale('en');
 }
 
-class RippleApp extends ConsumerWidget {
-  const RippleApp({super.key, this.home});
+class EchoChatApp extends ConsumerWidget {
+  const EchoChatApp({super.key, this.home});
 
   final Widget? home;
 
@@ -78,15 +78,15 @@ class RippleApp extends ConsumerWidget {
     final localeCode = ref.watch(localeCodeProvider);
 
     return MaterialApp(
-      title: 'Ripple',
+      title: 'EchoChat',
       debugShowCheckedModeBanner: false,
       locale: localeCode == null ? null : Locale(localeCode),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      localeResolutionCallback: resolveRippleLocale,
+      localeResolutionCallback: resolveEchoChatLocale,
       themeMode: mode,
-      theme: RippleTheme.build(brightness: Brightness.light, seedColor: seed),
-      darkTheme: RippleTheme.build(brightness: Brightness.dark, seedColor: seed),
+      theme: EchoChatTheme.build(brightness: Brightness.light, seedColor: seed),
+      darkTheme: EchoChatTheme.build(brightness: Brightness.dark, seedColor: seed),
       home: home ?? const HomeScreen(),
     );
   }

@@ -66,7 +66,7 @@ class ChannelPointsState {
 }
 
 /// Feature flags for experimental/unofficial capabilities.
-abstract final class RippleFeatureFlags {
+abstract final class EchoChatFeatureFlags {
   /// Disabled by default: official Helix does not expose viewer channel points,
   /// and Twitch GQL (`ChannelPointsContext`) rejects 3rd-party OAuth tokens and
   /// Client-IDs with HTTP 400 / empty data.
@@ -384,14 +384,14 @@ class TwitchHelixService {
   }
 
   /// Experimental GQL channel points lookup behind
-  /// [RippleFeatureFlags.enableExperimentalGqlChannelPoints].
+  /// [EchoChatFeatureFlags.enableExperimentalGqlChannelPoints].
   /// Returns `null` when disabled or rejected by Twitch GQL so the UI hides
   /// the points chip gracefully.
   Future<ChannelPointsState?> fetchExperimentalChannelPoints({
     required String channelLogin,
     required AuthAccount account,
   }) async {
-    if (!RippleFeatureFlags.enableExperimentalGqlChannelPoints) return null;
+    if (!EchoChatFeatureFlags.enableExperimentalGqlChannelPoints) return null;
     try {
       final resp = await _http
           .post(
@@ -481,7 +481,7 @@ class TwitchHelixService {
       final resp = await _http
           .get(
             Uri.parse('https://api.ivr.fi/v2/twitch/user?login=$lower'),
-            headers: const <String, String>{'User-Agent': 'RippleChat/0.1'},
+            headers: const <String, String>{'User-Agent': 'EchoChat/0.1'},
           )
           .timeout(const Duration(seconds: 8));
       if (resp.statusCode == 200) {
@@ -528,7 +528,7 @@ class TwitchHelixService {
             Uri.parse(
               'https://api.ivr.fi/v2/twitch/subage/$userLogin/$channelLogin',
             ),
-            headers: const <String, String>{'User-Agent': 'RippleChat/0.1'},
+            headers: const <String, String>{'User-Agent': 'EchoChat/0.1'},
           )
           .timeout(const Duration(seconds: 6));
       if (resp.statusCode != 200) {

@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../l10n/l10n.dart';
-import '../../theme/ripple_theme.dart';
+import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
 import '../services/twitch_helix_service.dart';
-import '../state/ripple_providers.dart';
+import '../state/echochat_providers.dart';
 import 'chat_message_row.dart';
 
 /// Chatterino-style User Card dialog showing profile info, sub/follow age,
@@ -324,9 +324,9 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                                     type: btn.type,
                                     durationSeconds: btn.durationSeconds,
                                   ),
-                            style: RippleSizing.rowButtonStyle(
-                              height: RippleSizing.compactHeight,
-                              radius: RippleSizing.compactRadius,
+                            style: EchoChatSizing.rowButtonStyle(
+                              height: EchoChatSizing.compactHeight,
+                              radius: EchoChatSizing.compactRadius,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
                               ),

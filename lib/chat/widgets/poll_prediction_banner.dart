@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../theme/ripple_theme.dart';
+import '../../theme/echochat_theme.dart';
 import '../services/twitch_helix_service.dart';
 
 /// Compact live Polls & Predictions bar pinned cleanly beneath the chat list.
@@ -28,7 +28,7 @@ class _PollPredictionBannerState extends State<PollPredictionBanner> {
     if (poll == null && prediction == null) return const SizedBox.shrink();
 
     final scheme = Theme.of(context).colorScheme;
-    final ripple = context.rippleTheme;
+    final ripple = context.echoChatTheme;
 
     return AnimatedSize(
       duration: ripple.motionNormal,

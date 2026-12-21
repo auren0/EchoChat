@@ -1,7 +1,7 @@
 {
   "@@locale": "uk",
-  "appTitle": "Ripple",
-  "welcomeTitle": "Ласкаво просимо до Ripple",
+  "appTitle": "EchoChat",
+  "welcomeTitle": "Ласкаво просимо до EchoChat",
   "welcomeSubtitle": "Нативний десктопний чат для Twitch і Kick із 7TV, BTTV, FFZ та плавними 60fps емоутами.",
   "joinChannelShortcut": "Відкрити канал (Ctrl+T)",
   "twitchLogin": "Вхід у Twitch",
@@ -31,7 +31,7 @@
   "advanced": "Додатково",
   "advancedDesc": "Власний Client ID або ручне введення OAuth-токена",
   "twitchClientIdLabel": "Twitch Client ID (необов'язково)",
-  "twitchClientIdHint": "Залиште порожнім для вбудованого Client ID Ripple",
+  "twitchClientIdHint": "Залиште порожнім для вбудованого Client ID EchoChat",
   "manualTokenLabel": "Вставити OAuth-токен доступу",
   "manualTokenHint": "oauth:xxxxxxxx…",
   "useToken": "Застосувати",

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
-import '../../theme/ripple_theme.dart';
+import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
 import '../services/twitch_helix_service.dart';
 
@@ -64,7 +64,7 @@ class _ChannelHeaderState extends State<ChannelHeader> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final ripple = context.rippleTheme;
+    final ripple = context.echoChatTheme;
     final l10n = context.l10n;
     final info = widget.info;
     final displayName = info?.displayName.isNotEmpty == true
@@ -232,9 +232,9 @@ class _ChannelHeaderState extends State<ChannelHeader> {
             IconButton(
               onPressed: widget.onOpenStream,
               tooltip: l10n.openStreamTooltip,
-              style: RippleSizing.rowIconButtonStyle(
-                size: RippleSizing.compactHeight,
-                radius: RippleSizing.compactRadius,
+              style: EchoChatSizing.rowIconButtonStyle(
+                size: EchoChatSizing.compactHeight,
+                radius: EchoChatSizing.compactRadius,
               ),
               icon: const Icon(Icons.open_in_new_rounded, size: 16),
             ),

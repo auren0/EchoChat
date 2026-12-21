@@ -10,10 +10,10 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
-  String get appTitle => 'Ripple';
+  String get appTitle => 'EchoChat';
 
   @override
-  String get welcomeTitle => 'Ласкаво просимо до Ripple';
+  String get welcomeTitle => 'Ласкаво просимо до EchoChat';
 
   @override
   String get welcomeSubtitle =>
@@ -111,7 +111,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get twitchClientIdHint =>
-      'Залиште порожнім для вбудованого Client ID Ripple';
+      'Залиште порожнім для вбудованого Client ID EchoChat';
 
   @override
   String get manualTokenLabel => 'Вставити OAuth-токен доступу';

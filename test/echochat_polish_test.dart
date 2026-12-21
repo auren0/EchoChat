@@ -1,32 +1,36 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:echochat/app.dart';
+import 'package:echochat/chat/models/chat_message.dart';
+import 'package:echochat/chat/models/emote.dart';
+import 'package:echochat/chat/services/emote_registry.dart';
+import 'package:echochat/chat/services/twitch_helix_service.dart';
+import 'package:echochat/chat/state/echochat_providers.dart';
+import 'package:echochat/chat/state/message_buffer.dart';
+import 'package:echochat/chat/widgets/channel_header.dart';
+import 'package:echochat/chat/widgets/chat_input_bar.dart';
+import 'package:echochat/chat/widgets/settings_dialog.dart';
+import 'package:echochat/core/emote_engine/emote_cache.dart';
+import 'package:echochat/core/emote_engine/shared_emote_clock.dart';
+import 'package:echochat/core/storage/app_storage.dart';
+import 'package:echochat/core/storage/disk_cache.dart';
+import 'package:echochat/l10n/l10n.dart';
+import 'package:echochat/theme/echochat_theme.dart';
+import 'package:echochat/theme/system_accent.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:ripple/app.dart';
-import 'package:ripple/chat/models/chat_message.dart';
-import 'package:ripple/chat/models/emote.dart';
-import 'package:ripple/chat/services/emote_registry.dart';
-import 'package:ripple/chat/services/twitch_helix_service.dart';
-import 'package:ripple/chat/state/message_buffer.dart';
-import 'package:ripple/chat/state/ripple_providers.dart';
-import 'package:ripple/chat/widgets/channel_header.dart';
-import 'package:ripple/chat/widgets/chat_input_bar.dart';
-import 'package:ripple/chat/widgets/settings_dialog.dart';
-import 'package:ripple/core/emote_engine/emote_cache.dart';
-import 'package:ripple/core/emote_engine/shared_emote_clock.dart';
-import 'package:ripple/core/storage/app_storage.dart';
-import 'package:ripple/l10n/l10n.dart';
-import 'package:ripple/theme/ripple_theme.dart';
-import 'package:ripple/theme/system_accent.dart';
 
 void main() {
-  test('resolveRippleLocale supports EN/RU/UK/LT and falls back to English', () {
+  test('resolveEchoChatLocale supports EN/RU/UK/LT and falls back to English', () {
     const supported = AppLocalizations.supportedLocales;
-    expect(resolveRippleLocale(const Locale('en', 'US'), supported), const Locale('en'));
-    expect(resolveRippleLocale(const Locale('ru', 'RU'), supported), const Locale('ru'));
-    expect(resolveRippleLocale(const Locale('uk', 'UA'), supported), const Locale('uk'));
-    expect(resolveRippleLocale(const Locale('lt', 'LT'), supported), const Locale('lt'));
-    expect(resolveRippleLocale(const Locale('ja', 'JP'), supported), const Locale('en'));
-    expect(resolveRippleLocale(null, supported), const Locale('en'));
+    expect(resolveEchoChatLocale(const Locale('en', 'US'), supported), const Locale('en'));
+    expect(resolveEchoChatLocale(const Locale('ru', 'RU'), supported), const Locale('ru'));
+    expect(resolveEchoChatLocale(const Locale('uk', 'UA'), supported), const Locale('uk'));
+    expect(resolveEchoChatLocale(const Locale('lt', 'LT'), supported), const Locale('lt'));
+    expect(resolveEchoChatLocale(const Locale('ja', 'JP'), supported), const Locale('en'));
+    expect(resolveEchoChatLocale(null, supported), const Locale('en'));
   });
 
   test('SystemAccent parses Windows DWM ABGR and ARGB registry outputs', () {
@@ -93,7 +97,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        theme: RippleTheme.build(brightness: Brightness.dark),
+        theme: EchoChatTheme.build(brightness: Brightness.dark),
         home: Scaffold(
           body: ChatInputBar(
             channelName: 'forsen',
@@ -113,8 +117,8 @@ void main() {
 
     final emojiRect = tester.getRect(find.byType(IconButton));
     final sendRect = tester.getRect(find.widgetWithText(FilledButton, 'Send'));
-    expect(emojiRect.height, RippleSizing.controlHeight);
-    expect(sendRect.height, RippleSizing.controlHeight);
+    expect(emojiRect.height, EchoChatSizing.controlHeight);
+    expect(sendRect.height, EchoChatSizing.controlHeight);
   });
 
   testWidgets('ChannelHeader renders live status, viewers, title and category', (
@@ -133,7 +137,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        theme: RippleTheme.build(brightness: Brightness.dark),
+        theme: EchoChatTheme.build(brightness: Brightness.dark),
         home: Scaffold(
           body: ChannelHeader(
             channel: 'caedrel',
@@ -163,7 +167,7 @@ void main() {
           }),
         ],
         child: MaterialApp(
-          theme: RippleTheme.build(brightness: Brightness.dark),
+          theme: EchoChatTheme.build(brightness: Brightness.dark),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: const Scaffold(body: SettingsDialog()),
@@ -184,5 +188,48 @@ void main() {
       expect(widget.contentPadding, isNot(EdgeInsets.zero));
       expect(widget.shape, isA<RoundedRectangleBorder>());
     }
+  });
+
+  test('AppStorage & DiskCache perform one-time migration from legacy Ripple data', () async {
+    final tempRoot = await Directory.systemTemp.createTemp('echochat_mig_');
+    addTearDown(() async {
+      if (await tempRoot.exists()) {
+        await tempRoot.delete(recursive: true);
+      }
+    });
+
+    final legacyState = File(
+      '${tempRoot.path}${Platform.pathSeparator}ripple_state.json',
+    );
+    await legacyState.writeAsString(
+      '{"localeCode":"uk","fontSize":16,"account":{"accessToken":"tok123","login":"auren","displayName":"Auren"}}',
+    );
+    final newState = File(
+      '${tempRoot.path}${Platform.pathSeparator}echochat_state.json',
+    );
+
+    final storage = AppStorage(file: newState, legacyFiles: [legacyState]);
+    final loaded = await storage.load();
+    expect(loaded.localeCode, 'uk');
+    expect(loaded.fontSize, 16.0);
+    expect(loaded.account?.accessToken, 'tok123');
+    expect(await newState.exists(), isTrue);
+
+    final legacyCacheDir = Directory(
+      '${tempRoot.path}${Platform.pathSeparator}ripple_emotes',
+    );
+    await legacyCacheDir.create(recursive: true);
+    final newCacheDir = Directory(
+      '${tempRoot.path}${Platform.pathSeparator}echochat_emotes',
+    );
+    final oldCache = DiskCache(directory: legacyCacheDir, legacyDirectories: const []);
+    await oldCache.write('emote_key', Uint8List.fromList([1, 2, 3, 4]));
+
+    final migratedCache = DiskCache(
+      directory: newCacheDir,
+      legacyDirectories: [legacyCacheDir],
+    );
+    final bytes = await migratedCache.read('emote_key');
+    expect(bytes, equals(Uint8List.fromList([1, 2, 3, 4])));
   });
 }

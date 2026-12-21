@@ -15,7 +15,7 @@ void main(List<String> args) {
   final isSpike = args.contains('--spike') || profileBenchOut != null;
   runApp(
     ProviderScope(
-      child: RippleApp(
+      child: EchoChatApp(
         home: isSpike
             ? SpikeBenchmarkScreen(profileBenchOutputPath: profileBenchOut)
             : null,

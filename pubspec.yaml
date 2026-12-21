@@ -1,5 +1,5 @@
-name: ripple
-description: "Ripple — native Twitch + Kick desktop chat client for Windows and Linux."
+name: echochat
+description: "EchoChat — native Twitch + Kick desktop chat client for Windows and Linux."
 publish_to: 'none'
 version: 0.1.0+1
 

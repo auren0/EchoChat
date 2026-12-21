@@ -3,12 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/motion/ripple_motion.dart';
+import '../../core/motion/echochat_motion.dart';
 import '../../l10n/l10n.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
 import '../spike/spike_benchmark_screen.dart';
-import '../state/ripple_providers.dart';
+import '../state/echochat_providers.dart';
 import '../widgets/add_channel_dialog.dart';
 import '../widgets/channel_header.dart';
 import '../widgets/channel_tab_bar.dart';
@@ -33,7 +33,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   void _openUserCard(ChatMessage message, ChannelTabSession tab) {
     // ignore: unawaited_futures
-    RippleMotion.showAnimatedDialog<void>(
+    EchoChatMotion.showAnimatedDialog<void>(
       context: context,
       builder: (_) => UserCardDialog(message: message, tab: tab),
     );
@@ -46,7 +46,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _openAddChannel() async {
-    final result = await RippleMotion.showAnimatedDialog<AddChannelResult>(
+    final result = await EchoChatMotion.showAnimatedDialog<AddChannelResult>(
       context: context,
       builder: (_) => const AddChannelDialog(),
     );
@@ -57,7 +57,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _openSettings() async {
-    await RippleMotion.showAnimatedDialog<void>(
+    await EchoChatMotion.showAnimatedDialog<void>(
       context: context,
       builder: (_) => const SettingsDialog(),
     );
@@ -67,7 +67,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // ignore: unawaited_futures
     Navigator.of(
       context,
-    ).push(RippleMotion.pageRoute<void>((_) => const SpikeBenchmarkScreen()));
+    ).push(EchoChatMotion.pageRoute<void>((_) => const SpikeBenchmarkScreen()));
   }
 
   Future<void> _handleModAction(
@@ -220,8 +220,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ),
                               Expanded(
                                 child: AnimatedSwitcher(
-                                  duration: RippleMotion.fast,
-                                  switchInCurve: RippleMotion.curve,
+                                  duration: EchoChatMotion.fast,
+                                  switchInCurve: EchoChatMotion.curve,
                                   switchOutCurve: Curves.easeIn,
                                   child: ChatView(
                                     key: ValueKey<String>(activeTab.id),
@@ -285,9 +285,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             right: 12,
                             bottom: 62,
                             child: AnimatedSwitcher(
-                              duration: RippleMotion.normal,
-                              reverseDuration: RippleMotion.fast,
-                              switchInCurve: RippleMotion.curve,
+                              duration: EchoChatMotion.normal,
+                              reverseDuration: EchoChatMotion.fast,
+                              switchInCurve: EchoChatMotion.curve,
                               switchOutCurve: Curves.easeInCubic,
                               transitionBuilder: (child, animation) {
                                 return FadeTransition(

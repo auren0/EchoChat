@@ -9,7 +9,7 @@ import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
 import '../../core/storage/app_storage.dart';
 import '../../core/storage/disk_cache.dart';
-import '../../theme/ripple_theme.dart';
+import '../../theme/echochat_theme.dart';
 import '../../theme/system_accent.dart';
 import '../irc/irc_parser.dart';
 import '../irc/twitch_irc_client.dart';
@@ -154,7 +154,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   void _applyEffectiveSeed(AppSettings s, Color? sysAccent) {
     final effective = s.useSystemAccent
-        ? (sysAccent ?? RippleTheme.defaultSeed)
+        ? (sysAccent ?? EchoChatTheme.defaultSeed)
         : s.seedColor;
     ref.read(seedColorProvider.notifier).setSeed(effective);
   }
@@ -587,7 +587,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       changed = true;
     }
     if (account != null &&
-        RippleFeatureFlags.enableExperimentalGqlChannelPoints) {
+        EchoChatFeatureFlags.enableExperimentalGqlChannelPoints) {
       final pts = await helix.fetchExperimentalChannelPoints(
         channelLogin: tab.channel,
         account: account,

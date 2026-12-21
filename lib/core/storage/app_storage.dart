@@ -6,7 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../chat/models/chat_message.dart';
 import '../../chat/widgets/chat_message_row.dart';
-import '../../theme/ripple_theme.dart';
+import '../../theme/echochat_theme.dart';
 
 @immutable
 class AuthAccount {
@@ -275,7 +275,7 @@ class AppSettings {
       useSystemAccent: (json['useSystemAccent'] as bool?) ?? true,
       seedColorValue:
           (json['seedColorValue'] as num?)?.toInt() ??
-          RippleTheme.defaultSeed.toARGB32(),
+          EchoChatTheme.defaultSeed.toARGB32(),
       localeCode: (json['localeCode'] as String?)?.trim().isEmpty == true
           ? null
           : json['localeCode'] as String?,
@@ -296,10 +296,15 @@ class AppSettings {
 }
 
 /// Simple desktop JSON persistence for settings, auth, tabs, and favorites.
+///
+/// Includes a one-time non-destructive migration from the legacy `Ripple`
+/// app-data directory (`dev.ripple/ripple` on Windows, `dev.ripple.ripple` on
+/// Linux) so existing settings, tabs, and OAuth tokens carry over seamlessly.
 class AppStorage {
-  AppStorage({this._file});
+  AppStorage({this._file, this._legacyFiles});
 
   File? _file;
+  final List<File>? _legacyFiles;
 
   Future<File> _resolveFile() async {
     if (_file != null) return _file!;
@@ -307,13 +312,65 @@ class AppStorage {
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
-    _file = File('${dir.path}${Platform.pathSeparator}ripple_state.json');
+    _file = File('${dir.path}${Platform.pathSeparator}echochat_state.json');
     return _file!;
+  }
+
+  List<File> _defaultLegacyCandidates(Directory newDir) {
+    final sep = Platform.pathSeparator;
+    final candidates = <File>[
+      File('${newDir.path}${sep}ripple_state.json'),
+    ];
+    if (Platform.isWindows) {
+      final appData = Platform.environment['APPDATA'];
+      if (appData != null && appData.isNotEmpty) {
+        candidates.add(File('$appData\\dev.ripple\\ripple\\ripple_state.json'));
+      }
+      final grandParent = newDir.parent.parent;
+      candidates.add(
+        File('${grandParent.path}\\dev.ripple\\ripple\\ripple_state.json'),
+      );
+    } else if (Platform.isLinux) {
+      final xdgData = Platform.environment['XDG_DATA_HOME'];
+      if (xdgData != null && xdgData.isNotEmpty) {
+        candidates.add(File('$xdgData/dev.ripple.ripple/ripple_state.json'));
+      }
+      final home = Platform.environment['HOME'];
+      if (home != null && home.isNotEmpty) {
+        candidates.add(
+          File('$home/.local/share/dev.ripple.ripple/ripple_state.json'),
+        );
+      }
+      candidates.add(
+        File('${newDir.parent.path}/dev.ripple.ripple/ripple_state.json'),
+      );
+    }
+    return candidates;
+  }
+
+  Future<void> _migrateLegacyIfNeeded(File target) async {
+    if (await target.exists()) return;
+    final candidates = _legacyFiles ?? _defaultLegacyCandidates(target.parent);
+    for (final legacy in candidates) {
+      try {
+        if (legacy.path == target.path) continue;
+        if (await legacy.exists()) {
+          if (!await target.parent.exists()) {
+            await target.parent.create(recursive: true);
+          }
+          await legacy.copy(target.path);
+          return;
+        }
+      } catch (_) {
+        // Ignore unreadable legacy paths and try the next candidate.
+      }
+    }
   }
 
   Future<AppSettings> load() async {
     try {
       final file = await _resolveFile();
+      await _migrateLegacyIfNeeded(file);
       if (!await file.exists()) return const AppSettings();
       final decoded = jsonDecode(await file.readAsString());
       if (decoded is Map<String, dynamic>) {

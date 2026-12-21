@@ -1,11 +1,11 @@
+import 'package:echochat/app.dart';
+import 'package:echochat/chat/services/emote_registry.dart';
+import 'package:echochat/chat/state/echochat_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ripple/app.dart';
-import 'package:ripple/chat/services/emote_registry.dart';
-import 'package:ripple/chat/state/ripple_providers.dart';
 
 void main() {
-  testWidgets('RippleApp boots to Welcome screen cleanly', (tester) async {
+  testWidgets('EchoChatApp boots to Welcome screen cleanly', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -15,9 +15,9 @@ void main() {
             return reg;
           }),
         ],
-        child: const RippleApp(),
+        child: const EchoChatApp(),
       ),
     );
-    expect(find.text('Welcome to Ripple'), findsOneWidget);
+    expect(find.text('Welcome to EchoChat'), findsOneWidget);
   });
 }

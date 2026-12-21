@@ -4,8 +4,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Shared tasteful M3 transitions and desktop smooth-scroll physics for Ripple.
-abstract final class RippleMotion {
+/// Shared tasteful M3 transitions and desktop smooth-scroll physics for EchoChat.
+abstract final class EchoChatMotion {
   static const Duration fast = Duration(milliseconds: 140);
   static const Duration normal = Duration(milliseconds: 220);
   static const Curve curve = Curves.easeOutCubic;

@@ -10,10 +10,10 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'Ripple';
+  String get appTitle => 'EchoChat';
 
   @override
-  String get welcomeTitle => 'Welcome to Ripple';
+  String get welcomeTitle => 'Welcome to EchoChat';
 
   @override
   String get welcomeSubtitle =>
@@ -110,7 +110,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get twitchClientIdHint =>
-      'Leave blank to use Ripple\'s built-in Client ID';
+      'Leave blank to use EchoChat\'s built-in Client ID';
 
   @override
   String get manualTokenLabel => 'Paste OAuth access token';
