@@ -181,3 +181,26 @@ class ChatMessage {
     );
   }
 }
+
+@immutable
+class PinnedMessage {
+  const PinnedMessage({
+    required this.id,
+    required this.senderLogin,
+    required this.senderDisplayName,
+    required this.rawText,
+    required this.segments,
+    this.senderColor,
+    this.pinnedBy,
+    this.pinnedAt,
+  });
+
+  final String id;
+  final String senderLogin;
+  final String senderDisplayName;
+  final String rawText;
+  final List<MessageSegment> segments;
+  final Color? senderColor;
+  final String? pinnedBy;
+  final DateTime? pinnedAt;
+}

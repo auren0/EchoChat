@@ -332,4 +332,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openStreamTooltip => 'Open stream in browser';
+
+  @override
+  String pinnedByLabel(String user) {
+    return 'Pinned by $user';
+  }
+
+  @override
+  String get collapsePinnedTooltip => 'Collapse pinned message';
+
+  @override
+  String get expandPinnedTooltip => 'Expand pinned message';
+
+  @override
+  String get dismissPinnedTooltip => 'Dismiss pinned message';
 }

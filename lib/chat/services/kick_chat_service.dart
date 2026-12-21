@@ -28,6 +28,7 @@ class KickChatService {
     required this.onDeleteMessage,
     required this.onUserBanned,
     this.onChannelInfo,
+    this.onPinnedMessage,
     http.Client? httpClient,
   }) : _http = httpClient ?? http.Client();
 
@@ -41,6 +42,7 @@ class KickChatService {
   final void Function(String channel, String messageId) onDeleteMessage;
   final void Function(String channel, String username) onUserBanned;
   final void Function(String channel, ChannelStreamInfo info)? onChannelInfo;
+  final void Function(String channel, PinnedMessage? pinned)? onPinnedMessage;
   final http.Client _http;
 
   WebSocket? _ws;
@@ -171,6 +173,22 @@ class KickChatService {
           }
         }
 
+        // Emit initial pinned message if included in channel API response.
+        if (onPinnedMessage != null) {
+          final rawPinned =
+              (chatroom?['pinned_message'] ?? data['pinned_message']);
+          if (rawPinned is Map<String, dynamic>) {
+            final parsedPin = _parseKickPinnedPayload(
+              rawPinned,
+              slug,
+              emoteRegistry,
+            );
+            if (parsedPin != null) {
+              onPinnedMessage!(slug, parsedPin);
+            }
+          }
+        }
+
         if (id != null) return id;
       } catch (_) {}
     }
@@ -253,6 +271,8 @@ class KickChatService {
         onDeleteMessage(channel, messageId);
       case _KickBanned(:final channel, :final username):
         onUserBanned(channel, username);
+      case _KickPinned(:final channel, :final pinned):
+        onPinnedMessage?.call(channel, pinned);
     }
   }
 
@@ -354,8 +374,60 @@ class KickChatService {
           return _KickBanned(channelSlug, username);
         }
       }
+
+      if (event == r'App\Events\PinnedMessageCreatedEvent') {
+        final pinned = _parseKickPinnedPayload(data, channelSlug, emoteRegistry);
+        if (pinned != null) {
+          return _KickPinned(channelSlug, pinned);
+        }
+      }
+
+      if (event == r'App\Events\PinnedMessageDeletedEvent') {
+        return _KickPinned(channelSlug, null);
+      }
     } catch (_) {}
     return null;
+  }
+
+  static PinnedMessage? _parseKickPinnedPayload(
+    Map<String, dynamic> data,
+    String channelSlug,
+    EmoteRegistry emoteRegistry,
+  ) {
+    final msg = data['message'] is Map<String, dynamic>
+        ? data['message'] as Map<String, dynamic>
+        : data;
+    final content = msg['content']?.toString() ?? '';
+    if (content.isEmpty) return null;
+    final id =
+        msg['id']?.toString() ??
+        'kick_pin_${DateTime.now().microsecondsSinceEpoch}';
+    final sender =
+        msg['sender'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    final login = (sender['slug'] ?? sender['username'] ?? 'kick_user')
+        .toString()
+        .toLowerCase();
+    final displayName = sender['username']?.toString() ?? login;
+    final identity = sender['identity'] as Map<String, dynamic>?;
+    final colorHex = identity?['color']?.toString();
+    final pinnedBy =
+        (data['pinned_by'] as Map<String, dynamic>?)?['username']?.toString();
+    final createdAt = DateTime.tryParse(msg['created_at']?.toString() ?? '');
+    final tokenized = MessageTokenizer.tokenize(
+      text: content,
+      resolveEmote: (w) => emoteRegistry.resolveEmote(channelSlug, w),
+      parseKickEmotes: true,
+    );
+    return PinnedMessage(
+      id: id,
+      senderLogin: login,
+      senderDisplayName: displayName,
+      rawText: content,
+      segments: tokenized.segments,
+      senderColor: _parseHex(colorHex),
+      pinnedBy: pinnedBy,
+      pinnedAt: createdAt?.toLocal(),
+    );
   }
 
   static int? _extractRoomId(String pusherChannel) {
@@ -428,4 +500,10 @@ final class _KickBanned extends KickParsedEvent {
   const _KickBanned(this.channel, this.username);
   final String channel;
   final String username;
+}
+
+final class _KickPinned extends KickParsedEvent {
+  const _KickPinned(this.channel, this.pinned);
+  final String channel;
+  final PinnedMessage? pinned;
 }

@@ -173,6 +173,28 @@ class ChannelPrediction {
   bool get isActive => status == 'ACTIVE' || status == 'LOCKED';
 }
 
+/// Official Twitch Helix pinned message payload from `GET /helix/chat/pins`.
+@immutable
+class TwitchPinnedMessageData {
+  const TwitchPinnedMessageData({
+    required this.messageId,
+    required this.senderUserId,
+    required this.senderLogin,
+    required this.senderDisplayName,
+    required this.text,
+    this.pinnedByDisplayName,
+    this.twitchEmoteIdsByText = const <String, String>{},
+  });
+
+  final String messageId;
+  final String senderUserId;
+  final String senderLogin;
+  final String senderDisplayName;
+  final String text;
+  final String? pinnedByDisplayName;
+  final Map<String, String> twitchEmoteIdsByText;
+}
+
 /// Twitch Helix REST client for user profiles, moderation actions
 /// (timeout, ban, delete), polls, and predictions.
 class TwitchHelixService {
@@ -614,6 +636,83 @@ class TwitchHelixService {
       return (ok: false, message: _extractError(resp));
     } catch (e) {
       return (ok: false, message: 'Mod action failed: $e');
+    }
+  }
+
+  /// Fetches the active pinned chat message via Twitch's official Helix API
+  /// (`GET /helix/chat/pins`).
+  ///
+  /// Requires `moderator:manage:chat_messages` or `moderator:read:chat_messages`
+  /// and the signed-in user must be the broadcaster or a moderator of the
+  /// channel. Returns `null` gracefully for non-mods, missing scopes, or when
+  /// no message is pinned.
+  Future<TwitchPinnedMessageData?> fetchPinnedMessage({
+    required AuthAccount account,
+    required String broadcasterId,
+  }) async {
+    if (account.userId.isEmpty ||
+        account.clientId.isEmpty ||
+        broadcasterId.isEmpty) {
+      return null;
+    }
+    try {
+      final uri = Uri.https('api.twitch.tv', '/helix/chat/pins', <String, String>{
+        'broadcaster_id': broadcasterId,
+        'moderator_id': account.userId,
+      });
+      final resp = await _http
+          .get(uri, headers: _headers(account))
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode != 200) return null;
+      return parsePinnedMessageResponse(resp.body);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Pure parser for `GET /helix/chat/pins` response JSON (exposed for tests).
+  static TwitchPinnedMessageData? parsePinnedMessageResponse(String body) {
+    try {
+      final root = jsonDecode(body) as Map<String, dynamic>;
+      final data = root['data'] as List<dynamic>?;
+      if (data == null || data.isEmpty || data.first is! Map<String, dynamic>) {
+        return null;
+      }
+      final item = data.first as Map<String, dynamic>;
+      final msgObj = item['message'] as Map<String, dynamic>?;
+      final text = msgObj?['text']?.toString() ?? '';
+      if (text.isEmpty) return null;
+      final emoteIds = <String, String>{};
+      final fragments = msgObj?['fragments'] as List<dynamic>?;
+      if (fragments != null) {
+        for (final frag in fragments) {
+          if (frag is! Map<String, dynamic>) continue;
+          if (frag['type']?.toString() == 'emote') {
+            final fragText = frag['text']?.toString() ?? '';
+            final emote = frag['emote'] as Map<String, dynamic>?;
+            final emoteId = emote?['id']?.toString() ?? '';
+            if (fragText.isNotEmpty && emoteId.isNotEmpty) {
+              emoteIds[fragText] = emoteId;
+            }
+          }
+        }
+      }
+      final senderLogin =
+          item['sender_user_login']?.toString().toLowerCase() ?? '';
+      final senderDisplay = item['sender_user_name']?.toString();
+      return TwitchPinnedMessageData(
+        messageId: item['message_id']?.toString() ?? '',
+        senderUserId: item['sender_user_id']?.toString() ?? '',
+        senderLogin: senderLogin,
+        senderDisplayName: (senderDisplay != null && senderDisplay.isNotEmpty)
+            ? senderDisplay
+            : senderLogin,
+        text: text,
+        pinnedByDisplayName: item['pinned_by_user_name']?.toString(),
+        twitchEmoteIdsByText: emoteIds,
+      );
+    } catch (_) {
+      return null;
     }
   }
 

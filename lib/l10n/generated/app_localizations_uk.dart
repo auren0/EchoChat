@@ -335,4 +335,18 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get openStreamTooltip => 'Відкрити стрім у браузері';
+
+  @override
+  String pinnedByLabel(String user) {
+    return 'Закріпив $user';
+  }
+
+  @override
+  String get collapsePinnedTooltip => 'Згорнути закріплене повідомлення';
+
+  @override
+  String get expandPinnedTooltip => 'Розгорнути закріплене повідомлення';
+
+  @override
+  String get dismissPinnedTooltip => 'Приховати закріплене повідомлення';
 }

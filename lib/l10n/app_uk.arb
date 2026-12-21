@@ -96,5 +96,9 @@
   "channelPointsTooltip": "Баланс балів каналу",
   "claimBonusTooltip": "Забрати бонус балів каналу",
   "bonusClaimed": "Бонус отримано!",
-  "openStreamTooltip": "Відкрити стрім у браузері"
+  "openStreamTooltip": "Відкрити стрім у браузері",
+  "pinnedByLabel": "Закріпив {user}",
+  "collapsePinnedTooltip": "Згорнути закріплене повідомлення",
+  "expandPinnedTooltip": "Розгорнути закріплене повідомлення",
+  "dismissPinnedTooltip": "Приховати закріплене повідомлення"
 }

@@ -15,6 +15,7 @@ import '../irc/irc_parser.dart';
 import '../irc/twitch_irc_client.dart';
 import '../models/badge.dart';
 import '../models/chat_message.dart';
+import '../models/emote.dart';
 import '../services/emote_registry.dart';
 import '../services/kick_chat_service.dart';
 import '../services/message_tokenizer.dart';
@@ -275,7 +276,16 @@ class ChannelTabSession {
   ChannelPointsState? channelPoints;
   ChannelPoll? activePoll;
   ChannelPrediction? activePrediction;
+  PinnedMessage? pinnedMessage;
+  String? dismissedPinnedMessageId;
   final LinkedHashSet<String> recentUsers = LinkedHashSet<String>();
+
+  PinnedMessage? get visiblePinnedMessage {
+    final pin = pinnedMessage;
+    if (pin == null) return null;
+    if (dismissedPinnedMessageId == pin.id) return null;
+    return pin;
+  }
 
   void recordUser(String displayName) {
     recentUsers.remove(displayName);
@@ -378,6 +388,9 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
           tab.streamInfo = info;
           state = state.copyWith(revision: state.revision + 1);
         }
+      },
+      onPinnedMessage: (channel, pinned) {
+        setPinnedMessage(ChatPlatform.kick, channel, pinned);
       },
     );
 
@@ -721,6 +734,38 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     state = state.copyWith(revision: state.revision + 1);
   }
 
+  void setPinnedMessage(
+    ChatPlatform platform,
+    String channel,
+    PinnedMessage? pinned,
+  ) {
+    final tab = _findTab(platform, channel);
+    if (tab == null) return;
+    if (pinned == null) {
+      if (tab.pinnedMessage == null) return;
+      tab.pinnedMessage = null;
+      tab.dismissedPinnedMessageId = null;
+      state = state.copyWith(revision: state.revision + 1);
+      return;
+    }
+    if (tab.pinnedMessage?.id == pinned.id &&
+        tab.pinnedMessage?.rawText == pinned.rawText) {
+      return;
+    }
+    tab.pinnedMessage = pinned;
+    if (tab.dismissedPinnedMessageId != pinned.id) {
+      tab.dismissedPinnedMessageId = null;
+    }
+    state = state.copyWith(revision: state.revision + 1);
+  }
+
+  void dismissPinnedMessage(ChannelTabSession tab) {
+    final pin = tab.pinnedMessage;
+    if (pin == null) return;
+    tab.dismissedPinnedMessageId = pin.id;
+    state = state.copyWith(revision: state.revision + 1);
+  }
+
   Future<void> refreshActiveChannelPolls() async {
     final tab = state.activeTab;
     final account = ref.read(settingsProvider).account;
@@ -739,15 +784,66 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     final results = await Future.wait<Object?>(<Future<Object?>>[
       helix.fetchActivePoll(account: account, broadcasterId: roomId),
       helix.fetchActivePrediction(account: account, broadcasterId: roomId),
+      helix.fetchPinnedMessage(account: account, broadcasterId: roomId),
     ]);
+    if (!ref.mounted || !_ownedTabs.contains(tab)) return;
     final poll = results[0] as ChannelPoll?;
     final pred = results[1] as ChannelPrediction?;
+    final rawPin = results[2] as TwitchPinnedMessageData?;
+
+    PinnedMessage? nextPin;
+    if (rawPin != null) {
+      final registry = ref.read(emoteRegistryProvider);
+      final tokenized = MessageTokenizer.tokenize(
+        text: rawPin.text,
+        resolveEmote: (word) {
+          final twitchId = rawPin.twitchEmoteIdsByText[word];
+          if (twitchId != null && twitchId.isNotEmpty) {
+            return ChatEmote(
+              id: twitchId,
+              code: word,
+              url:
+                  'https://static-cdn.jtvnw.net/emoticons/v2/$twitchId/default/dark/2.0',
+              provider: EmoteProvider.twitch,
+              animated: true,
+            );
+          }
+          return registry.resolveEmote(
+            tab.channel,
+            word,
+            senderUserId: rawPin.senderUserId,
+          );
+        },
+        selfUsername: account.login,
+      );
+      nextPin = PinnedMessage(
+        id: rawPin.messageId.isNotEmpty ? rawPin.messageId : rawPin.text,
+        senderLogin: rawPin.senderLogin,
+        senderDisplayName: rawPin.senderDisplayName,
+        rawText: rawPin.text,
+        segments: tokenized.segments,
+        pinnedBy: rawPin.pinnedByDisplayName,
+      );
+    }
+
+    var changed = false;
     if (tab.activePoll?.id != poll?.id ||
         tab.activePoll?.totalVotes != poll?.totalVotes ||
         tab.activePrediction?.id != pred?.id ||
         tab.activePrediction?.totalPoints != pred?.totalPoints) {
       tab.activePoll = poll;
       tab.activePrediction = pred;
+      changed = true;
+    }
+    if (tab.pinnedMessage?.id != nextPin?.id ||
+        tab.pinnedMessage?.rawText != nextPin?.rawText) {
+      tab.pinnedMessage = nextPin;
+      if (nextPin == null) {
+        tab.dismissedPinnedMessageId = null;
+      }
+      changed = true;
+    }
+    if (changed) {
       state = state.copyWith(revision: state.revision + 1);
     }
   }

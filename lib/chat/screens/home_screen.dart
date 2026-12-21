@@ -16,6 +16,7 @@ import '../widgets/chat_input_bar.dart';
 import '../widgets/chat_message_row.dart';
 import '../widgets/chat_view.dart';
 import '../widgets/emote_picker.dart';
+import '../widgets/pinned_message_bar.dart';
 import '../widgets/poll_prediction_banner.dart';
 import '../widgets/settings_dialog.dart';
 import '../widgets/user_card_dialog.dart';
@@ -217,6 +218,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   // ignore: unawaited_futures
                                   _openLink(url);
                                 },
+                              ),
+                              PinnedMessageBar(
+                                pinned: activeTab.visiblePinnedMessage,
+                                emoteCache: emoteCache,
+                                emoteClock: emoteClock,
+                                fontSize: (settings.fontSize - 0.5).clamp(
+                                  12.0,
+                                  15.0,
+                                ),
+                                onDismiss: () => ref
+                                    .read(chatSessionProvider.notifier)
+                                    .dismissPinnedMessage(activeTab),
+                                onLinkTap: _openLink,
                               ),
                               Expanded(
                                 child: AnimatedSwitcher(

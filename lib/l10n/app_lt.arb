@@ -96,5 +96,9 @@
   "channelPointsTooltip": "Kanalo taškų likutis",
   "claimBonusTooltip": "Atsiimti kanalo taškų premiją",
   "bonusClaimed": "Premija atsiimta!",
-  "openStreamTooltip": "Atidaryti transliaciją naršyklėje"
+  "openStreamTooltip": "Atidaryti transliaciją naršyklėje",
+  "pinnedByLabel": "Prisegė {user}",
+  "collapsePinnedTooltip": "Suskleisti prisegtą žinutę",
+  "expandPinnedTooltip": "Išskleisti prisegtą žinutę",
+  "dismissPinnedTooltip": "Paslėpti prisegtą žinutę"
 }

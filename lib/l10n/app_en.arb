@@ -137,5 +137,14 @@
   "channelPointsTooltip": "Channel points balance",
   "claimBonusTooltip": "Claim channel points bonus",
   "bonusClaimed": "Bonus claimed!",
-  "openStreamTooltip": "Open stream in browser"
+  "openStreamTooltip": "Open stream in browser",
+  "pinnedByLabel": "Pinned by {user}",
+  "@pinnedByLabel": {
+    "placeholders": {
+      "user": { "type": "String" }
+    }
+  },
+  "collapsePinnedTooltip": "Collapse pinned message",
+  "expandPinnedTooltip": "Expand pinned message",
+  "dismissPinnedTooltip": "Dismiss pinned message"
 }

@@ -680,6 +680,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open stream in browser'**
   String get openStreamTooltip;
+
+  /// No description provided for @pinnedByLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned by {user}'**
+  String pinnedByLabel(String user);
+
+  /// No description provided for @collapsePinnedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse pinned message'**
+  String get collapsePinnedTooltip;
+
+  /// No description provided for @expandPinnedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand pinned message'**
+  String get expandPinnedTooltip;
+
+  /// No description provided for @dismissPinnedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss pinned message'**
+  String get dismissPinnedTooltip;
 }
 
 class _AppLocalizationsDelegate

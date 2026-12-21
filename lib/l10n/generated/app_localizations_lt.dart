@@ -338,4 +338,18 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get openStreamTooltip => 'Atidaryti transliaciją naršyklėje';
+
+  @override
+  String pinnedByLabel(String user) {
+    return 'Prisegė $user';
+  }
+
+  @override
+  String get collapsePinnedTooltip => 'Suskleisti prisegtą žinutę';
+
+  @override
+  String get expandPinnedTooltip => 'Išskleisti prisegtą žinutę';
+
+  @override
+  String get dismissPinnedTooltip => 'Paslėpti prisegtą žinutę';
 }
