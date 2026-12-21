@@ -482,4 +482,120 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get copiedToClipboard => 'Copied to clipboard';
+
+  @override
+  String get cmdTwitchOnly =>
+      'Slash commands are only supported on Twitch channels.';
+
+  @override
+  String get cmdSignInRequired => 'Sign in to Twitch to use slash commands.';
+
+  @override
+  String cmdUnknown(String cmd) {
+    return 'Unknown command: $cmd';
+  }
+
+  @override
+  String cmdUsageError(String usage) {
+    return 'Usage: $usage';
+  }
+
+  @override
+  String cmdUserNotFound(String user) {
+    return 'User \"$user\" not found.';
+  }
+
+  @override
+  String cmdSuccess(String cmd) {
+    return 'Command $cmd succeeded.';
+  }
+
+  @override
+  String cmdFailed(String error) {
+    return 'Command failed: $error';
+  }
+
+  @override
+  String get cmdDescBan => 'Permanently ban a user';
+
+  @override
+  String get cmdDescUnban => 'Unban a user';
+
+  @override
+  String get cmdDescTimeout => 'Temporarily time out a user';
+
+  @override
+  String get cmdDescUntimeout => 'Remove a user\'s timeout';
+
+  @override
+  String get cmdDescDelete => 'Delete a message by ID';
+
+  @override
+  String get cmdDescClear => 'Clear all messages in chat';
+
+  @override
+  String get cmdDescSlow => 'Enable slow mode (3–120s)';
+
+  @override
+  String get cmdDescSlowoff => 'Disable slow mode';
+
+  @override
+  String get cmdDescFollowers => 'Enable follower-only chat';
+
+  @override
+  String get cmdDescFollowersoff => 'Disable follower-only chat';
+
+  @override
+  String get cmdDescSubscribers => 'Enable subscriber-only chat';
+
+  @override
+  String get cmdDescSubscribersoff => 'Disable subscriber-only chat';
+
+  @override
+  String get cmdDescEmoteonly => 'Enable emote-only chat';
+
+  @override
+  String get cmdDescEmoteonlyoff => 'Disable emote-only chat';
+
+  @override
+  String get cmdDescUniquechat => 'Enable unique chat (R9K)';
+
+  @override
+  String get cmdDescUniquechatoff => 'Disable unique chat';
+
+  @override
+  String get cmdDescVip => 'Grant VIP status to a user';
+
+  @override
+  String get cmdDescUnvip => 'Revoke VIP status from a user';
+
+  @override
+  String get cmdDescMod => 'Grant moderator status';
+
+  @override
+  String get cmdDescUnmod => 'Revoke moderator status';
+
+  @override
+  String get cmdDescRaid => 'Start a raid to another channel';
+
+  @override
+  String get cmdDescUnraid => 'Cancel an active raid';
+
+  @override
+  String get cmdDescAnnounce => 'Send a highlighted announcement';
+
+  @override
+  String get cmdDescShoutout => 'Give a shoutout to a channel';
+
+  @override
+  String get cmdDescMarker => 'Create a stream marker';
+
+  @override
+  String get cmdDescMe => 'Send an italicized action message';
+
+  @override
+  String get cmdDescBlock => 'Block a Twitch user';
+
+  @override
+  String get cmdDescUnblock => 'Unblock a Twitch user';
 }

@@ -6,6 +6,7 @@ import 'package:echochat/chat/models/emote.dart';
 import 'package:echochat/chat/models/moderation.dart';
 import 'package:echochat/chat/services/emote_registry.dart';
 import 'package:echochat/chat/services/kick_chat_service.dart';
+import 'package:echochat/chat/services/slash_command_service.dart';
 import 'package:echochat/chat/services/twitch_eventsub_client.dart';
 import 'package:echochat/chat/services/twitch_helix_service.dart';
 import 'package:echochat/chat/state/echochat_providers.dart';
@@ -25,6 +26,8 @@ import 'package:echochat/theme/echochat_theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -550,6 +553,134 @@ void main() {
         ),
       );
       expect(find.textContaining('secret deleted'), findsNothing);
+    });
+  });
+
+  group('Task 5: Slash Commands & Autocomplete', () {
+    test('all 28 required slash commands are registered', () {
+      const required = <String>[
+        'ban', 'unban', 'timeout', 'untimeout', 'delete', 'clear',
+        'slow', 'slowoff', 'followers', 'followersoff',
+        'subscribers', 'subscribersoff', 'emoteonly', 'emoteonlyoff',
+        'uniquechat', 'uniquechatoff', 'vip', 'unvip', 'mod', 'unmod',
+        'raid', 'unraid', 'announce', 'shoutout', 'marker', 'me',
+        'block', 'unblock',
+      ];
+      for (final name in required) {
+        expect(SlashCommandService.find(name), isNotNull, reason: 'Missing /$name');
+      }
+      expect(SlashCommandService.parseDurationSeconds('30s'), 30);
+      expect(SlashCommandService.parseDurationSeconds('5m'), 300);
+      expect(SlashCommandService.parseDurationSeconds('2h'), 7200);
+      expect(SlashCommandService.parseFollowerDurationMinutes('1mo'), 43200);
+      expect(SlashCommandService.match('/ti').first.name, 'timeout');
+    });
+
+    test('SlashCommandService.execute validates scopes and dispatches Helix', () async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final mockClient = MockClient((req) async {
+        if (req.url.path == '/helix/chat/settings' && req.method == 'PATCH') {
+          return http.Response('{"data":[]}', 200);
+        }
+        return http.Response('{"message":"bad"}', 400);
+      });
+      final helix = TwitchHelixService(httpClient: mockClient);
+      addTearDown(helix.dispose);
+
+      const fullAcc = AuthAccount(
+        accessToken: 'tok',
+        clientId: 'cid',
+        userId: '1',
+        login: 'mod',
+        displayName: 'Mod',
+        scopes: <String>['moderator:manage:chat_settings'],
+      );
+      final okRes = await SlashCommandService.execute(
+        input: '/slow 15',
+        platform: ChatPlatform.twitch,
+        channel: 'forsen',
+        broadcasterId: '100',
+        account: fullAcc,
+        helix: helix,
+        l10n: l10n,
+        onSendAction: (_) => true,
+      );
+      expect(okRes.ok, isTrue);
+
+      final missingScopeRes = await SlashCommandService.execute(
+        input: '/ban troll',
+        platform: ChatPlatform.twitch,
+        channel: 'forsen',
+        broadcasterId: '100',
+        account: fullAcc,
+        helix: helix,
+        l10n: l10n,
+        onSendAction: (_) => true,
+      );
+      expect(missingScopeRes.ok, isFalse);
+      expect(missingScopeRes.chatFeedback, contains('moderator:manage:banned_users'));
+
+      String? actionSent;
+      final meRes = await SlashCommandService.execute(
+        input: '/me waves hello',
+        platform: ChatPlatform.twitch,
+        channel: 'forsen',
+        broadcasterId: '100',
+        account: fullAcc,
+        helix: helix,
+        l10n: l10n,
+        onSendAction: (t) {
+          actionSent = t;
+          return true;
+        },
+      );
+      expect(meRes.ok, isTrue);
+      expect(actionSent, 'waves hello');
+    });
+
+    testWidgets('ChatInputBar shows slash-command autocomplete popup', (
+      tester,
+    ) async {
+      final cache = EmoteCache();
+      final clock = SharedEmoteClock();
+      final ctrl = TextEditingController();
+      addTearDown(() {
+        cache.dispose();
+        clock.dispose();
+        ctrl.dispose();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: EchoChatTheme.build(brightness: Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ChatInputBar(
+              controller: ctrl,
+              channelName: 'forsen',
+              platform: ChatPlatform.twitch,
+              isAuthenticated: true,
+              availableEmotes: const <ChatEmote>[],
+              recentUsers: const <String>[],
+              emoteCache: cache,
+              emoteClock: clock,
+              onSend: (_) {},
+              onToggleEmotePicker: () {},
+              onRequestSignIn: () {},
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byType(TextField));
+      await tester.enterText(find.byType(TextField), '/ti');
+      await tester.pumpAndSettle();
+
+      expect(find.text('/timeout <user> [duration] [reason]'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(ctrl.text, '/timeout ');
     });
   });
 }

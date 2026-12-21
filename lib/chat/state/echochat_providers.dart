@@ -9,6 +9,7 @@ import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
 import '../../core/storage/app_storage.dart';
 import '../../core/storage/disk_cache.dart';
+import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../../theme/system_accent.dart';
 import '../irc/irc_parser.dart';
@@ -20,6 +21,7 @@ import '../models/moderation.dart';
 import '../services/emote_registry.dart';
 import '../services/kick_chat_service.dart';
 import '../services/message_tokenizer.dart';
+import '../services/slash_command_service.dart';
 import '../services/twitch_auth_service.dart';
 import '../services/twitch_eventsub_client.dart';
 import '../services/twitch_helix_service.dart';
@@ -734,12 +736,18 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
         .saveOpenTabs(saved, activeIndex: state.activeIndex);
   }
 
-  /// Sends a message in the active tab (Twitch OAuth required).
-  bool sendActiveMessage(String text) {
+  /// Sends a message or executes a slash command in the active tab.
+  bool sendActiveMessage(String text, {AppLocalizations? l10n}) {
     final tab = state.activeTab;
     if (tab == null) return false;
     final trimmed = text.trim();
     if (trimmed.isEmpty) return false;
+
+    if (trimmed.startsWith('/') && l10n != null) {
+      // ignore: unawaited_futures
+      _executeSlashCommand(trimmed, tab, l10n);
+      return true;
+    }
 
     if (tab.platform == ChatPlatform.kick) {
       tab.buffer.enqueue(
@@ -752,11 +760,57 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       return false;
     }
 
+    return _sendTwitchIrcMessage(tab, trimmed, isAction: false);
+  }
+
+  Future<void> _executeSlashCommand(
+    String input,
+    ChannelTabSession tab,
+    AppLocalizations l10n,
+  ) async {
+    final account = ref.read(settingsProvider).account;
+    final broadcasterId =
+        tab.roomId ??
+        ref.read(emoteRegistryProvider).roomIdForChannel(tab.channel);
+    final res = await SlashCommandService.execute(
+      input: input,
+      platform: tab.platform,
+      channel: tab.channel,
+      broadcasterId: broadcasterId,
+      account: account,
+      helix: ref.read(twitchHelixServiceProvider),
+      l10n: l10n,
+      onSendAction: (actionText) =>
+          _sendTwitchIrcMessage(tab, actionText, isAction: true),
+      onLocalDeleteMessage: tab.buffer.markDeletedById,
+      onLocalDeleteUser: tab.buffer.markDeletedByUser,
+    );
+    if (!ref.mounted) return;
+    if (res.modLogEntry != null) {
+      recordModLog(res.modLogEntry!);
+    }
+    if (res.chatFeedback.isNotEmpty) {
+      tab.buffer.enqueue(
+        _systemMessage(
+          platform: tab.platform,
+          channel: tab.channel,
+          text: res.chatFeedback,
+        ),
+      );
+    }
+  }
+
+  bool _sendTwitchIrcMessage(
+    ChannelTabSession tab,
+    String trimmed, {
+    required bool isAction,
+  }) {
     final irc = ref.read(twitchIrcClientProvider);
-    final reply = state.replyingTo;
+    final reply = isAction ? null : state.replyingTo;
+    final wireText = isAction ? '\u0001ACTION $trimmed\u0001' : trimmed;
     final sent = irc.sendMessage(
       tab.channel,
-      trimmed,
+      wireText,
       replyParentMsgId: reply?.id,
     );
     if (!sent) return false;
@@ -781,6 +835,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       rawText: trimmed,
       segments: tokenized.segments,
       timestamp: DateTime.now(),
+      isAction: isAction,
       paint: account != null ? registry.resolvePaint(account.userId) : null,
       reply: reply == null
           ? null

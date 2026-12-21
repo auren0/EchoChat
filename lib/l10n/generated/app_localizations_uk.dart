@@ -485,4 +485,121 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get copiedToClipboard => 'Скопійовано в буфер';
+
+  @override
+  String get cmdTwitchOnly =>
+      'Слеш-команди підтримуються лише на каналах Twitch.';
+
+  @override
+  String get cmdSignInRequired =>
+      'Увійдіть у Twitch, щоб використовувати команди.';
+
+  @override
+  String cmdUnknown(String cmd) {
+    return 'Невідома команда: $cmd';
+  }
+
+  @override
+  String cmdUsageError(String usage) {
+    return 'Використання: $usage';
+  }
+
+  @override
+  String cmdUserNotFound(String user) {
+    return 'Користувача «$user» не знайдено.';
+  }
+
+  @override
+  String cmdSuccess(String cmd) {
+    return 'Команду $cmd виконано.';
+  }
+
+  @override
+  String cmdFailed(String error) {
+    return 'Помилка команди: $error';
+  }
+
+  @override
+  String get cmdDescBan => 'Забанити користувача назавжди';
+
+  @override
+  String get cmdDescUnban => 'Розбанити користувача';
+
+  @override
+  String get cmdDescTimeout => 'Видати тимчасовий таймаут';
+
+  @override
+  String get cmdDescUntimeout => 'Зняти таймаут з користувача';
+
+  @override
+  String get cmdDescDelete => 'Видалити повідомлення за ID';
+
+  @override
+  String get cmdDescClear => 'Очистити весь чат';
+
+  @override
+  String get cmdDescSlow => 'Увімкнути повільний режим (3–120с)';
+
+  @override
+  String get cmdDescSlowoff => 'Вимкнути повільний режим';
+
+  @override
+  String get cmdDescFollowers => 'Режим лише для фоловерів';
+
+  @override
+  String get cmdDescFollowersoff => 'Вимкнути режим фоловерів';
+
+  @override
+  String get cmdDescSubscribers => 'Режим лише для підписників';
+
+  @override
+  String get cmdDescSubscribersoff => 'Вимкнути режим підписників';
+
+  @override
+  String get cmdDescEmoteonly => 'Режим лише емоутів';
+
+  @override
+  String get cmdDescEmoteonlyoff => 'Вимкнути режим емоутів';
+
+  @override
+  String get cmdDescUniquechat => 'Режим унікальних повідомлень';
+
+  @override
+  String get cmdDescUniquechatoff => 'Вимкнути режим унікальних повідомлень';
+
+  @override
+  String get cmdDescVip => 'Надати статус VIP';
+
+  @override
+  String get cmdDescUnvip => 'Зняти статус VIP';
+
+  @override
+  String get cmdDescMod => 'Призначити модератором';
+
+  @override
+  String get cmdDescUnmod => 'Зняти модератора';
+
+  @override
+  String get cmdDescRaid => 'Почати рейд на канал';
+
+  @override
+  String get cmdDescUnraid => 'Скасувати активний рейд';
+
+  @override
+  String get cmdDescAnnounce => 'Надіслати оголошення у чат';
+
+  @override
+  String get cmdDescShoutout => 'Зробити шаутаут каналу';
+
+  @override
+  String get cmdDescMarker => 'Створити маркер трансляції';
+
+  @override
+  String get cmdDescMe => 'Надіслати повідомлення-дію курсивом';
+
+  @override
+  String get cmdDescBlock => 'Заблокувати користувача Twitch';
+
+  @override
+  String get cmdDescUnblock => 'Розблокувати користувача Twitch';
 }

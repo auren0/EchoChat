@@ -8,17 +8,24 @@ import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
+import '../services/slash_command_service.dart';
 import '../services/twitch_helix_service.dart';
 import 'echochat_text_field.dart';
 
 class _AutocompleteItem {
-  const _AutocompleteItem.emote(this.emote) : username = null;
-  const _AutocompleteItem.user(this.username) : emote = null;
+  const _AutocompleteItem.emote(this.emote) : username = null, command = null;
+  const _AutocompleteItem.user(this.username) : emote = null, command = null;
+  const _AutocompleteItem.command(this.command) : emote = null, username = null;
 
   final ChatEmote? emote;
   final String? username;
+  final SlashCommandSpec? command;
 
-  String get insertText => emote != null ? emote!.code : '@$username';
+  String get insertText => emote != null
+      ? emote!.code
+      : command != null
+      ? '/${command!.name}'
+      : '@$username';
 }
 
 /// Chat input bar with live Tab/arrow autocomplete for emotes & `@users`,
@@ -116,7 +123,11 @@ class _ChatInputBarState extends State<ChatInputBar> {
     final token = span.token;
     final results = <_AutocompleteItem>[];
 
-    if (token.startsWith('@')) {
+    if (span.start == 0 && token.startsWith('/')) {
+      for (final cmd in SlashCommandService.match(token)) {
+        results.add(_AutocompleteItem.command(cmd));
+      }
+    } else if (token.startsWith('@')) {
       final q = token.substring(1).toLowerCase();
       for (final user in widget.recentUsers) {
         if (q.isEmpty || user.toLowerCase().startsWith(q)) {
@@ -303,12 +314,77 @@ class _ChatInputBarState extends State<ChatInputBar> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          // Live autocomplete strip (animated expand/collapse)
+          // Live autocomplete popup (vertical list for /commands, compact row for emotes/@users)
           AnimatedSize(
             duration: ripple.motionFast,
             curve: ripple.motionCurve,
             alignment: Alignment.bottomCenter,
-            child: _suggestions.isNotEmpty
+            child: _suggestions.isNotEmpty && _suggestions.first.command != null
+                ? Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.all(6),
+                    constraints: const BoxConstraints(maxHeight: 240),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: scheme.outlineVariant.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: _suggestions.length,
+                      itemBuilder: (context, i) {
+                        final cmd = _suggestions[i].command!;
+                        final selected = i == _selectedSuggestion;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => _applySuggestion(_suggestions[i]),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? scheme.primaryContainer
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              children: <Widget>[
+                                Text(
+                                  cmd.usage,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: selected
+                                        ? scheme.onPrimaryContainer
+                                        : scheme.primary,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    cmd.description(l10n),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: selected
+                                          ? scheme.onPrimaryContainer
+                                          : scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  )
+                : _suggestions.isNotEmpty
                 ? Container(
                     margin: const EdgeInsets.only(bottom: 6),
                     padding: const EdgeInsets.symmetric(

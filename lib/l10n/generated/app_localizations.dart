@@ -962,6 +962,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copied to clipboard'**
   String get copiedToClipboard;
+
+  /// No description provided for @cmdTwitchOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Slash commands are only supported on Twitch channels.'**
+  String get cmdTwitchOnly;
+
+  /// No description provided for @cmdSignInRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to Twitch to use slash commands.'**
+  String get cmdSignInRequired;
+
+  /// No description provided for @cmdUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown command: {cmd}'**
+  String cmdUnknown(String cmd);
+
+  /// No description provided for @cmdUsageError.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage: {usage}'**
+  String cmdUsageError(String usage);
+
+  /// No description provided for @cmdUserNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'User \"{user}\" not found.'**
+  String cmdUserNotFound(String user);
+
+  /// No description provided for @cmdSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Command {cmd} succeeded.'**
+  String cmdSuccess(String cmd);
+
+  /// No description provided for @cmdFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Command failed: {error}'**
+  String cmdFailed(String error);
+
+  /// No description provided for @cmdDescBan.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently ban a user'**
+  String get cmdDescBan;
+
+  /// No description provided for @cmdDescUnban.
+  ///
+  /// In en, this message translates to:
+  /// **'Unban a user'**
+  String get cmdDescUnban;
+
+  /// No description provided for @cmdDescTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporarily time out a user'**
+  String get cmdDescTimeout;
+
+  /// No description provided for @cmdDescUntimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove a user\'s timeout'**
+  String get cmdDescUntimeout;
+
+  /// No description provided for @cmdDescDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete a message by ID'**
+  String get cmdDescDelete;
+
+  /// No description provided for @cmdDescClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all messages in chat'**
+  String get cmdDescClear;
+
+  /// No description provided for @cmdDescSlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable slow mode (3–120s)'**
+  String get cmdDescSlow;
+
+  /// No description provided for @cmdDescSlowoff.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable slow mode'**
+  String get cmdDescSlowoff;
+
+  /// No description provided for @cmdDescFollowers.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable follower-only chat'**
+  String get cmdDescFollowers;
+
+  /// No description provided for @cmdDescFollowersoff.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable follower-only chat'**
+  String get cmdDescFollowersoff;
+
+  /// No description provided for @cmdDescSubscribers.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable subscriber-only chat'**
+  String get cmdDescSubscribers;
+
+  /// No description provided for @cmdDescSubscribersoff.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable subscriber-only chat'**
+  String get cmdDescSubscribersoff;
+
+  /// No description provided for @cmdDescEmoteonly.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable emote-only chat'**
+  String get cmdDescEmoteonly;
+
+  /// No description provided for @cmdDescEmoteonlyoff.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable emote-only chat'**
+  String get cmdDescEmoteonlyoff;
+
+  /// No description provided for @cmdDescUniquechat.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable unique chat (R9K)'**
+  String get cmdDescUniquechat;
+
+  /// No description provided for @cmdDescUniquechatoff.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable unique chat'**
+  String get cmdDescUniquechatoff;
+
+  /// No description provided for @cmdDescVip.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant VIP status to a user'**
+  String get cmdDescVip;
+
+  /// No description provided for @cmdDescUnvip.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke VIP status from a user'**
+  String get cmdDescUnvip;
+
+  /// No description provided for @cmdDescMod.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant moderator status'**
+  String get cmdDescMod;
+
+  /// No description provided for @cmdDescUnmod.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke moderator status'**
+  String get cmdDescUnmod;
+
+  /// No description provided for @cmdDescRaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a raid to another channel'**
+  String get cmdDescRaid;
+
+  /// No description provided for @cmdDescUnraid.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel an active raid'**
+  String get cmdDescUnraid;
+
+  /// No description provided for @cmdDescAnnounce.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a highlighted announcement'**
+  String get cmdDescAnnounce;
+
+  /// No description provided for @cmdDescShoutout.
+  ///
+  /// In en, this message translates to:
+  /// **'Give a shoutout to a channel'**
+  String get cmdDescShoutout;
+
+  /// No description provided for @cmdDescMarker.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a stream marker'**
+  String get cmdDescMarker;
+
+  /// No description provided for @cmdDescMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Send an italicized action message'**
+  String get cmdDescMe;
+
+  /// No description provided for @cmdDescBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Block a Twitch user'**
+  String get cmdDescBlock;
+
+  /// No description provided for @cmdDescUnblock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock a Twitch user'**
+  String get cmdDescUnblock;
 }
 
 class _AppLocalizationsDelegate

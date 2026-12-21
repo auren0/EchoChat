@@ -204,5 +204,65 @@
   "replyTooltip": "Reply",
   "copyMessageTooltip": "Copy message",
   "copyLabel": "Copy",
-  "copiedToClipboard": "Copied to clipboard"
+  "copiedToClipboard": "Copied to clipboard",
+  "cmdTwitchOnly": "Slash commands are only supported on Twitch channels.",
+  "cmdSignInRequired": "Sign in to Twitch to use slash commands.",
+  "cmdUnknown": "Unknown command: {cmd}",
+  "@cmdUnknown": {
+    "placeholders": {
+      "cmd": { "type": "String" }
+    }
+  },
+  "cmdUsageError": "Usage: {usage}",
+  "@cmdUsageError": {
+    "placeholders": {
+      "usage": { "type": "String" }
+    }
+  },
+  "cmdUserNotFound": "User \"{user}\" not found.",
+  "@cmdUserNotFound": {
+    "placeholders": {
+      "user": { "type": "String" }
+    }
+  },
+  "cmdSuccess": "Command {cmd} succeeded.",
+  "@cmdSuccess": {
+    "placeholders": {
+      "cmd": { "type": "String" }
+    }
+  },
+  "cmdFailed": "Command failed: {error}",
+  "@cmdFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "cmdDescBan": "Permanently ban a user",
+  "cmdDescUnban": "Unban a user",
+  "cmdDescTimeout": "Temporarily time out a user",
+  "cmdDescUntimeout": "Remove a user's timeout",
+  "cmdDescDelete": "Delete a message by ID",
+  "cmdDescClear": "Clear all messages in chat",
+  "cmdDescSlow": "Enable slow mode (3–120s)",
+  "cmdDescSlowoff": "Disable slow mode",
+  "cmdDescFollowers": "Enable follower-only chat",
+  "cmdDescFollowersoff": "Disable follower-only chat",
+  "cmdDescSubscribers": "Enable subscriber-only chat",
+  "cmdDescSubscribersoff": "Disable subscriber-only chat",
+  "cmdDescEmoteonly": "Enable emote-only chat",
+  "cmdDescEmoteonlyoff": "Disable emote-only chat",
+  "cmdDescUniquechat": "Enable unique chat (R9K)",
+  "cmdDescUniquechatoff": "Disable unique chat",
+  "cmdDescVip": "Grant VIP status to a user",
+  "cmdDescUnvip": "Revoke VIP status from a user",
+  "cmdDescMod": "Grant moderator status",
+  "cmdDescUnmod": "Revoke moderator status",
+  "cmdDescRaid": "Start a raid to another channel",
+  "cmdDescUnraid": "Cancel an active raid",
+  "cmdDescAnnounce": "Send a highlighted announcement",
+  "cmdDescShoutout": "Give a shoutout to a channel",
+  "cmdDescMarker": "Create a stream marker",
+  "cmdDescMe": "Send an italicized action message",
+  "cmdDescBlock": "Block a Twitch user",
+  "cmdDescUnblock": "Unblock a Twitch user"
 }

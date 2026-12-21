@@ -697,6 +697,306 @@ class TwitchHelixService {
     }
   }
 
+  /// Resolves a Twitch login to a numeric user ID via Helix `GET /helix/users`.
+  Future<String?> resolveUserId({
+    required String login,
+    required AuthAccount account,
+  }) async {
+    final clean = login.trim().toLowerCase().replaceFirst('@', '');
+    if (clean.isEmpty) return null;
+    try {
+      final resp = await _http
+          .get(
+            Uri.https('api.twitch.tv', '/helix/users', <String, String>{
+              'login': clean,
+            }),
+            headers: _headers(account),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode != 200) return null;
+      final data =
+          (jsonDecode(resp.body) as Map<String, dynamic>)['data']
+              as List<dynamic>?;
+      if (data == null || data.isEmpty || data.first is! Map) return null;
+      return (data.first as Map<String, dynamic>)['id']?.toString();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Clears all messages in a chat room via Helix `DELETE /helix/moderation/chat`.
+  Future<({bool ok, String message})> clearChat({
+    required AuthAccount account,
+    required String broadcasterId,
+  }) async {
+    try {
+      final uri = Uri.https(
+        'api.twitch.tv',
+        '/helix/moderation/chat',
+        <String, String>{
+          'broadcaster_id': broadcasterId,
+          'moderator_id': account.userId,
+        },
+      );
+      final resp = await _http
+          .delete(uri, headers: _headers(account))
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 204) return (ok: true, message: 'Chat cleared');
+      return (ok: false, message: _extractError(resp));
+    } catch (e) {
+      return (ok: false, message: '$e');
+    }
+  }
+
+  /// Updates chat room settings (slow, followers, subscribers, emote-only, unique).
+  Future<({bool ok, String message})> updateChatSettings({
+    required AuthAccount account,
+    required String broadcasterId,
+    required Map<String, Object?> settings,
+  }) async {
+    try {
+      final uri = Uri.https(
+        'api.twitch.tv',
+        '/helix/chat/settings',
+        <String, String>{
+          'broadcaster_id': broadcasterId,
+          'moderator_id': account.userId,
+        },
+      );
+      final resp = await _http
+          .patch(uri, headers: _headers(account), body: jsonEncode(settings))
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 200) {
+        return (ok: true, message: 'Chat settings updated');
+      }
+      return (ok: false, message: _extractError(resp));
+    } catch (e) {
+      return (ok: false, message: '$e');
+    }
+  }
+
+  /// Adds or removes a channel VIP.
+  Future<({bool ok, String message})> manageVip({
+    required AuthAccount account,
+    required String broadcasterId,
+    required String targetUserId,
+    required bool add,
+  }) async {
+    try {
+      final uri = Uri.https(
+        'api.twitch.tv',
+        '/helix/channels/vips',
+        <String, String>{
+          'broadcaster_id': broadcasterId,
+          'user_id': targetUserId,
+        },
+      );
+      final resp = add
+          ? await _http
+                .post(uri, headers: _headers(account))
+                .timeout(const Duration(seconds: 8))
+          : await _http
+                .delete(uri, headers: _headers(account))
+                .timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 204) {
+        return (ok: true, message: add ? 'VIP added' : 'VIP removed');
+      }
+      return (ok: false, message: _extractError(resp));
+    } catch (e) {
+      return (ok: false, message: '$e');
+    }
+  }
+
+  /// Adds or removes a channel moderator.
+  Future<({bool ok, String message})> manageModerator({
+    required AuthAccount account,
+    required String broadcasterId,
+    required String targetUserId,
+    required bool add,
+  }) async {
+    try {
+      final uri = Uri.https(
+        'api.twitch.tv',
+        '/helix/moderation/moderators',
+        <String, String>{
+          'broadcaster_id': broadcasterId,
+          'user_id': targetUserId,
+        },
+      );
+      final resp = add
+          ? await _http
+                .post(uri, headers: _headers(account))
+                .timeout(const Duration(seconds: 8))
+          : await _http
+                .delete(uri, headers: _headers(account))
+                .timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 204) {
+        return (
+          ok: true,
+          message: add ? 'Moderator added' : 'Moderator removed',
+        );
+      }
+      return (ok: false, message: _extractError(resp));
+    } catch (e) {
+      return (ok: false, message: '$e');
+    }
+  }
+
+  /// Starts a raid to [toBroadcasterId].
+  Future<({bool ok, String message})> startRaid({
+    required AuthAccount account,
+    required String fromBroadcasterId,
+    required String toBroadcasterId,
+  }) async {
+    try {
+      final uri = Uri.https('api.twitch.tv', '/helix/raids', <String, String>{
+        'from_broadcaster_id': fromBroadcasterId,
+        'to_broadcaster_id': toBroadcasterId,
+      });
+      final resp = await _http
+          .post(uri, headers: _headers(account))
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 200) return (ok: true, message: 'Raid started');
+      return (ok: false, message: _extractError(resp));
+    } catch (e) {
+      return (ok: false, message: '$e');
+    }
+  }
+
+  /// Cancels an active raid.
+  Future<({bool ok, String message})> cancelRaid({
+    required AuthAccount account,
+    required String broadcasterId,
+  }) async {
+    try {
+      final uri = Uri.https('api.twitch.tv', '/helix/raids', <String, String>{
+        'broadcaster_id': broadcasterId,
+      });
+      final resp = await _http
+          .delete(uri, headers: _headers(account))
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 204) return (ok: true, message: 'Raid cancelled');
+      return (ok: false, message: _extractError(resp));
+    } catch (e) {
+      return (ok: false, message: '$e');
+    }
+  }
+
+  /// Sends a chat announcement via Helix `POST /helix/chat/announcements`.
+  Future<({bool ok, String message})> sendAnnouncement({
+    required AuthAccount account,
+    required String broadcasterId,
+    required String message,
+    String color = 'primary',
+  }) async {
+    try {
+      final uri = Uri.https(
+        'api.twitch.tv',
+        '/helix/chat/announcements',
+        <String, String>{
+          'broadcaster_id': broadcasterId,
+          'moderator_id': account.userId,
+        },
+      );
+      final resp = await _http
+          .post(
+            uri,
+            headers: _headers(account),
+            body: jsonEncode(<String, String>{
+              'message': message,
+              'color': color,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 204) {
+        return (ok: true, message: 'Announcement sent');
+      }
+      return (ok: false, message: _extractError(resp));
+    } catch (e) {
+      return (ok: false, message: '$e');
+    }
+  }
+
+  /// Sends a shoutout via Helix `POST /helix/chat/shoutouts`.
+  Future<({bool ok, String message})> sendShoutout({
+    required AuthAccount account,
+    required String fromBroadcasterId,
+    required String toBroadcasterId,
+  }) async {
+    try {
+      final uri = Uri.https(
+        'api.twitch.tv',
+        '/helix/chat/shoutouts',
+        <String, String>{
+          'from_broadcaster_id': fromBroadcasterId,
+          'to_broadcaster_id': toBroadcasterId,
+          'moderator_id': account.userId,
+        },
+      );
+      final resp = await _http
+          .post(uri, headers: _headers(account))
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 204) return (ok: true, message: 'Shoutout sent');
+      return (ok: false, message: _extractError(resp));
+    } catch (e) {
+      return (ok: false, message: '$e');
+    }
+  }
+
+  /// Creates a stream marker via Helix `POST /helix/streams/markers`.
+  Future<({bool ok, String message})> createStreamMarker({
+    required AuthAccount account,
+    required String broadcasterId,
+    String description = '',
+  }) async {
+    try {
+      final resp = await _http
+          .post(
+            Uri.parse('https://api.twitch.tv/helix/streams/markers'),
+            headers: _headers(account),
+            body: jsonEncode(<String, String>{
+              'user_id': broadcasterId,
+              if (description.isNotEmpty) 'description': description,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 200) {
+        return (ok: true, message: 'Stream marker created');
+      }
+      return (ok: false, message: _extractError(resp));
+    } catch (e) {
+      return (ok: false, message: '$e');
+    }
+  }
+
+  /// Blocks or unblocks a Twitch user via Helix `PUT/DELETE /helix/users/blocks`.
+  Future<({bool ok, String message})> manageBlockUser({
+    required AuthAccount account,
+    required String targetUserId,
+    required bool block,
+  }) async {
+    try {
+      final uri = Uri.https(
+        'api.twitch.tv',
+        '/helix/users/blocks',
+        <String, String>{'target_user_id': targetUserId},
+      );
+      final resp = block
+          ? await _http
+                .put(uri, headers: _headers(account))
+                .timeout(const Duration(seconds: 8))
+          : await _http
+                .delete(uri, headers: _headers(account))
+                .timeout(const Duration(seconds: 8));
+      if (resp.statusCode == 204) {
+        return (ok: true, message: block ? 'User blocked' : 'User unblocked');
+      }
+      return (ok: false, message: _extractError(resp));
+    } catch (e) {
+      return (ok: false, message: '$e');
+    }
+  }
+
   /// Fetches the active pinned chat message via Twitch's official Helix API
   /// (`GET /helix/chat/pins`).
   ///

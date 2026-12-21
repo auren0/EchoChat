@@ -490,4 +490,121 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get copiedToClipboard => 'Nukopijuota į iškarpinę';
+
+  @override
+  String get cmdTwitchOnly =>
+      'Komandos su pasviruoju brūkšniu palaikomos tik Twitch kanaluose.';
+
+  @override
+  String get cmdSignInRequired =>
+      'Prisijunkite prie Twitch, kad naudotumėte komandas.';
+
+  @override
+  String cmdUnknown(String cmd) {
+    return 'Nežinoma komanda: $cmd';
+  }
+
+  @override
+  String cmdUsageError(String usage) {
+    return 'Naudojimas: $usage';
+  }
+
+  @override
+  String cmdUserNotFound(String user) {
+    return 'Vartotojas „$user“ nerastas.';
+  }
+
+  @override
+  String cmdSuccess(String cmd) {
+    return 'Komanda $cmd įvykdyta.';
+  }
+
+  @override
+  String cmdFailed(String error) {
+    return 'Komandos klaida: $error';
+  }
+
+  @override
+  String get cmdDescBan => 'Užblokuoti vartotoją visam laikui';
+
+  @override
+  String get cmdDescUnban => 'Atblokuoti vartotoją';
+
+  @override
+  String get cmdDescTimeout => 'Laikinai nutildyti vartotoją';
+
+  @override
+  String get cmdDescUntimeout => 'Nuimti vartotojo nutildymą';
+
+  @override
+  String get cmdDescDelete => 'Ištrinti žinutę pagal ID';
+
+  @override
+  String get cmdDescClear => 'Išvalyti visas pokalbio žinutes';
+
+  @override
+  String get cmdDescSlow => 'Įjungti lėtąjį režimą (3–120s)';
+
+  @override
+  String get cmdDescSlowoff => 'Išjungti lėtąjį režimą';
+
+  @override
+  String get cmdDescFollowers => 'Įjungti tik sekėjų režimą';
+
+  @override
+  String get cmdDescFollowersoff => 'Išjungti tik sekėjų režimą';
+
+  @override
+  String get cmdDescSubscribers => 'Įjungti tik prenumeratorių režimą';
+
+  @override
+  String get cmdDescSubscribersoff => 'Išjungti tik prenumeratorių režimą';
+
+  @override
+  String get cmdDescEmoteonly => 'Įjungti tik emocijų režimą';
+
+  @override
+  String get cmdDescEmoteonlyoff => 'Išjungti tik emocijų režimą';
+
+  @override
+  String get cmdDescUniquechat => 'Įjungti unikalių žinučių režimą';
+
+  @override
+  String get cmdDescUniquechatoff => 'Išjungti unikalių žinučių režimą';
+
+  @override
+  String get cmdDescVip => 'Suteikti VIP statusą';
+
+  @override
+  String get cmdDescUnvip => 'Panaikinti VIP statusą';
+
+  @override
+  String get cmdDescMod => 'Priskirti moderatoriumi';
+
+  @override
+  String get cmdDescUnmod => 'Panaikinti moderatoriaus statusą';
+
+  @override
+  String get cmdDescRaid => 'Pradėti reidą į kitą kanalą';
+
+  @override
+  String get cmdDescUnraid => 'Atšaukti aktyvų reidą';
+
+  @override
+  String get cmdDescAnnounce => 'Išsiųsti paryškintą pranešimą';
+
+  @override
+  String get cmdDescShoutout => 'Paminėti kitą kanalą (shoutout)';
+
+  @override
+  String get cmdDescMarker => 'Sukurti transliacijos žymeklį';
+
+  @override
+  String get cmdDescMe => 'Išsiųsti veiksmo žinutę pasvirusiu šriftu';
+
+  @override
+  String get cmdDescBlock => 'Užblokuoti Twitch vartotoją';
+
+  @override
+  String get cmdDescUnblock => 'Atblokuoti Twitch vartotoją';
 }

@@ -524,7 +524,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         .setReplyingTo(null),
                                     onSend: (text) => ref
                                         .read(chatSessionProvider.notifier)
-                                        .sendActiveMessage(text),
+                                        .sendActiveMessage(
+                                          text,
+                                          l10n: context.l10n,
+                                        ),
                                     onToggleEmotePicker: () => setState(
                                       () =>
                                           _showEmotePicker = !_showEmotePicker,
