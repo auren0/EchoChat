@@ -368,59 +368,48 @@ class _EmptyWelcome extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 420),
         child: Card(
           child: Padding(
-            padding: const EdgeInsets.all(28),
+            padding: const EdgeInsets.all(30),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: <Color>[scheme.primary, scheme.tertiary],
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Icon(
-                    Icons.waves_rounded,
-                    size: 30,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 16),
                 Text(
                   l10n.welcomeTitle,
                   style: const TextStyle(
-                    fontSize: 21,
+                    fontSize: 22,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   l10n.welcomeSubtitle,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: scheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.45,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 24),
                 FilledButton.icon(
                   onPressed: onAddChannel,
-                  icon: const Icon(Icons.add_rounded),
+                  icon: const Icon(Icons.add_rounded, size: 18),
                   label: Text(l10n.joinChannelShortcut),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 Wrap(
                   alignment: WrapAlignment.center,
                   spacing: 8,
                   runSpacing: 8,
                   children: <Widget>[
-                    TextButton.icon(
+                    OutlinedButton.icon(
                       onPressed: onOpenSettings,
-                      icon: const Icon(Icons.login_rounded, size: 17),
+                      icon: const Icon(Icons.login_rounded, size: 16),
                       label: Text(l10n.twitchLogin),
                     ),
-                    TextButton.icon(
+                    OutlinedButton.icon(
                       onPressed: onOpenBenchmark,
-                      icon: const Icon(Icons.speed_rounded, size: 17),
+                      icon: const Icon(Icons.speed_rounded, size: 16),
                       label: Text(l10n.benchmarkSpike),
                     ),
                   ],

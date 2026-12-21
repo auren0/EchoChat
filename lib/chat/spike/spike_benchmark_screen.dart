@@ -184,12 +184,14 @@ class _SpikeBenchmarkScreenState extends State<SpikeBenchmarkScreen> {
         final r50 = _percentile(_rasterMs, 0.50);
         final r95 = _percentile(_rasterMs, 0.95);
         final r99 = _percentile(_rasterMs, 0.99);
+        final rssMb = ProcessInfo.currentRss / (1024 * 1024);
         final report = StringBuffer()
           ..writeln('frames=${_buildMs.length}')
           ..writeln('messages_stored=${_buffer.storedLength}')
           ..writeln('messages_total=${_buffer.totalAdded}')
           ..writeln('active_listeners=${_clock.activeListenerCount}')
           ..writeln('decoded_emotes=${_cache.length}')
+          ..writeln('rss_mb=${rssMb.toStringAsFixed(1)}')
           ..writeln('irc_msgs_per_sec=${_ircMsgsPerSec.toStringAsFixed(0)}')
           ..writeln(
             'build_ms=p50:${b50.toStringAsFixed(2)},p95:${b95.toStringAsFixed(2)},p99:${b99.toStringAsFixed(2)}',
@@ -303,6 +305,7 @@ class _SpikeBenchmarkScreenState extends State<SpikeBenchmarkScreen> {
                 _metric('Decoded Cache', '${_cache.length} emotes / ${(_cache.totalBytes / 1024).toStringAsFixed(0)} KB'),
                 _metric('Build p50/p95', '${b50.toStringAsFixed(2)} / ${b95.toStringAsFixed(2)} ms'),
                 _metric('Raster p50/p95', '${r50.toStringAsFixed(2)} / ${r95.toStringAsFixed(2)} ms'),
+                _metric('RAM', '${(ProcessInfo.currentRss / (1024 * 1024)).toStringAsFixed(1)} MB'),
                 _metric('IRC Parser', '${(_ircMsgsPerSec / 1000).toStringAsFixed(1)}k msg/s'),
               ],
             ),

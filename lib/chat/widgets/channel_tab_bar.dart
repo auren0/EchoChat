@@ -37,13 +37,13 @@ class ChannelTabBar extends StatelessWidget {
     final l10n = context.l10n;
 
     return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: ripple.tabBarSurface,
         border: Border(
           bottom: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.35),
+            color: scheme.outlineVariant.withValues(alpha: 0.32),
           ),
         ),
       ),
