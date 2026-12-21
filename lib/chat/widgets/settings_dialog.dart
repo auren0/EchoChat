@@ -5,6 +5,7 @@ import '../../app.dart';
 import '../../core/storage/app_storage.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/ripple_theme.dart';
+import '../services/twitch_auth_service.dart';
 import '../state/ripple_providers.dart';
 import 'chat_message_row.dart';
 
@@ -19,6 +20,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   late final TextEditingController _clientIdCtrl;
   final TextEditingController _manualTokenCtrl = TextEditingController();
   bool _signingIn = false;
+  bool _advancedExpanded = false;
   String? _authMessage;
   bool _authError = false;
 
@@ -48,15 +50,9 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
 
   Future<void> _startOAuthLogin() async {
     final l10n = context.l10n;
-    final clientId = _clientIdCtrl.text.trim();
-    if (clientId.isEmpty) {
-      setState(() {
-        _authError = true;
-        _authMessage = l10n.twitchClientIdHint;
-      });
-      return;
-    }
-    ref.read(settingsProvider.notifier).setTwitchClientId(clientId);
+    final customId = _clientIdCtrl.text.trim();
+    final effectiveClientId = TwitchAuthService.resolveClientId(customId);
+    ref.read(settingsProvider.notifier).setTwitchClientId(customId);
     setState(() {
       _signingIn = true;
       _authError = false;
@@ -65,13 +61,13 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     try {
       final account = await ref
           .read(twitchAuthServiceProvider)
-          .loginWithBrowser(clientId: clientId);
+          .loginWithBrowser(clientId: effectiveClientId);
       await ref.read(settingsProvider.notifier).setAccount(account);
       if (!mounted) return;
       setState(() {
         _signingIn = false;
         _authError = false;
-        _authMessage = l10n.signedInAs(account.login);
+        _authMessage = l10n.signedInAs(account.displayName);
       });
     } catch (e) {
       if (!mounted) return;
@@ -560,105 +556,286 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     AppLocalizations l10n,
   ) {
     final scheme = Theme.of(context).colorScheme;
-    if (settings.account != null) {
-      return ListTile(
-        shape: RippleSizing.tileShape(),
-        contentPadding: RippleSizing.tilePadding,
-        leading: CircleAvatar(
-          backgroundColor: scheme.primaryContainer,
-          child: Text(
-            settings.account!.login[0].toUpperCase(),
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: scheme.onPrimaryContainer,
-            ),
+    final ripple = context.rippleTheme;
+    final account = settings.account;
+
+    if (account != null) {
+      final hasAvatar =
+          account.avatarUrl != null && account.avatarUrl!.isNotEmpty;
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHigh.withValues(alpha: 0.65),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(alpha: 0.3),
           ),
         ),
-        title: Text(
-          settings.account!.displayName,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        subtitle: Text('${l10n.connected} (@${settings.account!.login})'),
-        trailing: OutlinedButton.icon(
-          onPressed: notifier.signOut,
-          icon: const Icon(Icons.logout_rounded, size: 16),
-          label: Text(l10n.signOut),
+        child: Row(
+          children: <Widget>[
+            CircleAvatar(
+              radius: 22,
+              backgroundColor: ripple.twitchAccent.withValues(alpha: 0.2),
+              backgroundImage: hasAvatar
+                  ? NetworkImage(account.avatarUrl!)
+                  : null,
+              child: hasAvatar
+                  ? null
+                  : Text(
+                      account.displayName[0].toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: ripple.twitchAccent,
+                      ),
+                    ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    account.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: <Widget>[
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF38D39F),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        l10n.connected,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF38D39F),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          '· @${account.login}',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            OutlinedButton.icon(
+              onPressed: notifier.signOut,
+              style: RippleSizing.rowButtonStyle(),
+              icon: const Icon(Icons.logout_rounded, size: 16),
+              label: Text(l10n.signOut),
+            ),
+          ],
         ),
       );
     }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        TextField(
-          controller: _clientIdCtrl,
-          decoration: InputDecoration(
-            labelText: l10n.twitchClientIdLabel,
-            hintText: l10n.twitchClientIdHint,
-          ),
-          onChanged: notifier.setTwitchClientId,
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: <Widget>[
-            FilledButton.icon(
-              onPressed: _signingIn ? null : _startOAuthLogin,
-              icon: _signingIn
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.login_rounded, size: 17),
-              label: Text(
-                _signingIn ? l10n.signingIn : l10n.signInWithTwitch,
-              ),
+        // Clean signed-out hero card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: ripple.twitchAccent.withValues(alpha: 0.25),
             ),
-            if (_signingIn) ...<Widget>[
-              const SizedBox(width: 8),
-              TextButton(
-                onPressed: () {
-                  // ignore: unawaited_futures
-                  ref.read(twitchAuthServiceProvider).cancelPendingLogin();
-                  setState(() {
-                    _signingIn = false;
-                    _authMessage = l10n.loginCancelled;
-                  });
-                },
-                child: Text(l10n.cancel),
+          ),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: ripple.twitchAccent,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: const _TwitchGlyphIcon(size: 22, color: Colors.white),
               ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: TextField(
-                controller: _manualTokenCtrl,
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: l10n.manualTokenLabel,
-                  hintText: l10n.manualTokenHint,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      l10n.twitchCardTitle,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.twitchCardDesc,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            FilledButton.tonal(
-              onPressed: _signingIn ? null : _applyManualToken,
-              child: Text(l10n.useToken),
-            ),
-          ],
+              const SizedBox(width: 12),
+              FilledButton.icon(
+                onPressed: _signingIn ? null : _startOAuthLogin,
+                style: RippleSizing.rowButtonStyle(
+                  backgroundColor: ripple.twitchAccent,
+                  foregroundColor: Colors.white,
+                ),
+                icon: _signingIn
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const _TwitchGlyphIcon(size: 15, color: Colors.white),
+                label: Text(
+                  _signingIn ? l10n.signingIn : l10n.signInWithTwitch,
+                ),
+              ),
+              if (_signingIn) ...<Widget>[
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: () {
+                    // ignore: unawaited_futures
+                    ref.read(twitchAuthServiceProvider).cancelPendingLogin();
+                    setState(() {
+                      _signingIn = false;
+                      _authMessage = l10n.loginCancelled;
+                    });
+                  },
+                  style: RippleSizing.rowButtonStyle(),
+                  child: Text(l10n.cancel),
+                ),
+              ],
+            ],
+          ),
         ),
         if (_authMessage != null) ...<Widget>[
           const SizedBox(height: 8),
-          Text(
-            _authMessage!,
-            style: TextStyle(
-              fontSize: 12,
-              color: _authError ? scheme.error : scheme.primary,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              _authMessage!,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: _authError ? scheme.error : scheme.primary,
+              ),
             ),
           ),
         ],
+        const SizedBox(height: 10),
+        // Collapsible Advanced area (Client ID override + manual token paste)
+        ListTile(
+          shape: RippleSizing.tileShape(),
+          contentPadding: RippleSizing.tilePadding,
+          dense: true,
+          tileColor: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
+          leading: Icon(
+            Icons.code_rounded,
+            size: 18,
+            color: scheme.onSurfaceVariant,
+          ),
+          title: Text(
+            l10n.advanced,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            l10n.advancedDesc,
+            style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+          ),
+          trailing: AnimatedRotation(
+            turns: _advancedExpanded ? 0.5 : 0.0,
+            duration: ripple.motionFast,
+            curve: ripple.motionCurve,
+            child: const Icon(Icons.expand_more_rounded, size: 20),
+          ),
+          onTap: () => setState(() => _advancedExpanded = !_advancedExpanded),
+        ),
+        AnimatedSize(
+          duration: ripple.motionNormal,
+          curve: ripple.motionCurve,
+          alignment: Alignment.topCenter,
+          child: _advancedExpanded
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      TextField(
+                        controller: _clientIdCtrl,
+                        style: const TextStyle(fontSize: 13),
+                        decoration: InputDecoration(
+                          labelText: l10n.twitchClientIdLabel,
+                          hintText: l10n.twitchClientIdHint,
+                        ),
+                        onChanged: notifier.setTwitchClientId,
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: SizedBox(
+                              height: RippleSizing.controlHeight,
+                              child: TextField(
+                                controller: _manualTokenCtrl,
+                                obscureText: true,
+                                style: const TextStyle(fontSize: 13),
+                                decoration: InputDecoration(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 9,
+                                  ),
+                                  labelText: l10n.manualTokenLabel,
+                                  hintText: l10n.manualTokenHint,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton.tonal(
+                            onPressed: _signingIn ? null : _applyManualToken,
+                            style: RippleSizing.rowButtonStyle(),
+                            child: Text(l10n.useToken),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
       ],
     );
   }
@@ -867,4 +1044,82 @@ class _AccentSwatch extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Crisp vector Twitch Glitch emblem drawn with a minimal CustomPainter.
+class _TwitchGlyphIcon extends StatelessWidget {
+  const _TwitchGlyphIcon({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _TwitchGlyphPainter(color),
+    );
+  }
+}
+
+class _TwitchGlyphPainter extends CustomPainter {
+  const _TwitchGlyphPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    // Outer Twitch bubble silhouette (24x24 normalized coordinates).
+    final outer = Path()
+      ..moveTo(w * 0.18, h * 0.06)
+      ..lineTo(w * 0.94, h * 0.06)
+      ..lineTo(w * 0.94, h * 0.62)
+      ..lineTo(w * 0.72, h * 0.84)
+      ..lineTo(w * 0.54, h * 0.84)
+      ..lineTo(w * 0.36, h * 0.98)
+      ..lineTo(w * 0.36, h * 0.84)
+      ..lineTo(w * 0.10, h * 0.84)
+      ..lineTo(w * 0.10, h * 0.22)
+      ..close();
+
+    final inner = Path()
+      ..moveTo(w * 0.24, h * 0.16)
+      ..lineTo(w * 0.84, h * 0.16)
+      ..lineTo(w * 0.84, h * 0.57)
+      ..lineTo(w * 0.68, h * 0.72)
+      ..lineTo(w * 0.48, h * 0.72)
+      ..lineTo(w * 0.36, h * 0.82)
+      ..lineTo(w * 0.36, h * 0.72)
+      ..lineTo(w * 0.24, h * 0.72)
+      ..close();
+
+    final frame = Path.combine(PathOperation.difference, outer, inner);
+    canvas.drawPath(frame, paint);
+
+    // Two vertical eyes inside the Glitch speech bubble.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.44, h * 0.28, w * 0.10, h * 0.26),
+        Radius.circular(w * 0.03),
+      ),
+      paint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.66, h * 0.28, w * 0.10, h * 0.26),
+        Radius.circular(w * 0.03),
+      ),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TwitchGlyphPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

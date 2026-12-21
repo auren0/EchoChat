@@ -16,6 +16,7 @@ class AuthAccount {
     required this.userId,
     required this.login,
     required this.displayName,
+    this.avatarUrl,
   });
 
   final String accessToken;
@@ -23,6 +24,25 @@ class AuthAccount {
   final String userId;
   final String login;
   final String displayName;
+  final String? avatarUrl;
+
+  AuthAccount copyWith({
+    String? accessToken,
+    String? clientId,
+    String? userId,
+    String? login,
+    String? displayName,
+    String? avatarUrl,
+  }) {
+    return AuthAccount(
+      accessToken: accessToken ?? this.accessToken,
+      clientId: clientId ?? this.clientId,
+      userId: userId ?? this.userId,
+      login: login ?? this.login,
+      displayName: displayName ?? this.displayName,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+    );
+  }
 
   Map<String, Object?> toJson() => <String, Object?>{
     'accessToken': accessToken,
@@ -30,6 +50,7 @@ class AuthAccount {
     'userId': userId,
     'login': login,
     'displayName': displayName,
+    'avatarUrl': avatarUrl,
   };
 
   static AuthAccount? fromJson(Object? raw) {
@@ -45,6 +66,7 @@ class AuthAccount {
       userId: (raw['userId'] as String?) ?? '',
       login: login,
       displayName: (raw['displayName'] as String?) ?? login,
+      avatarUrl: raw['avatarUrl'] as String?,
     );
   }
 }

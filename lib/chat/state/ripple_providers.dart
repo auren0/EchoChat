@@ -122,11 +122,28 @@ class SettingsNotifier extends Notifier<AppSettings> {
               clientId: account.clientId,
             ),
       );
+      if (account.avatarUrl == null || account.avatarUrl!.isEmpty) {
+        unawaited(_refreshAccountProfile(account));
+      }
     }
 
     if (loaded.savedTabs.isNotEmpty) {
       ref.read(chatSessionProvider.notifier).restoreTabs(loaded.savedTabs);
     }
+  }
+
+  Future<void> _refreshAccountProfile(AuthAccount account) async {
+    final profile = await ref
+        .read(twitchHelixServiceProvider)
+        .fetchUserProfile(login: account.login, account: account);
+    if (!ref.mounted || profile == null) return;
+    final current = state.account;
+    if (current == null || current.login != account.login) return;
+    final updated = current.copyWith(
+      displayName: profile.displayName,
+      avatarUrl: profile.profileImageUrl,
+    );
+    _update(state.copyWith(account: updated));
   }
 
   void _update(AppSettings next) {

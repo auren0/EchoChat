@@ -12,6 +12,19 @@ class TwitchAuthService {
   TwitchAuthService({http.Client? httpClient})
     : _http = httpClient ?? http.Client();
 
+  /// Built-in Twitch OAuth Client ID so regular users can sign in with one click.
+  /// Can be overridden at compile time via `--dart-define=RIPPLE_TWITCH_CLIENT_ID=...`
+  /// or at runtime in Settings -> Account -> Advanced.
+  static const String builtInClientId = String.fromEnvironment(
+    'RIPPLE_TWITCH_CLIENT_ID',
+    defaultValue: 'q6batx0epp608isickayubi39itsckt',
+  );
+
+  static String resolveClientId(String customOverride) {
+    final trimmed = customOverride.trim();
+    return trimmed.isNotEmpty ? trimmed : builtInClientId;
+  }
+
   static const String redirectUri = 'http://localhost:3000';
   static const List<String> scopes = <String>[
     'chat:read',
@@ -158,12 +171,62 @@ class TwitchAuthService {
     if (login.isEmpty) {
       throw StateError('Token validation did not return a Twitch username.');
     }
+    var displayName = login;
+    String? avatarUrl;
+
+    // Enrich with real displayName & avatar via Helix (fallback to IVR).
+    if (userId.isNotEmpty && clientId.isNotEmpty) {
+      try {
+        final userResp = await _http
+            .get(
+              Uri.parse('https://api.twitch.tv/helix/users?id=$userId'),
+              headers: <String, String>{
+                'Authorization': 'Bearer $token',
+                'Client-Id': clientId,
+              },
+            )
+            .timeout(const Duration(seconds: 6));
+        if (userResp.statusCode == 200) {
+          final users =
+              (jsonDecode(userResp.body) as Map<String, dynamic>)['data']
+                  as List<dynamic>?;
+          if (users != null && users.isNotEmpty && users.first is Map) {
+            final u = users.first as Map<String, dynamic>;
+            final dn = u['display_name']?.toString();
+            if (dn != null && dn.isNotEmpty) displayName = dn;
+            avatarUrl = u['profile_image_url']?.toString();
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (avatarUrl == null || avatarUrl.isEmpty) {
+      try {
+        final ivrResp = await _http
+            .get(
+              Uri.parse('https://api.ivr.fi/v2/twitch/user?login=$login'),
+              headers: const <String, String>{'User-Agent': 'RippleChat/0.1'},
+            )
+            .timeout(const Duration(seconds: 6));
+        if (ivrResp.statusCode == 200) {
+          final list = jsonDecode(ivrResp.body);
+          if (list is List && list.isNotEmpty && list.first is Map) {
+            final u = list.first as Map<String, dynamic>;
+            final dn = u['displayName']?.toString();
+            if (dn != null && dn.isNotEmpty) displayName = dn;
+            avatarUrl = u['logo']?.toString();
+          }
+        }
+      } catch (_) {}
+    }
+
     return AuthAccount(
       accessToken: token,
       clientId: clientId,
       userId: userId,
       login: login,
-      displayName: login,
+      displayName: displayName,
+      avatarUrl: avatarUrl,
     );
   }
 
