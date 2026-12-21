@@ -1,0 +1,298 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../../chat/models/chat_message.dart';
+import '../../chat/widgets/chat_message_row.dart';
+import '../../theme/ripple_theme.dart';
+
+@immutable
+class AuthAccount {
+  const AuthAccount({
+    required this.accessToken,
+    required this.clientId,
+    required this.userId,
+    required this.login,
+    required this.displayName,
+  });
+
+  final String accessToken;
+  final String clientId;
+  final String userId;
+  final String login;
+  final String displayName;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'accessToken': accessToken,
+    'clientId': clientId,
+    'userId': userId,
+    'login': login,
+    'displayName': displayName,
+  };
+
+  static AuthAccount? fromJson(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final token = raw['accessToken'] as String?;
+    final login = raw['login'] as String?;
+    if (token == null || token.isEmpty || login == null || login.isEmpty) {
+      return null;
+    }
+    return AuthAccount(
+      accessToken: token,
+      clientId: (raw['clientId'] as String?) ?? '',
+      userId: (raw['userId'] as String?) ?? '',
+      login: login,
+      displayName: (raw['displayName'] as String?) ?? login,
+    );
+  }
+}
+
+@immutable
+class SavedChannelTab {
+  const SavedChannelTab({required this.platform, required this.channel});
+
+  final ChatPlatform platform;
+  final String channel;
+
+  String get id => '${platform.name}:${channel.toLowerCase()}';
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'platform': platform.name,
+    'channel': channel.toLowerCase(),
+  };
+
+  static SavedChannelTab? fromJson(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final channel = (raw['channel'] as String?)?.trim().toLowerCase();
+    if (channel == null || channel.isEmpty) return null;
+    final platformName = raw['platform'] as String?;
+    final platform = platformName == ChatPlatform.kick.name
+        ? ChatPlatform.kick
+        : ChatPlatform.twitch;
+    return SavedChannelTab(platform: platform, channel: channel);
+  }
+}
+
+@immutable
+class PersistedModButton {
+  const PersistedModButton({
+    required this.label,
+    required this.type,
+    this.durationSeconds,
+  });
+
+  final String label;
+  final ModActionType type;
+  final int? durationSeconds;
+
+  ModActionButton toButton() => ModActionButton(
+    label: label,
+    type: type,
+    durationSeconds: durationSeconds,
+    icon: switch (type) {
+      ModActionType.delete => Icons.delete_outline_rounded,
+      ModActionType.timeout => Icons.timer_outlined,
+      ModActionType.ban => Icons.gavel_rounded,
+    },
+  );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'label': label,
+    'type': type.name,
+    'durationSeconds': durationSeconds,
+  };
+
+  static PersistedModButton? fromJson(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final label = raw['label'] as String?;
+    final typeName = raw['type'] as String?;
+    if (label == null || typeName == null) return null;
+    final type = ModActionType.values.firstWhere(
+      (v) => v.name == typeName,
+      orElse: () => ModActionType.timeout,
+    );
+    return PersistedModButton(
+      label: label,
+      type: type,
+      durationSeconds: (raw['durationSeconds'] as num?)?.toInt(),
+    );
+  }
+}
+
+@immutable
+class AppSettings {
+  const AppSettings({
+    this.themeMode = ThemeMode.dark,
+    this.seedColorValue = 0xFF7C5CFF,
+    this.fontSize = 13.5,
+    this.showTimestamps = true,
+    this.alternatingRows = true,
+    this.pauseOnHover = true,
+    this.showModButtons = false,
+    this.twitchClientId = '',
+    this.modButtons = defaultModButtons,
+    this.favoriteEmotes = const <String>[],
+    this.savedTabs = const <SavedChannelTab>[],
+    this.account,
+  });
+
+  static const List<PersistedModButton> defaultModButtons =
+      <PersistedModButton>[
+        PersistedModButton(label: 'Delete', type: ModActionType.delete),
+        PersistedModButton(
+          label: '1m',
+          type: ModActionType.timeout,
+          durationSeconds: 60,
+        ),
+        PersistedModButton(
+          label: '10m',
+          type: ModActionType.timeout,
+          durationSeconds: 600,
+        ),
+        PersistedModButton(label: 'Ban', type: ModActionType.ban),
+      ];
+
+  final ThemeMode themeMode;
+  final int seedColorValue;
+  final double fontSize;
+  final bool showTimestamps;
+  final bool alternatingRows;
+  final bool pauseOnHover;
+  final bool showModButtons;
+  final String twitchClientId;
+  final List<PersistedModButton> modButtons;
+  final List<String> favoriteEmotes;
+  final List<SavedChannelTab> savedTabs;
+  final AuthAccount? account;
+
+  Color get seedColor => Color(seedColorValue);
+
+  AppSettings copyWith({
+    ThemeMode? themeMode,
+    int? seedColorValue,
+    double? fontSize,
+    bool? showTimestamps,
+    bool? alternatingRows,
+    bool? pauseOnHover,
+    bool? showModButtons,
+    String? twitchClientId,
+    List<PersistedModButton>? modButtons,
+    List<String>? favoriteEmotes,
+    List<SavedChannelTab>? savedTabs,
+    AuthAccount? account,
+    bool clearAccount = false,
+  }) {
+    return AppSettings(
+      themeMode: themeMode ?? this.themeMode,
+      seedColorValue: seedColorValue ?? this.seedColorValue,
+      fontSize: fontSize ?? this.fontSize,
+      showTimestamps: showTimestamps ?? this.showTimestamps,
+      alternatingRows: alternatingRows ?? this.alternatingRows,
+      pauseOnHover: pauseOnHover ?? this.pauseOnHover,
+      showModButtons: showModButtons ?? this.showModButtons,
+      twitchClientId: twitchClientId ?? this.twitchClientId,
+      modButtons: modButtons ?? this.modButtons,
+      favoriteEmotes: favoriteEmotes ?? this.favoriteEmotes,
+      savedTabs: savedTabs ?? this.savedTabs,
+      account: clearAccount ? null : (account ?? this.account),
+    );
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'themeMode': themeMode.name,
+    'seedColorValue': seedColorValue,
+    'fontSize': fontSize,
+    'showTimestamps': showTimestamps,
+    'alternatingRows': alternatingRows,
+    'pauseOnHover': pauseOnHover,
+    'showModButtons': showModButtons,
+    'twitchClientId': twitchClientId,
+    'modButtons': modButtons.map((b) => b.toJson()).toList(),
+    'favoriteEmotes': favoriteEmotes,
+    'savedTabs': savedTabs.map((t) => t.toJson()).toList(),
+    'account': account?.toJson(),
+  };
+
+  static AppSettings fromJson(Map<String, dynamic> json) {
+    final modeName = json['themeMode'] as String?;
+    final mode = ThemeMode.values.firstWhere(
+      (m) => m.name == modeName,
+      orElse: () => ThemeMode.dark,
+    );
+    final rawModButtons = json['modButtons'] as List<dynamic>?;
+    final parsedMod = rawModButtons
+        ?.map(PersistedModButton.fromJson)
+        .whereType<PersistedModButton>()
+        .toList();
+    final rawTabs = json['savedTabs'] as List<dynamic>?;
+    final parsedTabs =
+        rawTabs
+            ?.map(SavedChannelTab.fromJson)
+            .whereType<SavedChannelTab>()
+            .toList() ??
+        const <SavedChannelTab>[];
+    final rawFavs = json['favoriteEmotes'] as List<dynamic>?;
+    final favs = rawFavs?.whereType<String>().toList() ?? const <String>[];
+
+    return AppSettings(
+      themeMode: mode,
+      seedColorValue:
+          (json['seedColorValue'] as num?)?.toInt() ??
+          RippleTheme.defaultSeed.toARGB32(),
+      fontSize: ((json['fontSize'] as num?)?.toDouble() ?? 13.5).clamp(11, 22),
+      showTimestamps: (json['showTimestamps'] as bool?) ?? true,
+      alternatingRows: (json['alternatingRows'] as bool?) ?? true,
+      pauseOnHover: (json['pauseOnHover'] as bool?) ?? true,
+      showModButtons: (json['showModButtons'] as bool?) ?? false,
+      twitchClientId: (json['twitchClientId'] as String?) ?? '',
+      modButtons: (parsedMod != null && parsedMod.isNotEmpty)
+          ? parsedMod
+          : defaultModButtons,
+      favoriteEmotes: favs,
+      savedTabs: parsedTabs,
+      account: AuthAccount.fromJson(json['account']),
+    );
+  }
+}
+
+/// Simple desktop JSON persistence for settings, auth, tabs, and favorites.
+class AppStorage {
+  AppStorage({this._file});
+
+  File? _file;
+
+  Future<File> _resolveFile() async {
+    if (_file != null) return _file!;
+    final dir = await getApplicationSupportDirectory();
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    _file = File('${dir.path}${Platform.pathSeparator}ripple_state.json');
+    return _file!;
+  }
+
+  Future<AppSettings> load() async {
+    try {
+      final file = await _resolveFile();
+      if (!await file.exists()) return const AppSettings();
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is Map<String, dynamic>) {
+        return AppSettings.fromJson(decoded);
+      }
+    } catch (_) {
+      // Fallback to defaults on corrupted file.
+    }
+    return const AppSettings();
+  }
+
+  Future<void> save(AppSettings settings) async {
+    try {
+      final file = await _resolveFile();
+      await file.writeAsString(jsonEncode(settings.toJson()));
+    } catch (_) {
+      // Non-fatal persistence failure.
+    }
+  }
+}

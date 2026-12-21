@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'chat/screens/home_screen.dart';
 import 'theme/ripple_theme.dart';
 
 final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
@@ -44,10 +45,7 @@ class RippleApp extends ConsumerWidget {
       themeMode: mode,
       theme: RippleTheme.build(brightness: Brightness.light, seedColor: seed),
       darkTheme: RippleTheme.build(brightness: Brightness.dark, seedColor: seed),
-      home: home ??
-          const Scaffold(
-            body: Center(child: Text('Ripple')),
-          ),
+      home: home ?? const HomeScreen(),
     );
   }
 }

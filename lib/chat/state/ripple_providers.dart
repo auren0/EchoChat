@@ -1,0 +1,798 @@
+import 'dart:async';
+import 'dart:collection';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app.dart';
+import '../../core/emote_engine/emote_cache.dart';
+import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../core/storage/app_storage.dart';
+import '../../core/storage/disk_cache.dart';
+import '../irc/irc_parser.dart';
+import '../irc/twitch_irc_client.dart';
+import '../models/badge.dart';
+import '../models/chat_message.dart';
+import '../services/emote_registry.dart';
+import '../services/message_tokenizer.dart';
+import '../services/twitch_auth_service.dart';
+import '../services/twitch_helix_service.dart';
+import 'message_buffer.dart';
+
+// -----------------------------------------------------------------------------
+// Core singletons
+// -----------------------------------------------------------------------------
+
+final appStorageProvider = Provider<AppStorage>((ref) => AppStorage());
+
+final diskCacheProvider = Provider<DiskCache>((ref) => DiskCache());
+
+final sharedEmoteClockProvider = Provider<SharedEmoteClock>((ref) {
+  final clock = SharedEmoteClock();
+  ref.onDispose(clock.dispose);
+  return clock;
+});
+
+final emoteCacheProvider = Provider<EmoteCache>((ref) {
+  final cache = EmoteCache(diskCache: ref.watch(diskCacheProvider));
+  ref.onDispose(cache.dispose);
+  return cache;
+});
+
+final emoteRegistryProvider = Provider<EmoteRegistry>((ref) {
+  final registry = EmoteRegistry();
+  ref.onDispose(registry.dispose);
+  return registry;
+});
+
+final twitchIrcClientProvider = Provider<TwitchIrcClient>((ref) {
+  final client = TwitchIrcClient();
+  ref.onDispose(client.dispose);
+  return client;
+});
+
+final twitchAuthServiceProvider = Provider<TwitchAuthService>((ref) {
+  final service = TwitchAuthService();
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+final twitchHelixServiceProvider = Provider<TwitchHelixService>((ref) {
+  final service = TwitchHelixService();
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+// -----------------------------------------------------------------------------
+// Settings state (persisted to AppStorage)
+// -----------------------------------------------------------------------------
+
+final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
+  SettingsNotifier.new,
+);
+
+class SettingsNotifier extends Notifier<AppSettings> {
+  bool _loaded = false;
+
+  @override
+  AppSettings build() {
+    if (!_loaded) {
+      _loaded = true;
+      // ignore: unawaited_futures
+      _hydrate();
+    }
+    return const AppSettings();
+  }
+
+  Future<void> _hydrate() async {
+    final loaded = await ref.read(appStorageProvider).load();
+    if (!ref.mounted) return;
+    state = loaded;
+    ref.read(themeModeProvider.notifier).setMode(loaded.themeMode);
+    ref.read(seedColorProvider.notifier).setSeed(loaded.seedColor);
+
+    final account = loaded.account;
+    if (account != null) {
+      await ref
+          .read(twitchIrcClientProvider)
+          .configureAuth(
+            oauthToken: account.accessToken,
+            username: account.login,
+          );
+      unawaited(
+        ref
+            .read(emoteRegistryProvider)
+            .loadPersonalForUser(
+              twitchUserId: account.userId,
+              accessToken: account.accessToken,
+              clientId: account.clientId,
+            ),
+      );
+    }
+
+    if (loaded.savedTabs.isNotEmpty) {
+      ref.read(chatSessionProvider.notifier).restoreTabs(loaded.savedTabs);
+    }
+  }
+
+  void _update(AppSettings next) {
+    state = next;
+    // ignore: unawaited_futures
+    ref.read(appStorageProvider).save(next);
+  }
+
+  void setThemeMode(ThemeMode mode) {
+    ref.read(themeModeProvider.notifier).setMode(mode);
+    _update(state.copyWith(themeMode: mode));
+  }
+
+  void setSeedColor(Color color) {
+    ref.read(seedColorProvider.notifier).setSeed(color);
+    _update(state.copyWith(seedColorValue: color.toARGB32()));
+  }
+
+  void setFontSize(double size) =>
+      _update(state.copyWith(fontSize: size.clamp(11.0, 22.0)));
+
+  void setShowTimestamps(bool v) => _update(state.copyWith(showTimestamps: v));
+
+  void setAlternatingRows(bool v) =>
+      _update(state.copyWith(alternatingRows: v));
+
+  void setPauseOnHover(bool v) => _update(state.copyWith(pauseOnHover: v));
+
+  void setShowModButtons(bool v) => _update(state.copyWith(showModButtons: v));
+
+  void setTwitchClientId(String id) =>
+      _update(state.copyWith(twitchClientId: id.trim()));
+
+  void setModButtons(List<PersistedModButton> buttons) =>
+      _update(state.copyWith(modButtons: buttons));
+
+  void toggleFavoriteEmote(String code) {
+    final next = List<String>.of(state.favoriteEmotes);
+    if (next.contains(code)) {
+      next.remove(code);
+    } else {
+      next.insert(0, code);
+    }
+    _update(state.copyWith(favoriteEmotes: next));
+  }
+
+  void saveOpenTabs(List<SavedChannelTab> tabs) {
+    _update(state.copyWith(savedTabs: tabs));
+  }
+
+  Future<void> setAccount(AuthAccount account) async {
+    _update(state.copyWith(account: account));
+    await ref
+        .read(twitchIrcClientProvider)
+        .configureAuth(
+          oauthToken: account.accessToken,
+          username: account.login,
+        );
+    unawaited(
+      ref
+          .read(emoteRegistryProvider)
+          .loadPersonalForUser(
+            twitchUserId: account.userId,
+            accessToken: account.accessToken,
+            clientId: account.clientId,
+          ),
+    );
+  }
+
+  Future<void> signOut() async {
+    _update(state.copyWith(clearAccount: true));
+    await ref.read(twitchIrcClientProvider).configureAuth();
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Channel tabs & live chat orchestration
+// -----------------------------------------------------------------------------
+
+class ChannelTabSession {
+  ChannelTabSession({
+    required this.platform,
+    required this.channel,
+    MessageBuffer? buffer,
+  }) : buffer = buffer ?? MessageBuffer();
+
+  final ChatPlatform platform;
+  final String channel;
+  final MessageBuffer buffer;
+
+  String get id => '${platform.name}:${channel.toLowerCase()}';
+
+  String? roomId;
+  int unreadMessages = 0;
+  int unreadMentions = 0;
+  ChannelPoll? activePoll;
+  ChannelPrediction? activePrediction;
+  final LinkedHashSet<String> recentUsers = LinkedHashSet<String>();
+
+  void recordUser(String displayName) {
+    recentUsers.remove(displayName);
+    recentUsers.add(displayName);
+    while (recentUsers.length > 250) {
+      recentUsers.remove(recentUsers.first);
+    }
+  }
+}
+
+@immutable
+class ChatSessionState {
+  const ChatSessionState({
+    this.tabs = const <ChannelTabSession>[],
+    this.activeIndex = 0,
+    this.twitchStatus = ConnectionStatus.disconnected,
+    this.replyingTo,
+    this.revision = 0,
+  });
+
+  final List<ChannelTabSession> tabs;
+  final int activeIndex;
+  final ConnectionStatus twitchStatus;
+  final ChatMessage? replyingTo;
+  final int revision;
+
+  ChannelTabSession? get activeTab =>
+      (activeIndex >= 0 && activeIndex < tabs.length)
+      ? tabs[activeIndex]
+      : null;
+
+  ChatSessionState copyWith({
+    List<ChannelTabSession>? tabs,
+    int? activeIndex,
+    ConnectionStatus? twitchStatus,
+    ChatMessage? replyingTo,
+    bool clearReply = false,
+    int? revision,
+  }) {
+    return ChatSessionState(
+      tabs: tabs ?? this.tabs,
+      activeIndex: activeIndex ?? this.activeIndex,
+      twitchStatus: twitchStatus ?? this.twitchStatus,
+      replyingTo: clearReply ? null : (replyingTo ?? this.replyingTo),
+      revision: revision ?? this.revision,
+    );
+  }
+}
+
+final chatSessionProvider =
+    NotifierProvider<ChatSessionNotifier, ChatSessionState>(
+      ChatSessionNotifier.new,
+    );
+
+class ChatSessionNotifier extends Notifier<ChatSessionState> {
+  StreamSubscription<ParsedIrcMessage>? _ircSub;
+  StreamSubscription<ConnectionStatus>? _statusSub;
+  StreamSubscription<EmoteSetChangeEvent>? _emoteChangeSub;
+  Timer? _pollRefreshTimer;
+  final Set<ChannelTabSession> _ownedTabs = <ChannelTabSession>{};
+  int _localIdSeq = 0;
+
+  // Hook for Phase 2 Kick service to attach channels cleanly.
+  void Function(String channel)? onJoinKickChannel;
+  void Function(String channel)? onLeaveKickChannel;
+
+  @override
+  ChatSessionState build() {
+    final irc = ref.watch(twitchIrcClientProvider);
+    final registry = ref.watch(emoteRegistryProvider);
+
+    _ircSub?.cancel();
+    _statusSub?.cancel();
+    _emoteChangeSub?.cancel();
+    _pollRefreshTimer?.cancel();
+
+    _ircSub = irc.messages.listen(_handleTwitchIrcMessage);
+    _statusSub = irc.statusStream.listen((status) {
+      state = state.copyWith(twitchStatus: status);
+    });
+    _emoteChangeSub = registry.changeEvents.listen(_handleEmoteSetChange);
+
+    // Periodically refresh active polls/predictions for authenticated Twitch tab.
+    _pollRefreshTimer = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => refreshActiveChannelPolls(),
+    );
+
+    // Preload global emotes & badges immediately on startup.
+    // ignore: unawaited_futures
+    registry.ensureGlobalsLoaded();
+
+    ref.onDispose(() {
+      _ircSub?.cancel();
+      _statusSub?.cancel();
+      _emoteChangeSub?.cancel();
+      _pollRefreshTimer?.cancel();
+      for (final tab in _ownedTabs) {
+        tab.buffer.dispose();
+      }
+      _ownedTabs.clear();
+    });
+
+    return ChatSessionState(twitchStatus: irc.status);
+  }
+
+  void restoreTabs(List<SavedChannelTab> saved) {
+    if (state.tabs.isNotEmpty) return;
+    for (final s in saved) {
+      openChannel(s.channel, platform: s.platform, persist: false);
+    }
+  }
+
+  void openChannel(
+    String rawChannel, {
+    ChatPlatform platform = ChatPlatform.twitch,
+    bool persist = true,
+  }) {
+    final channel = rawChannel.trim().toLowerCase().replaceFirst('#', '');
+    if (channel.isEmpty) return;
+    final id = '${platform.name}:$channel';
+
+    final existingIdx = state.tabs.indexWhere((t) => t.id == id);
+    if (existingIdx >= 0) {
+      selectTab(existingIdx);
+      return;
+    }
+
+    final session = ChannelTabSession(platform: platform, channel: channel);
+    _ownedTabs.add(session);
+    session.buffer.enqueue(
+      _systemMessage(
+        platform: platform,
+        channel: channel,
+        text: 'Joining #$channel (${platform.name})…',
+      ),
+    );
+
+    final nextTabs = <ChannelTabSession>[...state.tabs, session];
+    state = state.copyWith(
+      tabs: nextTabs,
+      activeIndex: nextTabs.length - 1,
+      clearReply: true,
+    );
+
+    if (platform == ChatPlatform.twitch) {
+      ref.read(twitchIrcClientProvider).joinChannel(channel);
+      // ignore: unawaited_futures
+      ref.read(emoteRegistryProvider).loadTwitchChannel(channel);
+      // ignore: unawaited_futures
+      refreshActiveChannelPolls();
+    } else {
+      onJoinKickChannel?.call(channel);
+    }
+
+    if (persist) _persistTabs();
+  }
+
+  void closeTab(int index) {
+    if (index < 0 || index >= state.tabs.length) return;
+    final removed = state.tabs[index];
+    if (removed.platform == ChatPlatform.twitch) {
+      ref.read(twitchIrcClientProvider).partChannel(removed.channel);
+    } else {
+      onLeaveKickChannel?.call(removed.channel);
+    }
+    _ownedTabs.remove(removed);
+    removed.buffer.dispose();
+
+    final nextTabs = List<ChannelTabSession>.of(state.tabs)..removeAt(index);
+    final nextActive = nextTabs.isEmpty
+        ? 0
+        : state.activeIndex.clamp(0, nextTabs.length - 1);
+    state = state.copyWith(
+      tabs: nextTabs,
+      activeIndex: nextActive,
+      clearReply: true,
+    );
+    _persistTabs();
+  }
+
+  void selectTab(int index) {
+    if (index < 0 || index >= state.tabs.length) return;
+    final tab = state.tabs[index];
+    tab.unreadMessages = 0;
+    tab.unreadMentions = 0;
+    state = state.copyWith(
+      activeIndex: index,
+      clearReply: true,
+      revision: state.revision + 1,
+    );
+    // ignore: unawaited_futures
+    refreshActiveChannelPolls();
+  }
+
+  void setReplyingTo(ChatMessage? message) {
+    state = state.copyWith(
+      replyingTo: message,
+      clearReply: message == null,
+    );
+  }
+
+  void _persistTabs() {
+    final saved = state.tabs
+        .map((t) => SavedChannelTab(platform: t.platform, channel: t.channel))
+        .toList(growable: false);
+    ref.read(settingsProvider.notifier).saveOpenTabs(saved);
+  }
+
+  /// Sends a message in the active tab (Twitch OAuth required).
+  bool sendActiveMessage(String text) {
+    final tab = state.activeTab;
+    if (tab == null) return false;
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return false;
+
+    if (tab.platform == ChatPlatform.kick) {
+      tab.buffer.enqueue(
+        _systemMessage(
+          platform: ChatPlatform.kick,
+          channel: tab.channel,
+          text: 'Kick chat is currently read-only.',
+        ),
+      );
+      return false;
+    }
+
+    final irc = ref.read(twitchIrcClientProvider);
+    final reply = state.replyingTo;
+    final sent = irc.sendMessage(
+      tab.channel,
+      trimmed,
+      replyParentMsgId: reply?.id,
+    );
+    if (!sent) return false;
+
+    // Local echo (Twitch IRC does not echo your own PRIVMSG back).
+    final account = ref.read(settingsProvider).account;
+    final login = account?.login ?? irc.authenticatedLogin ?? 'you';
+    final registry = ref.read(emoteRegistryProvider);
+    final tokenized = MessageTokenizer.tokenize(
+      text: trimmed,
+      resolveEmote: (w) =>
+          registry.resolveEmote(tab.channel, w, senderUserId: account?.userId),
+      selfUsername: login,
+    );
+    tab.buffer.enqueue(
+      ChatMessage(
+        id: 'local_${DateTime.now().microsecondsSinceEpoch}_${_localIdSeq++}',
+        platform: ChatPlatform.twitch,
+        channel: tab.channel,
+        userId: account?.userId ?? '',
+        username: login,
+        displayName: account?.displayName ?? login,
+        rawText: trimmed,
+        segments: tokenized.segments,
+        timestamp: DateTime.now(),
+        paint: account != null ? registry.resolvePaint(account.userId) : null,
+        reply: reply == null
+            ? null
+            : ReplyContext(
+                parentMsgId: reply.id,
+                parentUserLogin: reply.username,
+                parentDisplayName: reply.displayName,
+                parentMsgBody: reply.rawText,
+              ),
+      ),
+    );
+    state = state.copyWith(clearReply: true);
+    return true;
+  }
+
+  /// Ingests a message from an external platform service (e.g. Kick Pusher).
+  void ingestExternalMessage(ChatMessage message) {
+    final tab = _findTab(message.platform, message.channel);
+    if (tab == null) return;
+    tab.recordUser(message.displayName);
+    tab.buffer.enqueue(message);
+    _bumpUnreadIfInactive(tab, isMention: message.isMention);
+  }
+
+  void postSystemNotice({
+    required ChatPlatform platform,
+    required String channel,
+    required String text,
+  }) {
+    final tab = _findTab(platform, channel);
+    if (tab == null) return;
+    tab.buffer.enqueue(
+      _systemMessage(platform: platform, channel: channel, text: text),
+    );
+  }
+
+  /// Updates active poll/prediction state on a channel (Helix or EventSub).
+  void updateChannelPoll(String channel, ChannelPoll? poll) {
+    final tab = _findTab(ChatPlatform.twitch, channel);
+    if (tab == null) return;
+    tab.activePoll = poll;
+    state = state.copyWith(revision: state.revision + 1);
+  }
+
+  void updateChannelPrediction(String channel, ChannelPrediction? prediction) {
+    final tab = _findTab(ChatPlatform.twitch, channel);
+    if (tab == null) return;
+    tab.activePrediction = prediction;
+    state = state.copyWith(revision: state.revision + 1);
+  }
+
+  Future<void> refreshActiveChannelPolls() async {
+    final tab = state.activeTab;
+    final account = ref.read(settingsProvider).account;
+    if (tab == null ||
+        tab.platform != ChatPlatform.twitch ||
+        account == null ||
+        account.clientId.isEmpty) {
+      return;
+    }
+    final roomId =
+        tab.roomId ??
+        ref.read(emoteRegistryProvider).roomIdForChannel(tab.channel);
+    if (roomId == null || roomId.isEmpty) return;
+
+    final helix = ref.read(twitchHelixServiceProvider);
+    final results = await Future.wait<Object?>(<Future<Object?>>[
+      helix.fetchActivePoll(account: account, broadcasterId: roomId),
+      helix.fetchActivePrediction(account: account, broadcasterId: roomId),
+    ]);
+    final poll = results[0] as ChannelPoll?;
+    final pred = results[1] as ChannelPrediction?;
+    if (tab.activePoll?.id != poll?.id ||
+        tab.activePoll?.totalVotes != poll?.totalVotes ||
+        tab.activePrediction?.id != pred?.id ||
+        tab.activePrediction?.totalPoints != pred?.totalPoints) {
+      tab.activePoll = poll;
+      tab.activePrediction = pred;
+      state = state.copyWith(revision: state.revision + 1);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Twitch IRC message handling
+  // ---------------------------------------------------------------------------
+
+  void _handleTwitchIrcMessage(ParsedIrcMessage irc) {
+    final ch = irc.channel;
+    if (ch == null) return;
+    final tab = _findTab(ChatPlatform.twitch, ch);
+    if (tab == null) return;
+
+    final registry = ref.read(emoteRegistryProvider);
+
+    switch (irc.command) {
+      case 'ROOMSTATE':
+        final roomId = irc.tags['room-id'];
+        if (roomId != null && roomId.isNotEmpty && tab.roomId != roomId) {
+          tab.roomId = roomId;
+          // ignore: unawaited_futures
+          registry.loadTwitchChannel(ch, roomId: roomId);
+        }
+
+      case 'PRIVMSG':
+        final msg = _buildTwitchChatMessage(irc, ch, registry);
+        tab.recordUser(msg.displayName);
+        tab.buffer.enqueue(msg);
+        _bumpUnreadIfInactive(tab, isMention: msg.isMention);
+
+      case 'USERNOTICE':
+        final sysMsg = irc.tags['system-msg'] ?? '';
+        final body = irc.trailing;
+        if (body.isNotEmpty) {
+          final msg = _buildTwitchChatMessage(
+            irc,
+            ch,
+            registry,
+            systemNotice: sysMsg.isNotEmpty ? sysMsg : null,
+            forceHighlight: true,
+          );
+          tab.buffer.enqueue(msg);
+        } else if (sysMsg.isNotEmpty) {
+          tab.buffer.enqueue(
+            _systemMessage(
+              platform: ChatPlatform.twitch,
+              channel: ch,
+              text: sysMsg,
+            ),
+          );
+        }
+
+      case 'CLEARMSG':
+        final targetId = irc.tags['target-msg-id'];
+        if (targetId != null && targetId.isNotEmpty) {
+          tab.buffer.markDeletedById(targetId);
+        }
+
+      case 'CLEARCHAT':
+        final targetUser = irc.trailing.trim();
+        if (targetUser.isEmpty) {
+          tab.buffer.enqueue(
+            _systemMessage(
+              platform: ChatPlatform.twitch,
+              channel: ch,
+              text: 'Chat was cleared by a moderator.',
+            ),
+          );
+        } else {
+          tab.buffer.markDeletedByUser(targetUser);
+          final dur = irc.tags['ban-duration'];
+          tab.buffer.enqueue(
+            _systemMessage(
+              platform: ChatPlatform.twitch,
+              channel: ch,
+              text: dur != null && dur.isNotEmpty
+                  ? '$targetUser was timed out for ${dur}s.'
+                  : '$targetUser was banned.',
+            ),
+          );
+        }
+
+      case 'NOTICE':
+        if (irc.trailing.isNotEmpty) {
+          tab.buffer.enqueue(
+            _systemMessage(
+              platform: ChatPlatform.twitch,
+              channel: ch,
+              text: irc.trailing,
+            ),
+          );
+        }
+    }
+  }
+
+  ChatMessage _buildTwitchChatMessage(
+    ParsedIrcMessage irc,
+    String channel,
+    EmoteRegistry registry, {
+    String? systemNotice,
+    bool forceHighlight = false,
+  }) {
+    final tags = irc.tags;
+    final userId = tags['user-id'] ?? '';
+    final login = (tags['login'] ?? irc.senderLogin ?? 'anonymous')
+        .toLowerCase();
+    final displayName = (tags['display-name']?.isNotEmpty ?? false)
+        ? tags['display-name']!
+        : login;
+
+    var text = irc.trailing;
+    var isAction = false;
+    if (text.startsWith('\u0001ACTION ') && text.endsWith('\u0001')) {
+      text = text.substring(8, text.length - 1);
+      isAction = true;
+    }
+
+    final selfLogin = ref.read(settingsProvider).account?.login;
+    final twitchEmotes = IrcParser.parseEmotesTag(tags['emotes']);
+    final tokenized = MessageTokenizer.tokenize(
+      text: text,
+      twitchEmotes: twitchEmotes,
+      resolveEmote: (w) =>
+          registry.resolveEmote(channel, w, senderUserId: userId),
+      selfUsername: selfLogin,
+    );
+
+    final badges = <ChatBadge>[];
+    for (final b in IrcParser.parseBadgesTag(tags['badges'])) {
+      final resolved = registry.resolveTwitchBadge(channel, b.key);
+      if (resolved != null) badges.add(resolved);
+    }
+    if (userId.isNotEmpty) {
+      final sevenTvBadge = registry.resolveSevenTvBadge(userId);
+      if (sevenTvBadge != null) badges.add(sevenTvBadge);
+    }
+
+    int? subMonths;
+    final badgeInfo = tags['badge-info'];
+    if (badgeInfo != null && badgeInfo.contains('subscriber/')) {
+      for (final part in badgeInfo.split(',')) {
+        if (part.startsWith('subscriber/')) {
+          subMonths = int.tryParse(part.substring('subscriber/'.length));
+        }
+      }
+    }
+
+    ReplyContext? reply;
+    final replyParentId = tags['reply-parent-msg-id'];
+    if (replyParentId != null && replyParentId.isNotEmpty) {
+      reply = ReplyContext(
+        parentMsgId: replyParentId,
+        parentUserLogin: tags['reply-parent-user-login'] ?? '',
+        parentDisplayName: tags['reply-parent-display-name'] ?? '',
+        parentMsgBody: tags['reply-parent-msg-body'] ?? '',
+      );
+    }
+
+    final tsMs = int.tryParse(tags['tmi-sent-ts'] ?? '');
+    final timestamp = tsMs != null
+        ? DateTime.fromMillisecondsSinceEpoch(tsMs)
+        : DateTime.now();
+
+    return ChatMessage(
+      id: tags['id'] ?? 'irc_${timestamp.microsecondsSinceEpoch}_${_localIdSeq++}',
+      platform: ChatPlatform.twitch,
+      channel: channel,
+      userId: userId,
+      username: login,
+      displayName: displayName,
+      rawText: text,
+      segments: tokenized.segments,
+      timestamp: timestamp,
+      userColor: _parseHexColor(tags['color']),
+      badges: badges,
+      paint: userId.isNotEmpty ? registry.resolvePaint(userId) : null,
+      reply: reply,
+      isAction: isAction,
+      isFirstMessage: tags['first-msg'] == '1',
+      isHighlight: forceHighlight || tags['msg-id'] == 'highlighted-message',
+      isMention: tokenized.mentionsSelf,
+      isMod: tags['mod'] == '1',
+      isSub: tags['subscriber'] == '1',
+      subMonths: subMonths,
+      systemNotice: systemNotice,
+    );
+  }
+
+  void _handleEmoteSetChange(EmoteSetChangeEvent event) {
+    final tab = _findTab(ChatPlatform.twitch, event.channel);
+    if (tab == null) return;
+    tab.buffer.enqueue(
+      _systemMessage(
+        platform: ChatPlatform.twitch,
+        channel: event.channel,
+        text: event.summary,
+      ),
+    );
+  }
+
+  void _bumpUnreadIfInactive(
+    ChannelTabSession tab, {
+    required bool isMention,
+  }) {
+    if (identical(tab, state.activeTab)) return;
+    final hadUnread = tab.unreadMessages > 0;
+    final prevMentions = tab.unreadMentions;
+    tab.unreadMessages++;
+    if (isMention) tab.unreadMentions++;
+    // Only rebuild tab strip on 0->1 unread or new mention to keep 100 msg/s cheap!
+    if (!hadUnread || tab.unreadMentions != prevMentions) {
+      state = state.copyWith(revision: state.revision + 1);
+    }
+  }
+
+  ChannelTabSession? _findTab(ChatPlatform platform, String channel) {
+    final lower = channel.toLowerCase();
+    for (final t in state.tabs) {
+      if (t.platform == platform && t.channel == lower) return t;
+    }
+    return null;
+  }
+
+  ChatMessage _systemMessage({
+    required ChatPlatform platform,
+    required String channel,
+    required String text,
+  }) {
+    return ChatMessage(
+      id: 'sys_${DateTime.now().microsecondsSinceEpoch}_${_localIdSeq++}',
+      platform: platform,
+      channel: channel,
+      userId: '',
+      username: 'system',
+      displayName: 'System',
+      rawText: text,
+      segments: <MessageSegment>[TextSegment(text)],
+      timestamp: DateTime.now(),
+      isSystem: true,
+    );
+  }
+
+  static Color? _parseHexColor(String? hex) {
+    if (hex == null || hex.length != 7 || !hex.startsWith('#')) return null;
+    final v = int.tryParse(hex.substring(1), radix: 16);
+    if (v == null) return null;
+    return Color(0xFF000000 | v);
+  }
+}

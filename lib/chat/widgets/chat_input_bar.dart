@@ -1,0 +1,377 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/emote_engine/animated_emote_widget.dart';
+import '../../core/emote_engine/emote_cache.dart';
+import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../theme/ripple_theme.dart';
+import '../models/chat_message.dart';
+import '../models/emote.dart';
+
+class _AutocompleteItem {
+  const _AutocompleteItem.emote(this.emote) : username = null;
+  const _AutocompleteItem.user(this.username) : emote = null;
+
+  final ChatEmote? emote;
+  final String? username;
+
+  String get insertText => emote != null ? emote!.code : '@$username';
+}
+
+/// Chat input bar with live Tab/arrow autocomplete for emotes & `@users`,
+/// reply preview banner, emote picker trigger, and sign-in prompt when anonymous.
+class ChatInputBar extends StatefulWidget {
+  const ChatInputBar({
+    super.key,
+    required this.channelName,
+    required this.platform,
+    required this.isAuthenticated,
+    required this.availableEmotes,
+    required this.recentUsers,
+    required this.emoteCache,
+    required this.emoteClock,
+    required this.onSend,
+    required this.onToggleEmotePicker,
+    required this.onRequestSignIn,
+    this.replyingTo,
+    this.onCancelReply,
+    this.controller,
+  });
+
+  final String channelName;
+  final ChatPlatform platform;
+  final bool isAuthenticated;
+  final List<ChatEmote> availableEmotes;
+  final Iterable<String> recentUsers;
+  final EmoteCache emoteCache;
+  final SharedEmoteClock emoteClock;
+  final ValueChanged<String> onSend;
+  final VoidCallback onToggleEmotePicker;
+  final VoidCallback onRequestSignIn;
+  final ChatMessage? replyingTo;
+  final VoidCallback? onCancelReply;
+  final TextEditingController? controller;
+
+  @override
+  State<ChatInputBar> createState() => _ChatInputBarState();
+}
+
+class _ChatInputBarState extends State<ChatInputBar> {
+  late final TextEditingController _ctrl =
+      widget.controller ?? TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+
+  List<_AutocompleteItem> _suggestions = const <_AutocompleteItem>[];
+  int _selectedSuggestion = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.addListener(_updateSuggestions);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.removeListener(_updateSuggestions);
+    if (widget.controller == null) _ctrl.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  ({int start, int end, String token})? _currentWordSpan() {
+    final text = _ctrl.text;
+    final sel = _ctrl.selection;
+    final cursor = sel.isValid ? sel.baseOffset : text.length;
+    if (cursor <= 0 || cursor > text.length) return null;
+    var start = cursor;
+    while (start > 0 && text.codeUnitAt(start - 1) != 0x20) {
+      start--;
+    }
+    final token = text.substring(start, cursor);
+    if (token.isEmpty) return null;
+    return (start: start, end: cursor, token: token);
+  }
+
+  void _updateSuggestions() {
+    final span = _currentWordSpan();
+    if (span == null) {
+      if (_suggestions.isNotEmpty) {
+        setState(() => _suggestions = const <_AutocompleteItem>[]);
+      }
+      return;
+    }
+
+    final token = span.token;
+    final results = <_AutocompleteItem>[];
+
+    if (token.startsWith('@')) {
+      final q = token.substring(1).toLowerCase();
+      for (final user in widget.recentUsers) {
+        if (q.isEmpty || user.toLowerCase().startsWith(q)) {
+          results.add(_AutocompleteItem.user(user));
+          if (results.length >= 8) break;
+        }
+      }
+    } else if (token.length >= 2) {
+      final q = token.toLowerCase();
+      final prefixMatches = <ChatEmote>[];
+      final containsMatches = <ChatEmote>[];
+      for (final e in widget.availableEmotes) {
+        final lower = e.code.toLowerCase();
+        if (lower.startsWith(q)) {
+          prefixMatches.add(e);
+        } else if (lower.contains(q)) {
+          containsMatches.add(e);
+        }
+      }
+      for (final e in prefixMatches) {
+        results.add(_AutocompleteItem.emote(e));
+        if (results.length >= 8) break;
+      }
+      for (final e in containsMatches) {
+        if (results.length >= 8) break;
+        results.add(_AutocompleteItem.emote(e));
+      }
+    }
+
+    setState(() {
+      _suggestions = results;
+      _selectedSuggestion = 0;
+    });
+  }
+
+  void _applySuggestion(_AutocompleteItem item) {
+    final span = _currentWordSpan();
+    if (span == null) return;
+    final text = _ctrl.text;
+    final inserted = '${item.insertText} ';
+    final updated =
+        text.substring(0, span.start) + inserted + text.substring(span.end);
+    _ctrl.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: span.start + inserted.length),
+    );
+    setState(() => _suggestions = const <_AutocompleteItem>[]);
+    _focusNode.requestFocus();
+  }
+
+  void _submit() {
+    if (_suggestions.isNotEmpty && _selectedSuggestion < _suggestions.length) {
+      // Allow Enter to send directly; Tab completes!
+    }
+    final text = _ctrl.text.trim();
+    if (text.isEmpty) return;
+    widget.onSend(text);
+    _ctrl.clear();
+    setState(() => _suggestions = const <_AutocompleteItem>[]);
+    _focusNode.requestFocus();
+  }
+
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (_suggestions.isNotEmpty) {
+      if (event.logicalKey == LogicalKeyboardKey.tab) {
+        _applySuggestion(_suggestions[_selectedSuggestion]);
+        return KeyEventResult.handled;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+        setState(
+          () => _selectedSuggestion =
+              (_selectedSuggestion + 1) % _suggestions.length,
+        );
+        return KeyEventResult.handled;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+        setState(
+          () => _selectedSuggestion =
+              (_selectedSuggestion - 1 + _suggestions.length) %
+              _suggestions.length,
+        );
+        return KeyEventResult.handled;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.escape) {
+        setState(() => _suggestions = const <_AutocompleteItem>[]);
+        return KeyEventResult.handled;
+      }
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ripple = context.rippleTheme;
+    final canSend =
+        widget.platform == ChatPlatform.twitch && widget.isAuthenticated;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: ripple.tabBarSurface,
+        border: Border(
+          top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.35)),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          // Live autocomplete strip
+          if (_suggestions.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: 0.4),
+                ),
+              ),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: <Widget>[
+                    for (var i = 0; i < _suggestions.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => _applySuggestion(_suggestions[i]),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: i == _selectedSuggestion
+                                  ? scheme.primaryContainer
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                if (_suggestions[i].emote != null) ...<Widget>[
+                                  CachedEmoteWidget(
+                                    url: _suggestions[i].emote!.url,
+                                    cacheKey: _suggestions[i].emote!.cacheKey,
+                                    fallbackCode: _suggestions[i].emote!.code,
+                                    cache: widget.emoteCache,
+                                    clock: widget.emoteClock,
+                                    height: 20,
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                Text(
+                                  _suggestions[i].insertText,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: i == _selectedSuggestion
+                                        ? scheme.onPrimaryContainer
+                                        : scheme.onSurface,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    Text(
+                      'Tab to complete',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          // Reply banner
+          if (widget.replyingTo != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: scheme.secondaryContainer.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.reply_rounded,
+                    size: 15,
+                    color: scheme.onSecondaryContainer,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Replying to @${widget.replyingTo!.displayName}: ${widget.replyingTo!.rawText}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: widget.onCancelReply,
+                    child: const Icon(Icons.close_rounded, size: 15),
+                  ),
+                ],
+              ),
+            ),
+          // Input row
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Focus(
+                  onKeyEvent: _handleKey,
+                  child: TextField(
+                    controller: _ctrl,
+                    focusNode: _focusNode,
+                    enabled: canSend,
+                    maxLength: 500,
+                    onSubmitted: (_) => _submit(),
+                    decoration: InputDecoration(
+                      counterText: '',
+                      hintText: widget.platform == ChatPlatform.kick
+                          ? 'Kick chat (read-only)'
+                          : canSend
+                          ? 'Send a message to #${widget.channelName}… (Tab for emotes/@user)'
+                          : 'Read-only — sign in to Twitch to chat in #${widget.channelName}',
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              IconButton.filledTonal(
+                onPressed: widget.onToggleEmotePicker,
+                tooltip: 'Emote Picker',
+                icon: const Icon(Icons.emoji_emotions_outlined, size: 19),
+              ),
+              const SizedBox(width: 6),
+              if (canSend)
+                FilledButton.icon(
+                  onPressed: _submit,
+                  icon: const Icon(Icons.send_rounded, size: 16),
+                  label: const Text('Send'),
+                )
+              else if (widget.platform == ChatPlatform.twitch)
+                FilledButton.tonalIcon(
+                  onPressed: widget.onRequestSignIn,
+                  icon: const Icon(Icons.login_rounded, size: 16),
+                  label: const Text('Sign in'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
