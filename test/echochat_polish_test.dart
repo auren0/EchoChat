@@ -133,23 +133,51 @@ void main() {
     );
 
     final fieldRect = tester.getRect(find.byType(TextField));
+    final borderBoxRect = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(InputDecorator),
+            matching: find.byType(CustomPaint),
+          )
+          .first,
+    );
     final emojiRect = tester.getRect(find.byType(IconButton));
     final sendRect = tester.getRect(find.widgetWithText(FilledButton, 'Send'));
     expect(fieldRect.height, EchoChatSizing.inputHeight);
+    expect(borderBoxRect.height, EchoChatSizing.inputHeight);
     expect(emojiRect.height, EchoChatSizing.inputHeight);
     expect(sendRect.height, EchoChatSizing.inputHeight);
-    expect(fieldRect.center.dy, closeTo(emojiRect.center.dy, 0.5));
+    expect(borderBoxRect.height, emojiRect.height);
+    expect(borderBoxRect.height, sendRect.height);
+    expect(borderBoxRect.top, closeTo(emojiRect.top, 0.5));
+    expect(borderBoxRect.bottom, closeTo(emojiRect.bottom, 0.5));
     expect(emojiRect.center.dy, closeTo(sendRect.center.dy, 0.5));
 
-    // Growing to multi-line keeps buttons bottom-aligned.
-    await tester.enterText(find.byType(TextField), 'line1\nline2\nline3');
+    // Growing to multi-line (up to 4 lines) keeps buttons at 48px and bottom-aligned.
+    await tester.enterText(
+      find.byType(TextField),
+      'line1\nline2\nline3\nline4',
+    );
     await tester.pump();
     final grownFieldRect = tester.getRect(find.byType(TextField));
+    final grownBorderRect = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(InputDecorator),
+            matching: find.byType(CustomPaint),
+          )
+          .first,
+    );
+    final grownEmojiRect = tester.getRect(find.byType(IconButton));
     final grownSendRect = tester.getRect(
       find.widgetWithText(FilledButton, 'Send'),
     );
     expect(grownFieldRect.height, greaterThan(EchoChatSizing.inputHeight));
-    expect(grownFieldRect.bottom, closeTo(grownSendRect.bottom, 0.5));
+    expect(grownBorderRect.height, closeTo(grownFieldRect.height, 0.5));
+    expect(grownEmojiRect.height, EchoChatSizing.inputHeight);
+    expect(grownSendRect.height, EchoChatSizing.inputHeight);
+    expect(grownBorderRect.bottom, closeTo(grownEmojiRect.bottom, 0.5));
+    expect(grownBorderRect.bottom, closeTo(grownSendRect.bottom, 0.5));
   });
 
   testWidgets('ChannelHeader renders live status, viewers, title and category', (

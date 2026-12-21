@@ -55,10 +55,17 @@ class EchoChatTextField extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final ext = context.echoChatTheme;
 
-    const textStyle = TextStyle(fontSize: 13.5, height: 20.0 / 13.5);
+    const lineHeight = 20.0;
+    const textStyle = TextStyle(fontSize: 13.5, height: lineHeight / 13.5);
+    const strutStyle = StrutStyle(
+      fontSize: 13.5,
+      height: lineHeight / 13.5,
+      forceStrutHeight: true,
+    );
     final hintStyle = textStyle.copyWith(
       color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
     );
+    const verticalPad = (EchoChatSizing.inputHeight - lineHeight) / 2.0;
 
     final radius = BorderRadius.circular(EchoChatSizing.inputRadius);
     final enabledBorder = OutlineInputBorder(
@@ -86,8 +93,8 @@ class EchoChatTextField extends StatelessWidget {
       hintMaxLines: 1,
       counterText: '',
       floatingLabelBehavior: FloatingLabelBehavior.never,
-      isDense: true,
-      isCollapsed: true,
+      isDense: false,
+      isCollapsed: false,
       alignLabelWithHint: !_isSingleLine,
       constraints: _isSingleLine
           ? const BoxConstraints(
@@ -98,8 +105,8 @@ class EchoChatTextField extends StatelessWidget {
       contentPadding: EdgeInsets.only(
         left: prefixIcon != null ? 0 : 14,
         right: suffixIcon != null ? 0 : 14,
-        top: 14,
-        bottom: 14,
+        top: verticalPad,
+        bottom: verticalPad,
       ),
       prefixIcon: prefixIcon == null
           ? null
@@ -133,26 +140,33 @@ class EchoChatTextField extends StatelessWidget {
       disabledBorder: disabledBorder,
     );
 
-    final field = TextField(
-      controller: controller,
-      focusNode: focusNode,
-      enabled: enabled,
-      autofocus: autofocus,
-      obscureText: obscureText,
-      maxLength: maxLength,
-      minLines: minLines,
-      maxLines: obscureText ? 1 : maxLines,
-      textAlignVertical: TextAlignVertical.center,
-      textInputAction: textInputAction,
-      inputFormatters: inputFormatters,
-      onChanged: onChanged,
-      onSubmitted: onSubmitted,
-      style: textStyle.copyWith(
-        color: enabled
-            ? scheme.onSurface
-            : scheme.onSurface.withValues(alpha: 0.45),
+    // Override VisualDensity.compact from the app theme so InputDecorator's
+    // _densityOffset.dy does not shrink the painted border container below
+    // EchoChatSizing.inputHeight (48 px).
+    final field = Theme(
+      data: Theme.of(context).copyWith(visualDensity: VisualDensity.standard),
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        enabled: enabled,
+        autofocus: autofocus,
+        obscureText: obscureText,
+        maxLength: maxLength,
+        minLines: minLines,
+        maxLines: obscureText ? 1 : maxLines,
+        strutStyle: strutStyle,
+        textAlignVertical: TextAlignVertical.center,
+        textInputAction: textInputAction,
+        inputFormatters: inputFormatters,
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        style: textStyle.copyWith(
+          color: enabled
+              ? scheme.onSurface
+              : scheme.onSurface.withValues(alpha: 0.45),
+        ),
+        decoration: decoration,
       ),
-      decoration: decoration,
     );
 
     final wrappedField = _isSingleLine
