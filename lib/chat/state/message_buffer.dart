@@ -193,8 +193,13 @@ class MessageBuffer extends ChangeNotifier {
     for (var idx = _totalAdded - 1; idx >= oldest; idx--) {
       final slot = idx % capacity;
       final msg = _ring[slot];
-      if (msg != null && msg.id == messageId && !msg.isDeleted) {
-        _ring[slot] = msg.copyWith(isDeleted: true);
+      if (msg != null &&
+          msg.id == messageId &&
+          msg.effectiveRemovalKind == MessageRemovalKind.none) {
+        _ring[slot] = msg.copyWith(
+          isDeleted: true,
+          removalKind: MessageRemovalKind.deleted,
+        );
         changed = true;
         break;
       }
@@ -202,18 +207,25 @@ class MessageBuffer extends ChangeNotifier {
     if (changed && !_disposed) notifyListeners();
   }
 
-  /// Marks messages by a user as deleted (Twitch CLEARCHAT timeout/ban).
-  void markDeletedByUser(String username) {
+  /// Marks messages by a user as cleared (Twitch CLEARCHAT timeout/ban).
+  void markDeletedByUser(String username, {int? timeoutDurationSeconds}) {
     final lower = username.toLowerCase();
     final oldest = _totalAdded > capacity ? _totalAdded - capacity : 0;
+    final kind = timeoutDurationSeconds != null
+        ? MessageRemovalKind.timedOut
+        : MessageRemovalKind.banned;
     var changed = false;
     for (var idx = _totalAdded - 1; idx >= oldest; idx--) {
       final slot = idx % capacity;
       final msg = _ring[slot];
       if (msg != null &&
           msg.username.toLowerCase() == lower &&
-          !msg.isDeleted) {
-        _ring[slot] = msg.copyWith(isDeleted: true);
+          msg.effectiveRemovalKind == MessageRemovalKind.none) {
+        _ring[slot] = msg.copyWith(
+          isDeleted: true,
+          removalKind: kind,
+          timeoutDurationSeconds: timeoutDurationSeconds,
+        );
         changed = true;
       }
     }

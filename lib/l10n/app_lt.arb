@@ -223,8 +223,13 @@
   "replyThreadsDesc": "Rodyti pradinės žinutės kontekstą virš atsakymų",
   "mentionSoundLabel": "Paminėjimo garsas",
   "mentionSoundDesc": "Groti subtilų įspėjimo garsą, kai kas nors jus pamini",
-  "deletedMessagesLabel": "Ištrintos žinutės",
-  "deletedStrikeThrough": "Perbraukti",
+  "deletedMessagesLabel": "Moderatoriaus ištrintos žinutės",
+  "clearedChatMessagesLabel": "Užblokuotų ar nutildytų naudotojų žinutės (CLEARCHAT)",
+  "deletedStrikeThrough": "Rodyti pritemdytas ir perbrauktas",
   "deletedHide": "Slėpti",
+  "deletedShowNormally": "Rodyti įprastai",
+  "msgLabelDeleted": "ištrinta",
+  "msgLabelBanned": "užblokuotas",
+  "msgLabelTimedOut": "nutildytas {duration}",
   "messageLimitLabel": "Žinučių istorijos riba skirtukui"
 }

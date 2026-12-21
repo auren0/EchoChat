@@ -207,15 +207,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         _showToast(l10n.missingTargetUserId);
         return;
       }
+      final durSec = action.type == ModActionType.ban
+          ? null
+          : (action.durationSeconds ?? 600);
       res = await helix.banOrTimeoutUser(
         account: account,
         broadcasterId: broadcasterId,
         targetUserId: message.userId,
-        durationSeconds: action.type == ModActionType.ban
-            ? null
-            : (action.durationSeconds ?? 600),
+        durationSeconds: durSec,
       );
-      if (res.ok) tab.buffer.markDeletedByUser(message.username);
+      if (res.ok) {
+        tab.buffer.markDeletedByUser(
+          message.username,
+          timeoutDurationSeconds: durSec,
+        );
+      }
     }
 
     final logEntry = ModLogEntry(
@@ -486,6 +492,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     modButtons: modButtons,
                                     deletedMessageMode:
                                         settings.deletedMessageMode,
+                                    clearedChatMessageMode:
+                                        settings.clearedChatMessageMode,
                                     searchQuery: _showSearch
                                         ? _searchCtrl.text
                                         : null,

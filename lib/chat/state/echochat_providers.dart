@@ -239,6 +239,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setDeletedMessageMode(DeletedMessageMode mode) =>
       _update(state.copyWith(deletedMessageMode: mode));
 
+  void setClearedChatMessageMode(DeletedMessageMode mode) =>
+      _update(state.copyWith(clearedChatMessageMode: mode));
+
   void setFilters(ChatFilterConfig filters) =>
       _update(state.copyWith(filters: filters));
 
@@ -1286,8 +1289,12 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
             ),
           );
         } else {
-          tab.buffer.markDeletedByUser(targetUser);
           final dur = irc.tags['ban-duration'];
+          final durSec = dur != null ? int.tryParse(dur) : null;
+          tab.buffer.markDeletedByUser(
+            targetUser,
+            timeoutDurationSeconds: durSec,
+          );
           tab.buffer.enqueue(
             _systemMessage(
               platform: ChatPlatform.twitch,

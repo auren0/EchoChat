@@ -742,13 +742,31 @@ class AppLocalizationsRu extends AppLocalizations {
       'Воспроизводить системный звук при упоминании вас в чате';
 
   @override
-  String get deletedMessagesLabel => 'Удалённые сообщения';
+  String get deletedMessagesLabel => 'Сообщения, удалённые модератором';
 
   @override
-  String get deletedStrikeThrough => 'Зачёркивать';
+  String get clearedChatMessagesLabel =>
+      'Сообщения забаненных и с таймаутом (CLEARCHAT)';
 
   @override
-  String get deletedHide => 'Скрывать';
+  String get deletedStrikeThrough => 'Показать тускло с зачёркиванием';
+
+  @override
+  String get deletedHide => 'Скрыть';
+
+  @override
+  String get deletedShowNormally => 'Показать обычно';
+
+  @override
+  String get msgLabelDeleted => 'удалено';
+
+  @override
+  String get msgLabelBanned => 'бан';
+
+  @override
+  String msgLabelTimedOut(String duration) {
+    return 'таймаут $duration';
+  }
 
   @override
   String get messageLimitLabel => 'Лимит сообщений на вкладку';

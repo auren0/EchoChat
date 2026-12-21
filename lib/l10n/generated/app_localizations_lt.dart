@@ -750,13 +750,31 @@ class AppLocalizationsLt extends AppLocalizations {
       'Groti subtilų įspėjimo garsą, kai kas nors jus pamini';
 
   @override
-  String get deletedMessagesLabel => 'Ištrintos žinutės';
+  String get deletedMessagesLabel => 'Moderatoriaus ištrintos žinutės';
 
   @override
-  String get deletedStrikeThrough => 'Perbraukti';
+  String get clearedChatMessagesLabel =>
+      'Užblokuotų ar nutildytų naudotojų žinutės (CLEARCHAT)';
+
+  @override
+  String get deletedStrikeThrough => 'Rodyti pritemdytas ir perbrauktas';
 
   @override
   String get deletedHide => 'Slėpti';
+
+  @override
+  String get deletedShowNormally => 'Rodyti įprastai';
+
+  @override
+  String get msgLabelDeleted => 'ištrinta';
+
+  @override
+  String get msgLabelBanned => 'užblokuotas';
+
+  @override
+  String msgLabelTimedOut(String duration) {
+    return 'nutildytas $duration';
+  }
 
   @override
   String get messageLimitLabel => 'Žinučių istorijos riba skirtukui';

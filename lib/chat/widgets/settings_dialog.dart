@@ -991,19 +991,72 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
           label: l10n.deletedMessagesLabel,
         ),
         const SizedBox(height: 8),
-        SegmentedButton<DeletedMessageMode>(
-          segments: <ButtonSegment<DeletedMessageMode>>[
-            ButtonSegment<DeletedMessageMode>(
-              value: DeletedMessageMode.strikeThrough,
-              label: Text(l10n.deletedStrikeThrough),
-            ),
-            ButtonSegment<DeletedMessageMode>(
-              value: DeletedMessageMode.hide,
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            ChoiceChip(
               label: Text(l10n.deletedHide),
+              selected: settings.deletedMessageMode == DeletedMessageMode.hide,
+              onSelected: (_) =>
+                  notifier.setDeletedMessageMode(DeletedMessageMode.hide),
+            ),
+            ChoiceChip(
+              label: Text(l10n.deletedStrikeThrough),
+              selected:
+                  settings.deletedMessageMode ==
+                  DeletedMessageMode.strikeThrough,
+              onSelected: (_) => notifier.setDeletedMessageMode(
+                DeletedMessageMode.strikeThrough,
+              ),
+            ),
+            ChoiceChip(
+              label: Text(l10n.deletedShowNormally),
+              selected:
+                  settings.deletedMessageMode ==
+                  DeletedMessageMode.showNormally,
+              onSelected: (_) => notifier.setDeletedMessageMode(
+                DeletedMessageMode.showNormally,
+              ),
             ),
           ],
-          selected: <DeletedMessageMode>{settings.deletedMessageMode},
-          onSelectionChanged: (s) => notifier.setDeletedMessageMode(s.first),
+        ),
+        const SizedBox(height: 14),
+        _SettingRowLabel(
+          icon: FluentIcons.person_prohibited_20_regular,
+          label: l10n.clearedChatMessagesLabel,
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            ChoiceChip(
+              label: Text(l10n.deletedHide),
+              selected:
+                  settings.clearedChatMessageMode == DeletedMessageMode.hide,
+              onSelected: (_) =>
+                  notifier.setClearedChatMessageMode(DeletedMessageMode.hide),
+            ),
+            ChoiceChip(
+              label: Text(l10n.deletedStrikeThrough),
+              selected:
+                  settings.clearedChatMessageMode ==
+                  DeletedMessageMode.strikeThrough,
+              onSelected: (_) => notifier.setClearedChatMessageMode(
+                DeletedMessageMode.strikeThrough,
+              ),
+            ),
+            ChoiceChip(
+              label: Text(l10n.deletedShowNormally),
+              selected:
+                  settings.clearedChatMessageMode ==
+                  DeletedMessageMode.showNormally,
+              onSelected: (_) => notifier.setClearedChatMessageMode(
+                DeletedMessageMode.showNormally,
+              ),
+            ),
+          ],
         ),
         _sectionDivider(scheme),
 
@@ -1402,9 +1455,11 @@ class _SettingRowLabel extends StatelessWidget {
       children: <Widget>[
         EchoChatLeadingIcon(icon: icon!, containerSize: 28, size: 18),
         const SizedBox(width: 8),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
         ),
       ],
     );

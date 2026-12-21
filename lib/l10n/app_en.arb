@@ -309,8 +309,20 @@
   "replyThreadsDesc": "Display the parent message context above replies",
   "mentionSoundLabel": "Mention sound",
   "mentionSoundDesc": "Play a subtle alert sound when someone mentions you",
-  "deletedMessagesLabel": "Deleted messages",
-  "deletedStrikeThrough": "Strike-through",
+  "deletedMessagesLabel": "Messages deleted by a moderator",
+  "clearedChatMessagesLabel": "Banned or timed-out user messages (CLEARCHAT)",
+  "deletedStrikeThrough": "Show dimmed with strikethrough",
   "deletedHide": "Hide",
+  "deletedShowNormally": "Show normally",
+  "msgLabelDeleted": "deleted",
+  "msgLabelBanned": "banned",
+  "msgLabelTimedOut": "timed out {duration}",
+  "@msgLabelTimedOut": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
   "messageLimitLabel": "Message history limit per tab"
 }

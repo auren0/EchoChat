@@ -1440,13 +1440,19 @@ abstract class AppLocalizations {
   /// No description provided for @deletedMessagesLabel.
   ///
   /// In en, this message translates to:
-  /// **'Deleted messages'**
+  /// **'Messages deleted by a moderator'**
   String get deletedMessagesLabel;
+
+  /// No description provided for @clearedChatMessagesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Banned or timed-out user messages (CLEARCHAT)'**
+  String get clearedChatMessagesLabel;
 
   /// No description provided for @deletedStrikeThrough.
   ///
   /// In en, this message translates to:
-  /// **'Strike-through'**
+  /// **'Show dimmed with strikethrough'**
   String get deletedStrikeThrough;
 
   /// No description provided for @deletedHide.
@@ -1454,6 +1460,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hide'**
   String get deletedHide;
+
+  /// No description provided for @deletedShowNormally.
+  ///
+  /// In en, this message translates to:
+  /// **'Show normally'**
+  String get deletedShowNormally;
+
+  /// No description provided for @msgLabelDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'deleted'**
+  String get msgLabelDeleted;
+
+  /// No description provided for @msgLabelBanned.
+  ///
+  /// In en, this message translates to:
+  /// **'banned'**
+  String get msgLabelBanned;
+
+  /// No description provided for @msgLabelTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'timed out {duration}'**
+  String msgLabelTimedOut(String duration);
 
   /// No description provided for @messageLimitLabel.
   ///

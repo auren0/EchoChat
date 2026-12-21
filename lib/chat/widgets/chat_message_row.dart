@@ -60,6 +60,7 @@ class ChatMessageRow extends StatelessWidget {
     this.showModButtons = false,
     this.modButtons = const <ModActionButton>[],
     this.deletedMessageMode = DeletedMessageMode.strikeThrough,
+    this.clearedChatMessageMode = DeletedMessageMode.strikeThrough,
     this.isSearchFocused = false,
     this.onUserTap,
     this.onLinkTap,
@@ -82,6 +83,7 @@ class ChatMessageRow extends StatelessWidget {
   final bool showModButtons;
   final List<ModActionButton> modButtons;
   final DeletedMessageMode deletedMessageMode;
+  final DeletedMessageMode clearedChatMessageMode;
   final bool isSearchFocused;
   final UserTapCallback? onUserTap;
   final LinkTapCallback? onLinkTap;
@@ -91,9 +93,18 @@ class ChatMessageRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (message.isDeleted && deletedMessageMode == DeletedMessageMode.hide) {
+    final removal = message.effectiveRemovalKind;
+    final activeRemovalMode = switch (removal) {
+      MessageRemovalKind.none => null,
+      MessageRemovalKind.deleted => deletedMessageMode,
+      MessageRemovalKind.timedOut ||
+      MessageRemovalKind.banned => clearedChatMessageMode,
+    };
+    if (activeRemovalMode == DeletedMessageMode.hide) {
       return const SizedBox.shrink();
     }
+    final isDimmedStrike =
+        activeRemovalMode == DeletedMessageMode.strikeThrough;
     final theme = Theme.of(context);
     final ripple = context.echoChatTheme;
     final scheme = theme.colorScheme;
@@ -101,7 +112,7 @@ class ChatMessageRow extends StatelessWidget {
     Color bg = Colors.transparent;
     if (isSearchFocused) {
       bg = scheme.tertiaryContainer.withValues(alpha: 0.48);
-    } else if (message.isDeleted) {
+    } else if (isDimmedStrike) {
       bg = ripple.chatDeletedTint;
     } else if (message.highlightColor != null) {
       bg = message.highlightColor!.withValues(
@@ -130,7 +141,7 @@ class ChatMessageRow extends StatelessWidget {
 
     final emoteHeight = (fontSize * 1.92 * emoteScale).clamp(18.0, 48.0);
     final badgeHeight = (fontSize * 1.22).clamp(15.0, 22.0);
-    final baseTextColor = message.isDeleted
+    final baseTextColor = isDimmedStrike
         ? scheme.onSurface.withValues(alpha: 0.42)
         : scheme.onSurface.withValues(alpha: 0.94);
     final baseStyle = TextStyle(
@@ -140,7 +151,7 @@ class ChatMessageRow extends StatelessWidget {
       height: 1.44,
       letterSpacing: -0.05,
       color: baseTextColor,
-      decoration: message.isDeleted ? TextDecoration.lineThrough : null,
+      decoration: isDimmedStrike ? TextDecoration.lineThrough : null,
       fontStyle: message.isAction ? FontStyle.italic : FontStyle.normal,
     );
 
@@ -341,6 +352,46 @@ class ChatMessageRow extends StatelessWidget {
       }
     }
 
+    // 6. Compact moderation status label ("deleted", "banned", "timed out 10m")
+    if (removal != MessageRemovalKind.none) {
+      final l10n = context.l10n;
+      final labelText = switch (removal) {
+        MessageRemovalKind.deleted => l10n.msgLabelDeleted,
+        MessageRemovalKind.banned => l10n.msgLabelBanned,
+        MessageRemovalKind.timedOut => l10n.msgLabelTimedOut(
+          _formatCompactDuration(message.timeoutDurationSeconds ?? 0),
+        ),
+        MessageRemovalKind.none => '',
+      };
+      if (labelText.isNotEmpty) {
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: scheme.errorContainer.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: Text(
+                  labelText,
+                  style: TextStyle(
+                    fontFamily: EchoChatTheme.fontFamily,
+                    fontSize: (fontSize - 3.0).clamp(9.5, 12.0),
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
+                    color: scheme.onErrorContainer,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+    }
+
     Widget content = Text.rich(TextSpan(children: spans));
 
     // Optional reply header or first-message / sub notice banner
@@ -458,6 +509,24 @@ class ChatMessageRow extends StatelessWidget {
       onCopyMessage: onCopyMessage,
       child: rowBody,
     );
+  }
+
+  static String _formatCompactDuration(int seconds) {
+    if (seconds <= 0) return '0s';
+    if (seconds % 86400 == 0) return '${seconds ~/ 86400}d';
+    if (seconds % 3600 == 0) return '${seconds ~/ 3600}h';
+    if (seconds % 60 == 0) return '${seconds ~/ 60}m';
+    if (seconds >= 3600) {
+      final h = seconds ~/ 3600;
+      final m = (seconds % 3600) ~/ 60;
+      return m > 0 ? '${h}h${m}m' : '${h}h';
+    }
+    if (seconds >= 60) {
+      final m = seconds ~/ 60;
+      final s = seconds % 60;
+      return s > 0 ? '${m}m${s}s' : '${m}m';
+    }
+    return '${seconds}s';
   }
 
   Widget _buildInlineEmote({

@@ -739,13 +739,31 @@ class AppLocalizationsEn extends AppLocalizations {
       'Play a subtle alert sound when someone mentions you';
 
   @override
-  String get deletedMessagesLabel => 'Deleted messages';
+  String get deletedMessagesLabel => 'Messages deleted by a moderator';
 
   @override
-  String get deletedStrikeThrough => 'Strike-through';
+  String get clearedChatMessagesLabel =>
+      'Banned or timed-out user messages (CLEARCHAT)';
+
+  @override
+  String get deletedStrikeThrough => 'Show dimmed with strikethrough';
 
   @override
   String get deletedHide => 'Hide';
+
+  @override
+  String get deletedShowNormally => 'Show normally';
+
+  @override
+  String get msgLabelDeleted => 'deleted';
+
+  @override
+  String get msgLabelBanned => 'banned';
+
+  @override
+  String msgLabelTimedOut(String duration) {
+    return 'timed out $duration';
+  }
 
   @override
   String get messageLimitLabel => 'Message history limit per tab';

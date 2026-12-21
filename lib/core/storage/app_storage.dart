@@ -10,7 +10,7 @@ import '../../chat/models/chat_message.dart';
 import '../../chat/widgets/chat_message_row.dart';
 import '../../theme/echochat_theme.dart';
 
-enum DeletedMessageMode { strikeThrough, hide }
+enum DeletedMessageMode { hide, strikeThrough, showNormally }
 
 enum TimestampFormat { off, hhmm, hhmmss, h12mm }
 
@@ -182,6 +182,7 @@ class AppSettings {
     this.mentionSoundEnabled = true,
     this.showModButtons = false,
     this.deletedMessageMode = DeletedMessageMode.strikeThrough,
+    this.clearedChatMessageMode = DeletedMessageMode.strikeThrough,
     this.twitchClientId = '',
     this.modButtons = defaultModButtons,
     this.favoriteEmotes = const <String>[],
@@ -223,6 +224,7 @@ class AppSettings {
   final bool mentionSoundEnabled;
   final bool showModButtons;
   final DeletedMessageMode deletedMessageMode;
+  final DeletedMessageMode clearedChatMessageMode;
 
   bool get showTimestamps => timestampFormat != TimestampFormat.off;
   final String twitchClientId;
@@ -254,6 +256,7 @@ class AppSettings {
     bool? mentionSoundEnabled,
     bool? showModButtons,
     DeletedMessageMode? deletedMessageMode,
+    DeletedMessageMode? clearedChatMessageMode,
     String? twitchClientId,
     List<PersistedModButton>? modButtons,
     List<String>? favoriteEmotes,
@@ -283,6 +286,8 @@ class AppSettings {
       mentionSoundEnabled: mentionSoundEnabled ?? this.mentionSoundEnabled,
       showModButtons: showModButtons ?? this.showModButtons,
       deletedMessageMode: deletedMessageMode ?? this.deletedMessageMode,
+      clearedChatMessageMode:
+          clearedChatMessageMode ?? this.clearedChatMessageMode,
       twitchClientId: twitchClientId ?? this.twitchClientId,
       modButtons: modButtons ?? this.modButtons,
       favoriteEmotes: favoriteEmotes ?? this.favoriteEmotes,
@@ -311,6 +316,7 @@ class AppSettings {
     'mentionSoundEnabled': mentionSoundEnabled,
     'showModButtons': showModButtons,
     'deletedMessageMode': deletedMessageMode.name,
+    'clearedChatMessageMode': clearedChatMessageMode.name,
     'twitchClientId': twitchClientId,
     'modButtons': modButtons.map((b) => b.toJson()).toList(),
     'favoriteEmotes': favoriteEmotes,
@@ -376,6 +382,10 @@ class AppSettings {
       showModButtons: (json['showModButtons'] as bool?) ?? false,
       deletedMessageMode: DeletedMessageMode.values.firstWhere(
         (m) => m.name == json['deletedMessageMode'],
+        orElse: () => DeletedMessageMode.strikeThrough,
+      ),
+      clearedChatMessageMode: DeletedMessageMode.values.firstWhere(
+        (m) => m.name == json['clearedChatMessageMode'],
         orElse: () => DeletedMessageMode.strikeThrough,
       ),
       twitchClientId: (json['twitchClientId'] as String?) ?? '',

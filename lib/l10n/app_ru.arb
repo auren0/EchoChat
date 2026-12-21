@@ -223,8 +223,13 @@
   "replyThreadsDesc": "Отображать цитату исходного сообщения над ответами",
   "mentionSoundLabel": "Звук упоминаний",
   "mentionSoundDesc": "Воспроизводить системный звук при упоминании вас в чате",
-  "deletedMessagesLabel": "Удалённые сообщения",
-  "deletedStrikeThrough": "Зачёркивать",
-  "deletedHide": "Скрывать",
+  "deletedMessagesLabel": "Сообщения, удалённые модератором",
+  "clearedChatMessagesLabel": "Сообщения забаненных и с таймаутом (CLEARCHAT)",
+  "deletedStrikeThrough": "Показать тускло с зачёркиванием",
+  "deletedHide": "Скрыть",
+  "deletedShowNormally": "Показать обычно",
+  "msgLabelDeleted": "удалено",
+  "msgLabelBanned": "бан",
+  "msgLabelTimedOut": "таймаут {duration}",
   "messageLimitLabel": "Лимит сообщений на вкладку"
 }

@@ -163,7 +163,12 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
         durationSeconds: effectiveDur,
         reason: _reasonCtrl.text.trim(),
       );
-      if (res.ok) widget.tab.buffer.markDeletedByUser(widget.message.username);
+      if (res.ok) {
+        widget.tab.buffer.markDeletedByUser(
+          widget.message.username,
+          timeoutDurationSeconds: effectiveDur,
+        );
+      }
     }
 
     ref

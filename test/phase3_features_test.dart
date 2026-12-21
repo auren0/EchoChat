@@ -19,6 +19,7 @@ import 'package:echochat/chat/widgets/channel_tab_bar.dart';
 import 'package:echochat/chat/widgets/chat_input_bar.dart';
 import 'package:echochat/chat/widgets/chat_message_row.dart';
 import 'package:echochat/chat/widgets/chat_search_bar.dart';
+import 'package:echochat/chat/widgets/chat_view.dart';
 import 'package:echochat/chat/widgets/pinned_message_bar.dart';
 import 'package:echochat/chat/widgets/quick_switcher_dialog.dart';
 import 'package:echochat/chat/widgets/settings_dialog.dart';
@@ -560,6 +561,108 @@ void main() {
       );
       expect(find.textContaining('secret deleted'), findsNothing);
     });
+
+    testWidgets(
+      'Deleted vs CLEARCHAT messages obey separate modes, show labels, and update live',
+      (tester) async {
+        final cache = EmoteCache();
+        final clock = SharedEmoteClock();
+        addTearDown(clock.dispose);
+
+        final buffer = MessageBuffer();
+        addTearDown(buffer.dispose);
+        buffer.addAllImmediate(<ChatMessage>[
+          ChatMessage(
+            id: 'm1',
+            platform: ChatPlatform.twitch,
+            channel: 'forsen',
+            userId: '1',
+            username: 'alice',
+            displayName: 'Alice',
+            rawText: 'mod deleted msg',
+            segments: const <MessageSegment>[TextSegment('mod deleted msg')],
+            timestamp: DateTime(2026),
+          ),
+          ChatMessage(
+            id: 'm2',
+            platform: ChatPlatform.twitch,
+            channel: 'forsen',
+            userId: '2',
+            username: 'bob',
+            displayName: 'Bob',
+            rawText: 'timed out msg',
+            segments: const <MessageSegment>[TextSegment('timed out msg')],
+            timestamp: DateTime(2026),
+          ),
+          ChatMessage(
+            id: 'm3',
+            platform: ChatPlatform.twitch,
+            channel: 'forsen',
+            userId: '3',
+            username: 'eve',
+            displayName: 'Eve',
+            rawText: 'banned msg',
+            segments: const <MessageSegment>[TextSegment('banned msg')],
+            timestamp: DateTime(2026),
+          ),
+        ]);
+
+        buffer.markDeletedById('m1');
+        buffer.markDeletedByUser('bob', timeoutDurationSeconds: 600);
+        buffer.markDeletedByUser('eve');
+
+        Widget buildHarness({
+          required DeletedMessageMode deletedMode,
+          required DeletedMessageMode clearedMode,
+        }) => MaterialApp(
+          theme: EchoChatTheme.build(brightness: Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ChatView(
+              buffer: buffer,
+              emoteCache: cache,
+              emoteClock: clock,
+              deletedMessageMode: deletedMode,
+              clearedChatMessageMode: clearedMode,
+            ),
+          ),
+        );
+
+        // Default: both dimmed with strikethrough + labels visible
+        await tester.pumpWidget(
+          buildHarness(
+            deletedMode: DeletedMessageMode.strikeThrough,
+            clearedMode: DeletedMessageMode.strikeThrough,
+          ),
+        );
+        expect(find.text('deleted'), findsOneWidget);
+        expect(find.text('timed out 10m'), findsOneWidget);
+        expect(find.text('banned'), findsOneWidget);
+
+        // Live switch: hide deleted, show CLEARCHAT normally (no strikethrough)
+        await tester.pumpWidget(
+          buildHarness(
+            deletedMode: DeletedMessageMode.hide,
+            clearedMode: DeletedMessageMode.showNormally,
+          ),
+        );
+        expect(find.text('deleted'), findsNothing);
+        expect(find.text('timed out 10m'), findsOneWidget);
+        expect(find.text('banned'), findsOneWidget);
+
+        // Live switch: show deleted normally, hide CLEARCHAT
+        await tester.pumpWidget(
+          buildHarness(
+            deletedMode: DeletedMessageMode.showNormally,
+            clearedMode: DeletedMessageMode.hide,
+          ),
+        );
+        expect(find.text('deleted'), findsOneWidget);
+        expect(find.text('timed out 10m'), findsNothing);
+        expect(find.text('banned'), findsNothing);
+      },
+    );
   });
 
   group('Task 5: Slash Commands & Autocomplete', () {
@@ -808,7 +911,8 @@ void main() {
         timestampFormat: TimestampFormat.hhmmss,
         showBadges: false,
         messageLimit: 10000,
-        deletedMessageMode: DeletedMessageMode.hide,
+        deletedMessageMode: DeletedMessageMode.showNormally,
+        clearedChatMessageMode: DeletedMessageMode.hide,
         showReplyThreads: false,
         mentionSoundEnabled: false,
       );
@@ -817,7 +921,8 @@ void main() {
       expect(rt.timestampFormat, TimestampFormat.hhmmss);
       expect(rt.showBadges, isFalse);
       expect(rt.messageLimit, 10000);
-      expect(rt.deletedMessageMode, DeletedMessageMode.hide);
+      expect(rt.deletedMessageMode, DeletedMessageMode.showNormally);
+      expect(rt.clearedChatMessageMode, DeletedMessageMode.hide);
       expect(rt.showReplyThreads, isFalse);
       expect(rt.mentionSoundEnabled, isFalse);
     });

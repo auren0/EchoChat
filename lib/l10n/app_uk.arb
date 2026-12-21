@@ -223,8 +223,13 @@
   "replyThreadsDesc": "Відображати контекст початкового повідомлення над відповідями",
   "mentionSoundLabel": "Звук згадок",
   "mentionSoundDesc": "Відтворювати системний звук, коли вас згадують у чаті",
-  "deletedMessagesLabel": "Видалені повідомлення",
-  "deletedStrikeThrough": "Закреслювати",
-  "deletedHide": "Приховувати",
+  "deletedMessagesLabel": "Повідомлення, видалені модератором",
+  "clearedChatMessagesLabel": "Повідомлення забанених і з таймаутом (CLEARCHAT)",
+  "deletedStrikeThrough": "Показати тьмяно із закресленням",
+  "deletedHide": "Приховати",
+  "deletedShowNormally": "Показати звичайно",
+  "msgLabelDeleted": "видалено",
+  "msgLabelBanned": "бан",
+  "msgLabelTimedOut": "таймаут {duration}",
   "messageLimitLabel": "Ліміт повідомлень на вкладку"
 }

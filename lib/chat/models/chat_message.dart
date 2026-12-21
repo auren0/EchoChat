@@ -8,6 +8,20 @@ import 'emote.dart';
 
 enum ChatPlatform { twitch, kick }
 
+/// How a chat message was removed by moderation.
+enum MessageRemovalKind {
+  none,
+
+  /// Single message deleted by a moderator (Twitch CLEARMSG / Kick delete).
+  deleted,
+
+  /// Author was timed out (Twitch CLEARCHAT with ban-duration).
+  timedOut,
+
+  /// Author was permanently banned (Twitch CLEARCHAT without ban-duration / Kick ban).
+  banned,
+}
+
 /// 7TV username paint styling (linear/radial gradient + drop shadows).
 @immutable
 class SevenTvPaint {
@@ -115,6 +129,8 @@ class ChatMessage {
     this.isAction = false,
     this.isSystem = false,
     this.isDeleted = false,
+    this.removalKind = MessageRemovalKind.none,
+    this.timeoutDurationSeconds,
     this.isFirstMessage = false,
     this.isHighlight = false,
     this.highlightColor,
@@ -141,6 +157,8 @@ class ChatMessage {
   final bool isAction;
   final bool isSystem;
   final bool isDeleted;
+  final MessageRemovalKind removalKind;
+  final int? timeoutDurationSeconds;
   final bool isFirstMessage;
   final bool isHighlight;
   final Color? highlightColor;
@@ -150,8 +168,17 @@ class ChatMessage {
   final int? subMonths;
   final String? systemNotice;
 
+  /// Effective removal reason, preserving backwards compatibility when only
+  /// [isDeleted] is set.
+  MessageRemovalKind get effectiveRemovalKind {
+    if (removalKind != MessageRemovalKind.none) return removalKind;
+    return isDeleted ? MessageRemovalKind.deleted : MessageRemovalKind.none;
+  }
+
   ChatMessage copyWith({
     bool? isDeleted,
+    MessageRemovalKind? removalKind,
+    int? timeoutDurationSeconds,
     SevenTvPaint? paint,
     List<ChatBadge>? badges,
     List<MessageSegment>? segments,
@@ -177,6 +204,9 @@ class ChatMessage {
       isAction: isAction,
       isSystem: isSystem,
       isDeleted: isDeleted ?? this.isDeleted,
+      removalKind: removalKind ?? this.removalKind,
+      timeoutDurationSeconds:
+          timeoutDurationSeconds ?? this.timeoutDurationSeconds,
       isFirstMessage: isFirstMessage,
       isHighlight: isHighlight ?? this.isHighlight,
       highlightColor: highlightColor ?? this.highlightColor,

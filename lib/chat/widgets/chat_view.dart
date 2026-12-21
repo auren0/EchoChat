@@ -30,6 +30,7 @@ class ChatView extends StatefulWidget {
     this.showModButtons = false,
     this.modButtons = const <ModActionButton>[],
     this.deletedMessageMode = DeletedMessageMode.strikeThrough,
+    this.clearedChatMessageMode = DeletedMessageMode.strikeThrough,
     this.onUserTap,
     this.onLinkTap,
     this.onModAction,
@@ -53,6 +54,7 @@ class ChatView extends StatefulWidget {
   final bool showModButtons;
   final List<ModActionButton> modButtons;
   final DeletedMessageMode deletedMessageMode;
+  final DeletedMessageMode clearedChatMessageMode;
   final UserTapCallback? onUserTap;
   final LinkTapCallback? onLinkTap;
   final ModActionCallback? onModAction;
@@ -243,6 +245,7 @@ class _ChatViewState extends State<ChatView> {
                         showModButtons: widget.showModButtons,
                         modButtons: widget.modButtons,
                         deletedMessageMode: widget.deletedMessageMode,
+                        clearedChatMessageMode: widget.clearedChatMessageMode,
                         isSearchFocused: isSearchFocused,
                         onUserTap: widget.onUserTap,
                         onLinkTap: widget.onLinkTap,
@@ -350,6 +353,7 @@ class _MemoizedChatRow extends StatefulWidget {
     required this.showModButtons,
     required this.modButtons,
     this.deletedMessageMode = DeletedMessageMode.strikeThrough,
+    this.clearedChatMessageMode = DeletedMessageMode.strikeThrough,
     this.isSearchFocused = false,
     this.onUserTap,
     this.onLinkTap,
@@ -372,6 +376,7 @@ class _MemoizedChatRow extends StatefulWidget {
   final bool showModButtons;
   final List<ModActionButton> modButtons;
   final DeletedMessageMode deletedMessageMode;
+  final DeletedMessageMode clearedChatMessageMode;
   final bool isSearchFocused;
   final UserTapCallback? onUserTap;
   final LinkTapCallback? onLinkTap;
@@ -401,6 +406,7 @@ class _MemoizedChatRowState extends State<_MemoizedChatRow> {
         oldWidget.showReplyThreads != widget.showReplyThreads ||
         oldWidget.showModButtons != widget.showModButtons ||
         oldWidget.deletedMessageMode != widget.deletedMessageMode ||
+        oldWidget.clearedChatMessageMode != widget.clearedChatMessageMode ||
         oldWidget.isSearchFocused != widget.isSearchFocused ||
         !identical(oldWidget.modButtons, widget.modButtons)) {
       _cached = null;
@@ -429,6 +435,7 @@ class _MemoizedChatRowState extends State<_MemoizedChatRow> {
       showModButtons: widget.showModButtons,
       modButtons: widget.modButtons,
       deletedMessageMode: widget.deletedMessageMode,
+      clearedChatMessageMode: widget.clearedChatMessageMode,
       isSearchFocused: widget.isSearchFocused,
       onUserTap: widget.onUserTap,
       onLinkTap: widget.onLinkTap,

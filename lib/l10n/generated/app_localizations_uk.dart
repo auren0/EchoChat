@@ -744,13 +744,31 @@ class AppLocalizationsUk extends AppLocalizations {
       'Відтворювати системний звук, коли вас згадують у чаті';
 
   @override
-  String get deletedMessagesLabel => 'Видалені повідомлення';
+  String get deletedMessagesLabel => 'Повідомлення, видалені модератором';
 
   @override
-  String get deletedStrikeThrough => 'Закреслювати';
+  String get clearedChatMessagesLabel =>
+      'Повідомлення забанених і з таймаутом (CLEARCHAT)';
 
   @override
-  String get deletedHide => 'Приховувати';
+  String get deletedStrikeThrough => 'Показати тьмяно із закресленням';
+
+  @override
+  String get deletedHide => 'Приховати';
+
+  @override
+  String get deletedShowNormally => 'Показати звичайно';
+
+  @override
+  String get msgLabelDeleted => 'видалено';
+
+  @override
+  String get msgLabelBanned => 'бан';
+
+  @override
+  String msgLabelTimedOut(String duration) {
+    return 'таймаут $duration';
+  }
 
   @override
   String get messageLimitLabel => 'Ліміт повідомлень на вкладку';
