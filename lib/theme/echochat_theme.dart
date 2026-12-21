@@ -192,6 +192,7 @@ abstract final class EchoChatSizing {
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       visualDensity: VisualDensity.standard,
       shape: WidgetStatePropertyAll<OutlinedBorder>(controlShape(radius)),
+      splashFactory: InkRipple.splashFactory,
       backgroundColor: backgroundColor == null
           ? null
           : WidgetStatePropertyAll<Color>(backgroundColor),
@@ -215,6 +216,7 @@ abstract final class EchoChatSizing {
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       visualDensity: VisualDensity.standard,
       shape: WidgetStatePropertyAll<OutlinedBorder>(controlShape(radius)),
+      splashFactory: InkRipple.splashFactory,
       backgroundColor: backgroundColor == null
           ? null
           : WidgetStatePropertyAll<Color>(backgroundColor),
@@ -259,7 +261,7 @@ class EchoChatTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: ext.chatBackground,
       visualDensity: VisualDensity.compact,
-      splashFactory: InkSparkle.splashFactory,
+      splashFactory: InkRipple.splashFactory,
       extensions: <ThemeExtension<dynamic>>[ext],
       cardTheme: CardThemeData(
         elevation: 0,
@@ -272,6 +274,9 @@ class EchoChatTheme {
       listTileTheme: ListTileThemeData(
         shape: EchoChatSizing.tileShape(),
         contentPadding: EchoChatSizing.tilePadding,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: EchoChatSizing.rowButtonStyle(),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: EchoChatSizing.rowButtonStyle(),
@@ -290,6 +295,7 @@ class EchoChatTheme {
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
+          splashFactory: InkRipple.splashFactory,
           shape: WidgetStatePropertyAll<OutlinedBorder>(
             RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(EchoChatSizing.controlRadius),
@@ -299,6 +305,9 @@ class EchoChatTheme {
             BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45)),
           ),
         ),
+      ),
+      tabBarTheme: const TabBarThemeData(
+        splashFactory: InkRipple.splashFactory,
       ),
       chipTheme: ChipThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
