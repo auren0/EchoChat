@@ -99,14 +99,17 @@ class ChatMessageRow extends StatelessWidget {
       );
     }
 
-    final emoteHeight = (fontSize * 1.95).clamp(22.0, 34.0);
-    final badgeHeight = (fontSize * 1.25).clamp(15.0, 22.0);
+    final emoteHeight = (fontSize * 1.92).clamp(22.0, 34.0);
+    final badgeHeight = (fontSize * 1.22).clamp(15.0, 22.0);
     final baseTextColor = message.isDeleted
         ? scheme.onSurface.withValues(alpha: 0.42)
-        : scheme.onSurface;
+        : scheme.onSurface.withValues(alpha: 0.94);
     final baseStyle = TextStyle(
+      fontFamily: RippleTheme.fontFamily,
       fontSize: fontSize,
-      height: 1.38,
+      fontWeight: FontWeight.w400,
+      height: 1.44,
+      letterSpacing: -0.05,
       color: baseTextColor,
       decoration: message.isDeleted ? TextDecoration.lineThrough : null,
       fontStyle: message.isAction ? FontStyle.italic : FontStyle.normal,
@@ -123,7 +126,9 @@ class ChatMessageRow extends StatelessWidget {
         TextSpan(
           text: '$hh:$mm ',
           style: TextStyle(
-            fontSize: fontSize - 2,
+            fontFamily: RippleTheme.fontFamily,
+            fontSize: (fontSize - 2.0).clamp(10.0, 16.0),
+            fontWeight: FontWeight.w500,
             color: ripple.chatTimestampColor,
             fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
           ),
@@ -228,8 +233,10 @@ class ChatMessageRow extends StatelessWidget {
         TextSpan(
           text: message.displayName,
           style: TextStyle(
+            fontFamily: RippleTheme.fontFamily,
             fontSize: fontSize,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.1,
             color: nameColor,
           ),
           recognizer: onUserTap == null
@@ -385,7 +392,7 @@ class ChatMessageRow extends StatelessWidget {
             ? Border(left: BorderSide(color: scheme.primary, width: 3))
             : null,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: onReplyTap == null
           ? content
           : GestureDetector(
@@ -499,8 +506,10 @@ class _PaintedUsername extends StatelessWidget {
       child: Text(
         name,
         style: TextStyle(
+          fontFamily: RippleTheme.fontFamily,
           fontSize: fontSize,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.1,
           color: Colors.white,
           shadows: paint.shadows,
         ),

@@ -126,7 +126,7 @@ class AppSettings {
   const AppSettings({
     this.themeMode = ThemeMode.dark,
     this.seedColorValue = 0xFF7C5CFF,
-    this.fontSize = 13.5,
+    this.fontSize = 14.0,
     this.showTimestamps = true,
     this.alternatingRows = true,
     this.pauseOnHover = true,
@@ -241,7 +241,7 @@ class AppSettings {
       seedColorValue:
           (json['seedColorValue'] as num?)?.toInt() ??
           RippleTheme.defaultSeed.toARGB32(),
-      fontSize: ((json['fontSize'] as num?)?.toDouble() ?? 13.5).clamp(11, 22),
+      fontSize: ((json['fontSize'] as num?)?.toDouble() ?? 14.0).clamp(11, 22),
       showTimestamps: (json['showTimestamps'] as bool?) ?? true,
       alternatingRows: (json['alternatingRows'] as bool?) ?? true,
       pauseOnHover: (json['pauseOnHover'] as bool?) ?? true,

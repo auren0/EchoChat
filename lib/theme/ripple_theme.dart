@@ -191,6 +191,7 @@ abstract final class RippleSizing {
 
 class RippleTheme {
   static const Color defaultSeed = Color(0xFF7C5CFF);
+  static const String fontFamily = 'Inter';
 
   static ThemeData build({
     required Brightness brightness,
@@ -204,6 +205,7 @@ class RippleTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: ext.chatBackground,
