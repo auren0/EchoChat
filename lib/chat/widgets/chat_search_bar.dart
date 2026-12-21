@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -80,7 +81,10 @@ class ChatSearchBar extends StatelessWidget {
                         focusNode: focusNode,
                         autofocus: true,
                         hintText: l10n.searchChatHint,
-                        prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                        prefixIcon: const Icon(
+                          FluentIcons.search_20_regular,
+                          size: 20,
+                        ),
                         onChanged: onQueryChanged,
                       ),
                     ),
@@ -122,8 +126,8 @@ class ChatSearchBar extends StatelessWidget {
                         radius: EchoChatSizing.compactRadius,
                       ),
                       icon: const Icon(
-                        Icons.keyboard_arrow_up_rounded,
-                        size: 18,
+                        FluentIcons.chevron_up_20_regular,
+                        size: 20,
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -135,8 +139,8 @@ class ChatSearchBar extends StatelessWidget {
                         radius: EchoChatSizing.compactRadius,
                       ),
                       icon: const Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 18,
+                        FluentIcons.chevron_down_20_regular,
+                        size: 20,
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -147,7 +151,10 @@ class ChatSearchBar extends StatelessWidget {
                         size: EchoChatSizing.compactHeight,
                         radius: EchoChatSizing.compactRadius,
                       ),
-                      icon: const Icon(Icons.close_rounded, size: 16),
+                      icon: const Icon(
+                        FluentIcons.dismiss_20_regular,
+                        size: 20,
+                      ),
                     ),
                   ],
                 ),

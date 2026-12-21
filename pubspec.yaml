@@ -8,6 +8,7 @@ environment:
 
 dependencies:
   crypto: ^3.0.8
+  fluentui_system_icons: ^1.1.273
   flutter:
     sdk: flutter
   flutter_localizations:

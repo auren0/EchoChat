@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -189,7 +190,10 @@ class _QuickSwitcherDialogState extends State<QuickSwitcherDialog> {
                   focusNode: _inputFocus,
                   autofocus: true,
                   hintText: l10n.quickSwitcherHint,
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  prefixIcon: const Icon(
+                    FluentIcons.search_20_regular,
+                    size: 20,
+                  ),
                 ),
               ),
               Divider(
@@ -220,9 +224,8 @@ class _QuickSwitcherDialogState extends State<QuickSwitcherDialog> {
                                   .withValues(alpha: 0.7),
                               shape: EchoChatSizing.tileShape(),
                               contentPadding: EchoChatSizing.tilePadding,
-                              leading: Icon(
-                                Icons.add_circle_outline_rounded,
-                                color: scheme.primary,
+                              leading: const EchoChatLeadingIcon(
+                                icon: FluentIcons.add_circle_20_regular,
                               ),
                               title: Text(
                                 l10n.quickSwitcherJoinChannel(q),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
@@ -244,7 +245,7 @@ class _ChannelHeaderState extends State<ChannelHeader> {
               icon: Badge(
                 isLabelVisible: widget.modLogCount > 0,
                 label: Text('${widget.modLogCount}'),
-                child: const Icon(Icons.shield_outlined, size: 16),
+                child: const Icon(FluentIcons.shield_20_regular, size: 20),
               ),
             ),
           ],
@@ -257,7 +258,7 @@ class _ChannelHeaderState extends State<ChannelHeader> {
                 size: EchoChatSizing.compactHeight,
                 radius: EchoChatSizing.compactRadius,
               ),
-              icon: const Icon(Icons.open_in_new_rounded, size: 16),
+              icon: const Icon(FluentIcons.open_20_regular, size: 20),
             ),
           ],
         ],
@@ -356,8 +357,8 @@ class _ViewerCountBadge extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Icon(
-          Icons.person_outline_rounded,
-          size: 13.5,
+          FluentIcons.person_20_regular,
+          size: 16,
           color: const Color(0xFFFF453A).withValues(alpha: 0.9),
         ),
         const SizedBox(width: 3),

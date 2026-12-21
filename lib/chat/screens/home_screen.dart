@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -664,7 +665,7 @@ class _EmptyWelcome extends StatelessWidget {
                 const SizedBox(height: 24),
                 FilledButton.icon(
                   onPressed: onAddChannel,
-                  icon: const Icon(Icons.add_rounded, size: 18),
+                  icon: const Icon(FluentIcons.add_20_regular, size: 20),
                   label: Text(l10n.joinChannelShortcut),
                 ),
                 const SizedBox(height: 12),
@@ -675,12 +676,18 @@ class _EmptyWelcome extends StatelessWidget {
                   children: <Widget>[
                     OutlinedButton.icon(
                       onPressed: onOpenSettings,
-                      icon: const Icon(Icons.login_rounded, size: 16),
+                      icon: const Icon(
+                        FluentIcons.arrow_enter_20_regular,
+                        size: 20,
+                      ),
                       label: Text(l10n.twitchLogin),
                     ),
                     OutlinedButton.icon(
                       onPressed: onOpenBenchmark,
-                      icon: const Icon(Icons.speed_rounded, size: 16),
+                      icon: const Icon(
+                        FluentIcons.top_speed_20_regular,
+                        size: 20,
+                      ),
                       label: Text(l10n.benchmarkSpike),
                     ),
                   ],

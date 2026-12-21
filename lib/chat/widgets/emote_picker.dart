@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/emote_engine/animated_emote_widget.dart';
@@ -131,8 +132,8 @@ class _EmotePickerState extends State<EmotePicker> {
                       autofocus: true,
                       hintText: l10n.searchEmotesHint,
                       prefixIcon: Icon(
-                        Icons.search_rounded,
-                        size: 18,
+                        FluentIcons.search_20_regular,
+                        size: 20,
                         color: scheme.onSurfaceVariant,
                       ),
                       onChanged: (v) => setState(() => _query = v.trim()),
@@ -145,7 +146,7 @@ class _EmotePickerState extends State<EmotePicker> {
                       size: EchoChatSizing.inputHeight,
                       radius: EchoChatSizing.inputRadius,
                     ),
-                    icon: const Icon(Icons.close_rounded, size: 18),
+                    icon: const Icon(FluentIcons.dismiss_20_regular, size: 20),
                   ),
                 ],
               ),
@@ -228,8 +229,8 @@ class _EmotePickerState extends State<EmotePicker> {
                                       top: 2,
                                       right: 2,
                                       child: Icon(
-                                        Icons.star_rounded,
-                                        size: 11,
+                                        FluentIcons.star_20_filled,
+                                        size: 12,
                                         color: scheme.primary,
                                       ),
                                     ),
@@ -279,9 +280,9 @@ class _EmotePickerState extends State<EmotePicker> {
                       ),
                       icon: Icon(
                         widget.favorites.contains(_hovered!.code)
-                            ? Icons.star_rounded
-                            : Icons.star_outline_rounded,
-                        size: 17,
+                            ? FluentIcons.star_20_filled
+                            : FluentIcons.star_20_regular,
+                        size: 20,
                         color: scheme.primary,
                       ),
                     ),

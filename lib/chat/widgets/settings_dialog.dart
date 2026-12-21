@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -141,44 +142,51 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   List<_NavPageSpec> _navPages(AppLocalizations l10n) => <_NavPageSpec>[
     _NavPageSpec(
       page: SettingsPage.account,
-      icon: Icons.person_outline_rounded,
+      icon: FluentIcons.person_20_regular,
+      selectedIcon: FluentIcons.person_20_filled,
       title: l10n.sectionAccount,
       keywords: 'twitch login oauth token client scopes',
     ),
     _NavPageSpec(
       page: SettingsPage.appearance,
-      icon: Icons.palette_outlined,
+      icon: FluentIcons.color_20_regular,
+      selectedIcon: FluentIcons.color_20_filled,
       title: l10n.sectionAppearance,
       keywords: 'theme dark oled light accent color language font emote size',
     ),
     _NavPageSpec(
       page: SettingsPage.chat,
-      icon: Icons.chat_bubble_outline_rounded,
+      icon: FluentIcons.chat_20_regular,
+      selectedIcon: FluentIcons.chat_20_filled,
       title: l10n.sectionChat,
       keywords:
           'timestamps rows shading hover badges limit deleted reply threads mention sound',
     ),
     _NavPageSpec(
       page: SettingsPage.moderation,
-      icon: Icons.shield_outlined,
+      icon: FluentIcons.shield_20_regular,
+      selectedIcon: FluentIcons.shield_20_filled,
       title: l10n.sectionModeration,
       keywords: 'mod buttons timeout ban delete automod log',
     ),
     _NavPageSpec(
       page: SettingsPage.filters,
-      icon: Icons.filter_alt_outlined,
+      icon: FluentIcons.filter_20_regular,
+      selectedIcon: FluentIcons.filter_20_filled,
       title: l10n.sectionFilters,
       keywords: 'filter regex highlight ignore banwords blocked terms json',
     ),
     _NavPageSpec(
       page: SettingsPage.hotkeys,
-      icon: Icons.keyboard_rounded,
+      icon: FluentIcons.keyboard_20_regular,
+      selectedIcon: FluentIcons.keyboard_20_filled,
       title: l10n.sectionHotkeys,
       keywords: 'shortcut ctrl tab switcher search emote picker',
     ),
     _NavPageSpec(
       page: SettingsPage.about,
-      icon: Icons.info_outline_rounded,
+      icon: FluentIcons.info_20_regular,
+      selectedIcon: FluentIcons.info_20_filled,
       title: l10n.sectionAbout,
       keywords: 'version echochat desktop windows linux',
     ),
@@ -225,8 +233,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
-                      Icons.tune_rounded,
-                      size: 18,
+                      FluentIcons.options_20_regular,
+                      size: 20,
                       color: scheme.onPrimaryContainer,
                     ),
                   ),
@@ -243,7 +251,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded, size: 19),
+                    icon: const Icon(FluentIcons.dismiss_20_regular, size: 20),
                   ),
                 ],
               ),
@@ -281,8 +289,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                                 controller: _searchCtrl,
                                 hintText: l10n.settingsSearchHint,
                                 prefixIcon: const Icon(
-                                  Icons.search_rounded,
-                                  size: 17,
+                                  FluentIcons.search_20_regular,
+                                  size: 20,
                                 ),
                                 onChanged: (v) {
                                   setState(() {
@@ -325,8 +333,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                                     shape: EchoChatSizing.tileShape(),
                                     contentPadding: EchoChatSizing.tilePadding,
                                     leading: Icon(
-                                      item.icon,
-                                      size: 18,
+                                      selected ? item.selectedIcon : item.icon,
+                                      size: 20,
                                       color: selected
                                           ? scheme.onSecondaryContainer
                                           : scheme.onSurfaceVariant,
@@ -397,7 +405,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       case SettingsPage.account:
         return <Widget>[
           _SettingsSectionCard(
-            icon: Icons.person_outline_rounded,
+            icon: FluentIcons.person_20_regular,
             title: l10n.sectionAccount,
             description: l10n.sectionAccountDesc,
             child: _buildAccountBody(context, settings, notifier, l10n),
@@ -407,7 +415,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       case SettingsPage.appearance:
         return <Widget>[
           _SettingsSectionCard(
-            icon: Icons.palette_outlined,
+            icon: FluentIcons.color_20_regular,
             title: l10n.sectionAppearance,
             description: l10n.sectionAppearanceDesc,
             child: _buildAppearanceBody(
@@ -423,7 +431,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       case SettingsPage.chat:
         return <Widget>[
           _SettingsSectionCard(
-            icon: Icons.chat_bubble_outline_rounded,
+            icon: FluentIcons.chat_20_regular,
             title: l10n.sectionChat,
             description: l10n.sectionChatDesc,
             child: _buildChatBody(context, settings, notifier, l10n),
@@ -433,7 +441,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       case SettingsPage.moderation:
         return <Widget>[
           _SettingsSectionCard(
-            icon: Icons.shield_outlined,
+            icon: FluentIcons.shield_20_regular,
             title: l10n.sectionModeration,
             description: l10n.sectionModerationDesc,
             child: _buildModerationBody(context, settings, notifier, l10n),
@@ -539,7 +547,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                 ),
                 OutlinedButton.icon(
                   onPressed: notifier.signOut,
-                  icon: const Icon(Icons.logout_rounded, size: 16),
+                  icon: const Icon(FluentIcons.sign_out_20_regular, size: 20),
                   label: Text(l10n.signOut),
                 ),
               ],
@@ -565,8 +573,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
-                    Icons.live_tv_rounded,
-                    size: 20,
+                    FluentIcons.tv_20_regular,
+                    size: 22,
                     color: ext.twitchAccent,
                   ),
                 ),
@@ -615,7 +623,10 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                     ),
-                    icon: const Icon(Icons.login_rounded, size: 16),
+                    icon: const Icon(
+                      FluentIcons.arrow_enter_20_regular,
+                      size: 20,
+                    ),
                     label: Text(l10n.signInWithTwitch),
                   ),
               ],
@@ -632,7 +643,11 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
             ),
             child: Row(
               children: <Widget>[
-                Icon(Icons.warning_amber_rounded, size: 18, color: scheme.error),
+                Icon(
+                  FluentIcons.warning_20_regular,
+                  size: 20,
+                  color: scheme.error,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -686,11 +701,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
         ListTile(
           shape: EchoChatSizing.tileShape(),
           contentPadding: EchoChatSizing.tilePadding,
-          leading: Icon(
-            Icons.code_rounded,
-            size: 18,
-            color: scheme.onSurfaceVariant,
-          ),
+          leading: const EchoChatLeadingIcon(icon: FluentIcons.code_20_regular),
           title: Text(
             l10n.advanced,
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -703,7 +714,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
             turns: _advancedExpanded ? 0.5 : 0.0,
             duration: ext.motionFast,
             curve: ext.motionCurve,
-            child: const Icon(Icons.expand_more_rounded, size: 20),
+            child: const Icon(FluentIcons.chevron_down_20_regular, size: 20),
           ),
           onTap: () => setState(() => _advancedExpanded = !_advancedExpanded),
         ),
@@ -773,29 +784,32 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _SettingRowLabel(label: l10n.themeLabel),
+        _SettingRowLabel(
+          icon: FluentIcons.dark_theme_20_regular,
+          label: l10n.themeLabel,
+        ),
         const SizedBox(height: 8),
         SegmentedButton<AppThemeChoice>(
           segments: <ButtonSegment<AppThemeChoice>>[
             ButtonSegment<AppThemeChoice>(
               value: AppThemeChoice.system,
               label: Text(l10n.themeSystem),
-              icon: const Icon(Icons.desktop_windows_rounded, size: 16),
+              icon: const Icon(FluentIcons.desktop_20_regular, size: 20),
             ),
             ButtonSegment<AppThemeChoice>(
               value: AppThemeChoice.dark,
               label: Text(l10n.themeDark),
-              icon: const Icon(Icons.dark_mode_rounded, size: 16),
+              icon: const Icon(FluentIcons.weather_moon_20_regular, size: 20),
             ),
             ButtonSegment<AppThemeChoice>(
               value: AppThemeChoice.oled,
               label: Text(l10n.themeOled),
-              icon: const Icon(Icons.contrast_rounded, size: 16),
+              icon: const Icon(FluentIcons.dark_theme_20_regular, size: 20),
             ),
             ButtonSegment<AppThemeChoice>(
               value: AppThemeChoice.light,
               label: Text(l10n.themeLight),
-              icon: const Icon(Icons.light_mode_rounded, size: 16),
+              icon: const Icon(FluentIcons.weather_sunny_20_regular, size: 20),
             ),
           ],
           selected: <AppThemeChoice>{settings.themeChoice},
@@ -805,7 +819,10 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
 
         Row(
           children: <Widget>[
-            _SettingRowLabel(label: l10n.accentLabel),
+            _SettingRowLabel(
+              icon: FluentIcons.color_20_regular,
+              label: l10n.accentLabel,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Wrap(
@@ -835,7 +852,10 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
         ),
         _sectionDivider(scheme),
 
-        _SettingRowLabel(label: l10n.languageLabel),
+        _SettingRowLabel(
+          icon: FluentIcons.globe_20_regular,
+          label: l10n.languageLabel,
+        ),
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(10),
@@ -862,6 +882,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
         _sectionDivider(scheme),
 
         _SliderRow(
+          icon: FluentIcons.text_font_20_regular,
           label: l10n.fontSizeLabel,
           valueBadge: '${settings.fontSize.toStringAsFixed(1)} pt',
           value: settings.fontSize,
@@ -872,6 +893,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
         ),
         const SizedBox(height: 6),
         _SliderRow(
+          icon: FluentIcons.emoji_20_regular,
           label: l10n.emoteSizeLabel,
           valueBadge: '${(settings.emoteScale * 100).round()}%',
           value: settings.emoteScale,
@@ -898,7 +920,10 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _SettingRowLabel(label: l10n.timestampFormatLabel),
+        _SettingRowLabel(
+          icon: FluentIcons.clock_20_regular,
+          label: l10n.timestampFormatLabel,
+        ),
         const SizedBox(height: 8),
         SegmentedButton<TimestampFormat>(
           segments: <ButtonSegment<TimestampFormat>>[
@@ -925,30 +950,35 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
         _sectionDivider(scheme),
 
         _SettingsSwitchTile(
+          icon: FluentIcons.text_align_left_20_regular,
           title: l10n.alternatingRows,
           subtitle: l10n.alternatingRowsDesc,
           value: settings.alternatingRows,
           onChanged: notifier.setAlternatingRows,
         ),
         _SettingsSwitchTile(
+          icon: FluentIcons.pause_circle_20_regular,
           title: l10n.pauseOnHover,
           subtitle: l10n.pauseOnHoverDesc,
           value: settings.pauseOnHover,
           onChanged: notifier.setPauseOnHover,
         ),
         _SettingsSwitchTile(
+          icon: FluentIcons.ribbon_20_regular,
           title: l10n.showBadgesLabel,
           subtitle: l10n.showBadgesDesc,
           value: settings.showBadges,
           onChanged: notifier.setShowBadges,
         ),
         _SettingsSwitchTile(
+          icon: FluentIcons.arrow_reply_20_regular,
           title: l10n.replyThreadsLabel,
           subtitle: l10n.replyThreadsDesc,
           value: settings.showReplyThreads,
           onChanged: notifier.setShowReplyThreads,
         ),
         _SettingsSwitchTile(
+          icon: FluentIcons.alert_20_regular,
           title: l10n.mentionSoundLabel,
           subtitle: l10n.mentionSoundDesc,
           value: settings.mentionSoundEnabled,
@@ -956,7 +986,10 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
         ),
         _sectionDivider(scheme),
 
-        _SettingRowLabel(label: l10n.deletedMessagesLabel),
+        _SettingRowLabel(
+          icon: FluentIcons.chat_dismiss_20_regular,
+          label: l10n.deletedMessagesLabel,
+        ),
         const SizedBox(height: 8),
         SegmentedButton<DeletedMessageMode>(
           segments: <ButtonSegment<DeletedMessageMode>>[
@@ -974,7 +1007,10 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
         ),
         _sectionDivider(scheme),
 
-        _SettingRowLabel(label: l10n.messageLimitLabel),
+        _SettingRowLabel(
+          icon: FluentIcons.history_20_regular,
+          label: l10n.messageLimitLabel,
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -1007,6 +1043,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         _SettingsSwitchTile(
+          icon: FluentIcons.shield_20_regular,
           title: l10n.showModButtons,
           subtitle: l10n.showModButtonsDesc,
           value: settings.showModButtons,
@@ -1049,7 +1086,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
           runSpacing: 8,
           children: <Widget>[
             ActionChip(
-              avatar: const Icon(Icons.add_rounded, size: 16),
+              avatar: const Icon(FluentIcons.add_20_regular, size: 18),
               label: const Text('30s'),
               onPressed: () => _addPresetModButton(
                 settings,
@@ -1061,7 +1098,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
               ),
             ),
             ActionChip(
-              avatar: const Icon(Icons.add_rounded, size: 16),
+              avatar: const Icon(FluentIcons.add_20_regular, size: 18),
               label: const Text('5m'),
               onPressed: () => _addPresetModButton(
                 settings,
@@ -1073,7 +1110,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
               ),
             ),
             ActionChip(
-              avatar: const Icon(Icons.add_rounded, size: 16),
+              avatar: const Icon(FluentIcons.add_20_regular, size: 18),
               label: const Text('1h'),
               onPressed: () => _addPresetModButton(
                 settings,
@@ -1097,7 +1134,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                 builder: (_) => const ModLogDialog(),
               );
             },
-            icon: const Icon(Icons.shield_rounded, size: 16),
+            icon: const Icon(FluentIcons.shield_20_filled, size: 20),
             label: Text(l10n.modLogTitle),
           ),
         ),
@@ -1120,7 +1157,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     return <Widget>[
       for (final entry in grouped.entries) ...<Widget>[
         _SettingsSectionCard(
-          icon: Icons.keyboard_rounded,
+          icon: FluentIcons.keyboard_20_regular,
           title: entry.key,
           description: '',
           child: Column(
@@ -1133,6 +1170,9 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                     contentPadding: EchoChatSizing.tilePadding,
                     tileColor: scheme.surfaceContainerHigh.withValues(
                       alpha: 0.4,
+                    ),
+                    leading: const EchoChatLeadingIcon(
+                      icon: FluentIcons.keyboard_20_regular,
                     ),
                     title: Text(
                       hk.label,
@@ -1187,7 +1227,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   Widget _buildAboutCard(BuildContext context, AppLocalizations l10n) {
     final scheme = Theme.of(context).colorScheme;
     return _SettingsSectionCard(
-      icon: Icons.info_outline_rounded,
+      icon: FluentIcons.info_20_regular,
       title: l10n.sectionAbout,
       description: l10n.sectionAboutDesc,
       child: Column(
@@ -1266,12 +1306,14 @@ class _NavPageSpec {
   const _NavPageSpec({
     required this.page,
     required this.icon,
+    required this.selectedIcon,
     required this.title,
     required this.keywords,
   });
 
   final SettingsPage page;
   final IconData icon;
+  final IconData selectedIcon;
   final String title;
   final String keywords;
 }
@@ -1306,8 +1348,8 @@ class _SettingsSectionCard extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Icon(icon, size: 18, color: scheme.primary),
-                const SizedBox(width: 8),
+                EchoChatLeadingIcon(icon: icon),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1342,21 +1384,36 @@ class _SettingsSectionCard extends StatelessWidget {
 }
 
 class _SettingRowLabel extends StatelessWidget {
-  const _SettingRowLabel({required this.label});
+  const _SettingRowLabel({required this.label, this.icon});
 
   final String label;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+    if (icon == null) {
+      return Text(
+        label,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        EchoChatLeadingIcon(icon: icon!, containerSize: 28, size: 18),
+        const SizedBox(width: 8),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+      ],
     );
   }
 }
 
 class _SliderRow extends StatelessWidget {
   const _SliderRow({
+    this.icon,
     required this.label,
     required this.valueBadge,
     required this.value,
@@ -1366,6 +1423,7 @@ class _SliderRow extends StatelessWidget {
     required this.onChanged,
   });
 
+  final IconData? icon;
   final String label;
   final String valueBadge;
   final double value;
@@ -1379,7 +1437,7 @@ class _SliderRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Row(
       children: <Widget>[
-        _SettingRowLabel(label: label),
+        _SettingRowLabel(icon: icon, label: label),
         const SizedBox(width: 10),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -1414,12 +1472,14 @@ class _SliderRow extends StatelessWidget {
 
 class _SettingsSwitchTile extends StatelessWidget {
   const _SettingsSwitchTile({
+    required this.icon,
     required this.title,
     required this.subtitle,
     required this.value,
     required this.onChanged,
   });
 
+  final IconData icon;
   final String title;
   final String subtitle;
   final bool value;
@@ -1431,6 +1491,7 @@ class _SettingsSwitchTile extends StatelessWidget {
     return SwitchListTile(
       shape: EchoChatSizing.tileShape(),
       contentPadding: EchoChatSizing.tilePadding,
+      secondary: EchoChatLeadingIcon(icon: icon),
       title: Text(
         title,
         style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
@@ -1504,7 +1565,11 @@ class _AccentSwatch extends StatelessWidget {
           ),
         ),
         child: selected
-            ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+            ? const Icon(
+                FluentIcons.checkmark_20_filled,
+                size: 16,
+                color: Colors.white,
+              )
             : null,
       ),
     );

@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/echochat_theme.dart';
@@ -72,7 +73,7 @@ class _PollPredictionBannerState extends State<PollPredictionBanner> {
           onTap: () => setState(() => _expanded = !_expanded),
           child: Row(
             children: <Widget>[
-              Icon(Icons.poll_rounded, size: 16, color: scheme.primary),
+              Icon(FluentIcons.poll_20_regular, size: 20, color: scheme.primary),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -92,9 +93,9 @@ class _PollPredictionBannerState extends State<PollPredictionBanner> {
               const SizedBox(width: 4),
               Icon(
                 _expanded
-                    ? Icons.expand_more_rounded
-                    : Icons.chevron_right_rounded,
-                size: 16,
+                    ? FluentIcons.chevron_down_20_regular
+                    : FluentIcons.chevron_right_20_regular,
+                size: 20,
               ),
             ],
           ),
@@ -127,7 +128,11 @@ class _PollPredictionBannerState extends State<PollPredictionBanner> {
           onTap: () => setState(() => _expanded = !_expanded),
           child: Row(
             children: <Widget>[
-              Icon(Icons.insights_rounded, size: 16, color: scheme.tertiary),
+              Icon(
+                FluentIcons.data_trending_20_regular,
+                size: 20,
+                color: scheme.tertiary,
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(

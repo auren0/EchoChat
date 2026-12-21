@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/emote_engine/emote_cache.dart';
@@ -300,9 +301,9 @@ class _ChatViewState extends State<ChatView> {
                             ),
                             icon: Icon(
                               unread > 0
-                                  ? Icons.arrow_downward_rounded
-                                  : Icons.pause_circle_outline_rounded,
-                              size: 16,
+                                  ? FluentIcons.arrow_down_20_regular
+                                  : FluentIcons.pause_circle_20_regular,
+                              size: 20,
                             ),
                             label: Text(
                               unread > 0

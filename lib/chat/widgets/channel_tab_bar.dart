@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -208,8 +209,8 @@ class ChannelTabBar extends StatelessWidget {
                                           child: Padding(
                                             padding: const EdgeInsets.all(3),
                                             child: Icon(
-                                              Icons.close_rounded,
-                                              size: 13,
+                                              FluentIcons.dismiss_20_regular,
+                                              size: 14,
                                               color: scheme.onSurfaceVariant,
                                             ),
                                           ),
@@ -230,7 +231,7 @@ class ChannelTabBar extends StatelessWidget {
                   child: IconButton(
                     onPressed: onAddChannel,
                     tooltip: l10n.joinChannelTooltip,
-                    icon: const Icon(Icons.add_rounded, size: 18),
+                    icon: const Icon(FluentIcons.add_20_regular, size: 20),
                     style: EchoChatSizing.rowIconButtonStyle(
                       size: EchoChatSizing.compactHeight,
                       radius: EchoChatSizing.compactRadius,
@@ -245,7 +246,7 @@ class ChannelTabBar extends StatelessWidget {
             IconButton(
               onPressed: onOpenQuickSwitcher,
               tooltip: l10n.quickSwitcherTooltip,
-              icon: const Icon(Icons.search_rounded, size: 17),
+              icon: const Icon(FluentIcons.search_20_regular, size: 20),
             ),
             const SizedBox(width: 4),
           ],
@@ -254,13 +255,13 @@ class ChannelTabBar extends StatelessWidget {
           IconButton(
             onPressed: onOpenBenchmark,
             tooltip: l10n.benchmarkTooltip,
-            icon: const Icon(Icons.speed_rounded, size: 18),
+            icon: const Icon(FluentIcons.top_speed_20_regular, size: 20),
           ),
           const SizedBox(width: 2),
           IconButton(
             onPressed: onOpenSettings,
             tooltip: l10n.settingsTooltip,
-            icon: const Icon(Icons.tune_rounded, size: 18),
+            icon: const Icon(FluentIcons.options_20_regular, size: 20),
           ),
         ],
       ),

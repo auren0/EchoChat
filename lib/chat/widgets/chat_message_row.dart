@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -370,7 +371,7 @@ class ChatMessageRow extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   Icon(
-                    Icons.auto_awesome_rounded,
+                    FluentIcons.sparkle_20_filled,
                     size: fontSize - 1,
                     color: scheme.tertiary,
                   ),
@@ -392,7 +393,7 @@ class ChatMessageRow extends StatelessWidget {
               child: Row(
                 children: <Widget>[
                   Icon(
-                    Icons.reply_rounded,
+                    FluentIcons.arrow_reply_20_regular,
                     size: fontSize - 1,
                     color: scheme.onSurfaceVariant,
                   ),
@@ -663,7 +664,7 @@ class _HoverableMessageRowState extends State<_HoverableMessageRow> {
                         onPressed: () => _triggerMod(
                           const ModActionButton(
                             label: 'Unban',
-                            icon: Icons.undo_rounded,
+                            icon: FluentIcons.arrow_undo_20_regular,
                             type: ModActionType.unban,
                           ),
                         ),
@@ -673,7 +674,10 @@ class _HoverableMessageRowState extends State<_HoverableMessageRow> {
                           radius: btnRadius,
                           foregroundColor: scheme.onSurfaceVariant,
                         ),
-                        icon: const Icon(Icons.undo_rounded, size: 14),
+                        icon: const Icon(
+                          FluentIcons.arrow_undo_20_regular,
+                          size: 16,
+                        ),
                       ),
                     ],
                     if (widget.onReplyTap != null)
@@ -685,7 +689,10 @@ class _HoverableMessageRowState extends State<_HoverableMessageRow> {
                           radius: btnRadius,
                           foregroundColor: scheme.onSurfaceVariant,
                         ),
-                        icon: const Icon(Icons.reply_rounded, size: 14),
+                        icon: const Icon(
+                          FluentIcons.arrow_reply_20_regular,
+                          size: 16,
+                        ),
                       ),
                     if (widget.onCopyMessage != null)
                       IconButton(
@@ -696,7 +703,7 @@ class _HoverableMessageRowState extends State<_HoverableMessageRow> {
                           radius: btnRadius,
                           foregroundColor: scheme.onSurfaceVariant,
                         ),
-                        icon: const Icon(Icons.copy_rounded, size: 13.5),
+                        icon: const Icon(FluentIcons.copy_20_regular, size: 16),
                       ),
                   ],
                 ),

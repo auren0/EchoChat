@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/emote_engine/animated_emote_widget.dart';
@@ -92,8 +93,8 @@ class _PinnedMessageBarState extends State<PinnedMessageBar> {
                     Padding(
                       padding: EdgeInsets.only(top: _expanded ? 3 : 0),
                       child: Icon(
-                        Icons.push_pin_rounded,
-                        size: 15,
+                        FluentIcons.pin_20_filled,
+                        size: 20,
                         color: scheme.primary,
                       ),
                     ),
@@ -148,8 +149,8 @@ class _PinnedMessageBarState extends State<PinnedMessageBar> {
                         duration: ext.motionFast,
                         curve: ext.motionCurve,
                         child: const Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 17,
+                          FluentIcons.chevron_down_20_regular,
+                          size: 20,
                         ),
                       ),
                     ),
@@ -161,7 +162,10 @@ class _PinnedMessageBarState extends State<PinnedMessageBar> {
                         size: 28,
                         radius: 8,
                       ),
-                      icon: const Icon(Icons.close_rounded, size: 15),
+                      icon: const Icon(
+                        FluentIcons.dismiss_20_regular,
+                        size: 20,
+                      ),
                     ),
                   ],
                 ),

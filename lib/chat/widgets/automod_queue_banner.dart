@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
@@ -55,8 +56,8 @@ class _AutoModQueueBannerState extends State<AutoModQueueBanner> {
                   Row(
                     children: <Widget>[
                       Icon(
-                        Icons.shield_outlined,
-                        size: 16,
+                        FluentIcons.shield_20_regular,
+                        size: 20,
                         color: scheme.tertiary,
                       ),
                       const SizedBox(width: 8),
@@ -81,8 +82,8 @@ class _AutoModQueueBannerState extends State<AutoModQueueBanner> {
                           duration: ext.motionFast,
                           curve: ext.motionCurve,
                           child: const Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 17,
+                            FluentIcons.chevron_down_20_regular,
+                            size: 20,
                           ),
                         ),
                       ),
@@ -181,8 +182,8 @@ class _AutoModQueueBannerState extends State<AutoModQueueBanner> {
                                     ),
                                   ),
                                   icon: const Icon(
-                                    Icons.check_rounded,
-                                    size: 15,
+                                    FluentIcons.checkmark_20_regular,
+                                    size: 20,
                                   ),
                                   label: Text(l10n.autoModApprove),
                                 ),
@@ -199,8 +200,8 @@ class _AutoModQueueBannerState extends State<AutoModQueueBanner> {
                                     foregroundColor: scheme.onErrorContainer,
                                   ),
                                   icon: const Icon(
-                                    Icons.close_rounded,
-                                    size: 15,
+                                    FluentIcons.dismiss_20_regular,
+                                    size: 20,
                                   ),
                                   label: Text(l10n.autoModDeny),
                                 ),

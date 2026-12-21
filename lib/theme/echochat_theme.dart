@@ -371,3 +371,40 @@ extension EchoChatThemeContext on BuildContext {
   EchoChatThemeData get echoChatTheme =>
       Theme.of(this).extension<EchoChatThemeData>()!;
 }
+
+/// Consistent rounded icon container for ListTile and settings row leading icons.
+class EchoChatLeadingIcon extends StatelessWidget {
+  const EchoChatLeadingIcon({
+    super.key,
+    required this.icon,
+    this.color,
+    this.backgroundColor,
+    this.size = 20,
+    this.containerSize = 34,
+  });
+
+  final IconData icon;
+  final Color? color;
+  final Color? backgroundColor;
+  final double size;
+  final double containerSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fg = color ?? scheme.primary;
+    final bg =
+        backgroundColor ??
+        scheme.surfaceContainerHighest.withValues(alpha: 0.7);
+    return Container(
+      width: containerSize,
+      height: containerSize,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, size: size, color: fg),
+    );
+  }
+}

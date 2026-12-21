@@ -27,6 +27,7 @@ import 'package:echochat/core/emote_engine/shared_emote_clock.dart';
 import 'package:echochat/core/storage/app_storage.dart';
 import 'package:echochat/l10n/l10n.dart';
 import 'package:echochat/theme/echochat_theme.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -176,16 +177,16 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(Icons.push_pin_rounded), findsOneWidget);
+      expect(find.byIcon(FluentIcons.pin_20_filled), findsOneWidget);
       expect(find.text('Pinned by Streamer'), findsNothing);
 
       // Expand
-      await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+      await tester.tap(find.byIcon(FluentIcons.chevron_down_20_regular));
       await tester.pumpAndSettle();
       expect(find.text('Pinned by Streamer'), findsOneWidget);
 
       // Dismiss
-      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.tap(find.byIcon(FluentIcons.dismiss_20_regular));
       await tester.pump();
       expect(dismissed, isTrue);
     });
@@ -434,9 +435,9 @@ void main() {
       );
 
       expect(find.text('2 / 5'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+      await tester.tap(find.byIcon(FluentIcons.chevron_down_20_regular));
       expect(nextTapped, isTrue);
-      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.tap(find.byIcon(FluentIcons.dismiss_20_regular));
       expect(closed, isTrue);
     });
   });

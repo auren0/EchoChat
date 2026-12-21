@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -486,8 +487,8 @@ class _ChatInputBarState extends State<ChatInputBar> {
                     child: Row(
                       children: <Widget>[
                         Icon(
-                          Icons.reply_rounded,
-                          size: 15,
+                          FluentIcons.arrow_reply_20_regular,
+                          size: 16,
                           color: scheme.onSecondaryContainer,
                         ),
                         const SizedBox(width: 6),
@@ -510,7 +511,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
                           onTap: widget.onCancelReply,
                           child: const Padding(
                             padding: EdgeInsets.all(2),
-                            child: Icon(Icons.close_rounded, size: 15),
+                            child: Icon(
+                              FluentIcons.dismiss_20_regular,
+                              size: 16,
+                            ),
                           ),
                         ),
                       ],
@@ -555,7 +559,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                   size: EchoChatSizing.inputHeight,
                   radius: EchoChatSizing.inputRadius,
                 ),
-                icon: const Icon(Icons.emoji_emotions_outlined, size: 20),
+                icon: const Icon(FluentIcons.emoji_20_regular, size: 22),
               ),
               const SizedBox(width: 8),
               if (canSend)
@@ -566,7 +570,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                     radius: EchoChatSizing.inputRadius,
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                   ),
-                  icon: const Icon(Icons.send_rounded, size: 17),
+                  icon: const Icon(FluentIcons.send_20_regular, size: 20),
                   label: Text(l10n.send),
                 )
               else if (widget.platform == ChatPlatform.twitch)
@@ -577,7 +581,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                     radius: EchoChatSizing.inputRadius,
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                   ),
-                  icon: const Icon(Icons.login_rounded, size: 17),
+                  icon: const Icon(FluentIcons.arrow_enter_20_regular, size: 20),
                   label: Text(l10n.signIn),
                 ),
             ],
@@ -627,9 +631,9 @@ class _ChannelPointsChip extends StatelessWidget {
             children: <Widget>[
               Icon(
                 points.hasBonusChest
-                    ? Icons.card_giftcard_rounded
-                    : Icons.toll_rounded,
-                size: 16,
+                    ? FluentIcons.gift_20_filled
+                    : FluentIcons.coin_multiple_20_regular,
+                size: 20,
                 color: points.hasBonusChest
                     ? const Color(0xFF22C55E)
                     : scheme.primary,

@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -345,7 +346,7 @@ class _FiltersSettingsSectionState
                       height: EchoChatSizing.inputHeight,
                       radius: EchoChatSizing.inputRadius,
                     ),
-                    icon: const Icon(Icons.add_rounded, size: 17),
+                    icon: const Icon(FluentIcons.add_20_regular, size: 20),
                     label: Text(l10n.addLabel),
                   ),
                 ],
@@ -362,20 +363,18 @@ class _FiltersSettingsSectionState
                         alpha: 0.45,
                       ),
                       leading: rule.action == FilterAction.highlight
-                          ? Container(
-                              width: 14,
-                              height: 14,
-                              decoration: BoxDecoration(
-                                color:
-                                    rule.highlightColor ??
-                                    const Color(0xFFF59E0B),
-                                shape: BoxShape.circle,
-                              ),
+                          ? EchoChatLeadingIcon(
+                              icon: FluentIcons.sparkle_20_filled,
+                              color:
+                                  rule.highlightColor ??
+                                  const Color(0xFFF59E0B),
+                              backgroundColor:
+                                  (rule.highlightColor ??
+                                          const Color(0xFFF59E0B))
+                                      .withValues(alpha: 0.16),
                             )
-                          : Icon(
-                              Icons.filter_alt_outlined,
-                              size: 18,
-                              color: scheme.primary,
+                          : const EchoChatLeadingIcon(
+                              icon: FluentIcons.filter_20_regular,
                             ),
                       title: Text(
                         rule.pattern,
@@ -418,8 +417,8 @@ class _FiltersSettingsSectionState
                               );
                             },
                             icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              size: 17,
+                              FluentIcons.delete_20_regular,
+                              size: 20,
                             ),
                           ),
                         ],
@@ -454,7 +453,10 @@ class _FiltersSettingsSectionState
                       height: EchoChatSizing.inputHeight,
                       radius: EchoChatSizing.inputRadius,
                     ),
-                    icon: const Icon(Icons.person_off_outlined, size: 17),
+                    icon: const Icon(
+                      FluentIcons.person_prohibited_20_regular,
+                      size: 20,
+                    ),
                     label: Text(l10n.addLabel),
                   ),
                 ],
@@ -542,7 +544,7 @@ class _FiltersSettingsSectionState
                       height: EchoChatSizing.inputHeight,
                       radius: EchoChatSizing.inputRadius,
                     ),
-                    icon: const Icon(Icons.add_rounded, size: 17),
+                    icon: const Icon(FluentIcons.add_20_regular, size: 20),
                     label: Text(l10n.addLabel),
                   ),
                 ],
@@ -551,6 +553,9 @@ class _FiltersSettingsSectionState
               SwitchListTile(
                 shape: EchoChatSizing.tileShape(),
                 contentPadding: EchoChatSizing.tilePadding,
+                secondary: const EchoChatLeadingIcon(
+                  icon: FluentIcons.arrow_sync_20_regular,
+                ),
                 title: Text(
                   l10n.filtersSyncBlockedTerms,
                   style: const TextStyle(
@@ -573,7 +578,10 @@ class _FiltersSettingsSectionState
                   alignment: Alignment.centerLeft,
                   child: FilledButton.tonalIcon(
                     onPressed: _syncingBlocked ? null : _syncBlockedTerms,
-                    icon: const Icon(Icons.sync_rounded, size: 16),
+                    icon: const Icon(
+                      FluentIcons.arrow_sync_20_regular,
+                      size: 20,
+                    ),
                     label: Text(l10n.filtersSyncNow),
                   ),
                 ),
@@ -588,6 +596,9 @@ class _FiltersSettingsSectionState
                       contentPadding: EchoChatSizing.tilePadding,
                       tileColor: scheme.surfaceContainerHigh.withValues(
                         alpha: 0.45,
+                      ),
+                      leading: const EchoChatLeadingIcon(
+                        icon: FluentIcons.prohibited_20_regular,
                       ),
                       title: Text(
                         bw.term,
@@ -613,8 +624,8 @@ class _FiltersSettingsSectionState
                           );
                         },
                         icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 17,
+                          FluentIcons.delete_20_regular,
+                          size: 20,
                         ),
                       ),
                     ),
@@ -634,12 +645,15 @@ class _FiltersSettingsSectionState
             children: <Widget>[
               FilledButton.tonalIcon(
                 onPressed: () => _exportJson(filters),
-                icon: const Icon(Icons.upload_rounded, size: 16),
+                icon: const Icon(FluentIcons.arrow_upload_20_regular, size: 20),
                 label: Text(l10n.filtersExportJson),
               ),
               OutlinedButton.icon(
                 onPressed: _openImportDialog,
-                icon: const Icon(Icons.download_rounded, size: 16),
+                icon: const Icon(
+                  FluentIcons.arrow_download_20_regular,
+                  size: 20,
+                ),
                 label: Text(l10n.filtersImportJson),
               ),
             ],

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -284,7 +285,9 @@ class _SpikeBenchmarkScreenState extends State<SpikeBenchmarkScreen> {
               height: EchoChatSizing.compactHeight,
               radius: EchoChatSizing.compactRadius,
             ),
-            icon: Icon(_streaming ? Icons.pause_rounded : Icons.play_arrow_rounded),
+            icon: _streaming
+                ? const Icon(FluentIcons.pause_20_filled, size: 20)
+                : const Icon(FluentIcons.play_20_filled, size: 20),
             label: Text(_streaming ? 'Pause 100 msg/s' : 'Start 100 msg/s'),
           ),
           const SizedBox(width: 12),

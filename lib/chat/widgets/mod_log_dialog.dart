@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -36,7 +37,11 @@ class ModLogDialog extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
               child: Row(
                 children: <Widget>[
-                  Icon(Icons.shield_rounded, size: 20, color: scheme.primary),
+                  Icon(
+                    FluentIcons.shield_20_filled,
+                    size: 22,
+                    color: scheme.primary,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -55,7 +60,7 @@ class ModLogDialog extends ConsumerWidget {
                     ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded, size: 19),
+                    icon: const Icon(FluentIcons.dismiss_20_regular, size: 20),
                   ),
                 ],
               ),
@@ -124,27 +129,29 @@ class _ModLogTile extends StatelessWidget {
     final ss = entry.timestamp.second.toString().padLeft(2, '0');
 
     final icon = switch (entry.action) {
-      'delete' => Icons.delete_outline_rounded,
-      'timeout' => Icons.timer_outlined,
-      'ban' => Icons.gavel_rounded,
-      'unban' => Icons.undo_rounded,
-      'automod_allow' => Icons.check_circle_outline_rounded,
-      'automod_deny' => Icons.block_rounded,
-      _ => Icons.shield_outlined,
+      'delete' => FluentIcons.delete_20_regular,
+      'timeout' => FluentIcons.timer_20_regular,
+      'ban' => FluentIcons.gavel_20_regular,
+      'unban' => FluentIcons.arrow_undo_20_regular,
+      'automod_allow' => FluentIcons.checkmark_circle_20_regular,
+      'automod_deny' => FluentIcons.prohibited_20_regular,
+      _ => FluentIcons.shield_20_regular,
     };
+
+    final iconColor = !entry.ok
+        ? scheme.error
+        : entry.action == 'ban'
+        ? scheme.error
+        : scheme.primary;
 
     return ListTile(
       shape: EchoChatSizing.tileShape(),
       contentPadding: EchoChatSizing.tilePadding,
       tileColor: scheme.surfaceContainerHigh.withValues(alpha: 0.45),
-      leading: Icon(
-        icon,
-        size: 18,
-        color: !entry.ok
-            ? scheme.error
-            : entry.action == 'ban'
-            ? scheme.error
-            : scheme.primary,
+      leading: EchoChatLeadingIcon(
+        icon: icon,
+        color: iconColor,
+        backgroundColor: iconColor.withValues(alpha: 0.14),
       ),
       title: Text(
         '${entry.action.toUpperCase()} ${entry.targetUser.isNotEmpty ? "@${entry.targetUser}" : ""} · #${entry.channel}',
@@ -171,7 +178,7 @@ class _ModLogTile extends StatelessWidget {
                 radius: EchoChatSizing.compactRadius,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
               ),
-              icon: const Icon(Icons.undo_rounded, size: 14),
+              icon: const Icon(FluentIcons.arrow_undo_20_regular, size: 20),
               label: Text(l10n.undoAction),
             )
           : entry.undone
@@ -210,7 +217,7 @@ class _MissingScopesBanner extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          Icon(Icons.warning_amber_rounded, size: 18, color: scheme.error),
+          Icon(FluentIcons.warning_20_regular, size: 20, color: scheme.error),
           const SizedBox(width: 10),
           Expanded(
             child: Text(

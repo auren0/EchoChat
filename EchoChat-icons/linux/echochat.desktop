@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=EchoChat
+Comment=Twitch and Kick chat client
+Exec=echochat
+Icon=echochat
+Terminal=false
+Categories=Network;Chat;
+StartupWMClass=echochat

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -133,10 +134,10 @@ class PersistedModButton {
     type: type,
     durationSeconds: durationSeconds,
     icon: switch (type) {
-      ModActionType.delete => Icons.delete_outline_rounded,
-      ModActionType.timeout => Icons.timer_outlined,
-      ModActionType.ban => Icons.gavel_rounded,
-      ModActionType.unban => Icons.undo_rounded,
+      ModActionType.delete => FluentIcons.delete_20_regular,
+      ModActionType.timeout => FluentIcons.timer_20_regular,
+      ModActionType.ban => FluentIcons.gavel_20_regular,
+      ModActionType.unban => FluentIcons.arrow_undo_20_regular,
     },
   );
 

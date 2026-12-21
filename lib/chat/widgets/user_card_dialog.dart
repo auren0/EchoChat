@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -323,7 +324,7 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const Icon(FluentIcons.dismiss_20_regular, size: 20),
                   ),
                 ],
               ),
@@ -421,7 +422,10 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                             radius: EchoChatSizing.compactRadius,
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                           ),
-                          icon: const Icon(Icons.undo_rounded, size: 15),
+                          icon: const Icon(
+                            FluentIcons.arrow_undo_20_regular,
+                            size: 20,
+                          ),
                           label: Text(l10n.unbanLabel),
                         ),
                         OutlinedButton.icon(
@@ -439,7 +443,10 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                             radius: EchoChatSizing.compactRadius,
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                           ),
-                          icon: const Icon(Icons.copy_rounded, size: 14),
+                          icon: const Icon(
+                            FluentIcons.copy_20_regular,
+                            size: 20,
+                          ),
                           label: Text(l10n.copyLabel),
                         ),
                       ],
