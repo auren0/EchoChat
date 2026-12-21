@@ -30,18 +30,15 @@ flutter:
   assets:
     - assets/icons/echochat.png
   fonts:
-    - family: Inter
+    - family: Manrope
       fonts:
-        - asset: assets/fonts/Inter/Inter-Regular.ttf
+        - asset: assets/fonts/Manrope/Manrope-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Inter/Inter-Italic.ttf
-          weight: 400
-          style: italic
-        - asset: assets/fonts/Inter/Inter-Medium.ttf
+        - asset: assets/fonts/Manrope/Manrope-Medium.ttf
           weight: 500
-        - asset: assets/fonts/Inter/Inter-SemiBold.ttf
+        - asset: assets/fonts/Manrope/Manrope-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Inter/Inter-Bold.ttf
+        - asset: assets/fonts/Manrope/Manrope-Bold.ttf
           weight: 700
-        - asset: assets/fonts/Inter/Inter-ExtraBold.ttf
+        - asset: assets/fonts/Manrope/Manrope-ExtraBold.ttf
           weight: 800

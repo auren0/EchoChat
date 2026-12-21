@@ -8,6 +8,7 @@ import 'package:echochat/chat/services/emote_registry.dart';
 import 'package:echochat/chat/services/twitch_helix_service.dart';
 import 'package:echochat/chat/state/echochat_providers.dart';
 import 'package:echochat/chat/state/message_buffer.dart';
+import 'package:echochat/chat/widgets/add_channel_dialog.dart';
 import 'package:echochat/chat/widgets/channel_header.dart';
 import 'package:echochat/chat/widgets/chat_input_bar.dart';
 import 'package:echochat/chat/widgets/settings_dialog.dart';
@@ -267,5 +268,165 @@ void main() {
     );
     final bytes = await migratedCache.read('emote_key');
     expect(bytes, equals(Uint8List.fromList([1, 2, 3, 4])));
+  });
+
+  test('Bundled Manrope TTF covers ё ї і є ґ ąčęėįšųūž and digits', () {
+    final file = File('assets/fonts/Manrope/Manrope-Regular.ttf');
+    expect(file.existsSync(), isTrue);
+    final data = ByteData.sublistView(file.readAsBytesSync());
+    final numTables = data.getUint16(4);
+    int? cmapOffset;
+    for (var i = 0; i < numTables; i++) {
+      final off = 12 + i * 16;
+      final tag = String.fromCharCodes([
+        data.getUint8(off),
+        data.getUint8(off + 1),
+        data.getUint8(off + 2),
+        data.getUint8(off + 3),
+      ]);
+      if (tag == 'cmap') {
+        cmapOffset = data.getUint32(off + 8);
+        break;
+      }
+    }
+    expect(cmapOffset, isNotNull);
+    final nSub = data.getUint16(cmapOffset! + 2);
+    final codepoints = <int>{};
+    for (var i = 0; i < nSub; i++) {
+      final subOff = data.getUint32(cmapOffset + 4 + i * 8 + 4);
+      final o = cmapOffset + subOff;
+      final fmt = data.getUint16(o);
+      if (fmt == 4) {
+        final segCount = data.getUint16(o + 6) ~/ 2;
+        final endBase = o + 14;
+        final startBase = endBase + segCount * 2 + 2;
+        for (var s = 0; s < segCount; s++) {
+          final start = data.getUint16(startBase + s * 2);
+          final end = data.getUint16(endBase + s * 2);
+          if (start == 0xFFFF) continue;
+          for (var c = start; c <= end; c++) {
+            codepoints.add(c);
+          }
+        }
+      } else if (fmt == 12) {
+        final nGroups = data.getUint32(o + 12);
+        for (var g = 0; g < nGroups; g++) {
+          final gOff = o + 16 + g * 12;
+          final start = data.getUint32(gOff);
+          final end = data.getUint32(gOff + 4);
+          for (var c = start; c <= end; c++) {
+            codepoints.add(c);
+          }
+        }
+      }
+    }
+
+    const requiredChars = 'ёїієґЁЇІЄҐąčęėįšųūžĄČĘĖĮŠŲŪŽ0123456789';
+    for (final rune in requiredChars.runes) {
+      expect(
+        codepoints.contains(rune),
+        isTrue,
+        reason: 'Missing glyph U+${rune.toRadixString(16)} (${String.fromCharCode(rune)})',
+      );
+    }
+  });
+
+  testWidgets('Overflow smoke test: main screens render cleanly in EN/RU/UK/LT', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final cache = EmoteCache();
+    final clock = SharedEmoteClock();
+    addTearDown(() {
+      cache.dispose();
+      clock.dispose();
+    });
+
+    for (final locale in AppLocalizations.supportedLocales) {
+      // 1. SettingsDialog (Dark + OLED)
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            emoteRegistryProvider.overrideWith((ref) {
+              final reg = EmoteRegistry(enableNetwork: false);
+              ref.onDispose(reg.dispose);
+              return reg;
+            }),
+          ],
+          child: MaterialApp(
+            locale: locale,
+            theme: EchoChatTheme.build(brightness: Brightness.dark, oled: true),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const Scaffold(body: SettingsDialog()),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'Settings overflow in $locale');
+
+      // 2. AddChannelDialog
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          theme: EchoChatTheme.build(brightness: Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: AddChannelDialog()),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'AddChannel overflow in $locale');
+
+      // 3. ChannelHeader + ChatInputBar
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          theme: EchoChatTheme.build(brightness: Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Column(
+              children: [
+                ChannelHeader(
+                  channel: 'caedrel',
+                  platform: ChatPlatform.twitch,
+                  info: ChannelStreamInfo(
+                    login: 'caedrel',
+                    displayName: 'Caedrel',
+                    isLive: true,
+                    viewerCount: 42100,
+                    title: 'MSI Watchparty!',
+                    categoryName: 'League of Legends',
+                    fetchedAt: DateTime(2026),
+                  ),
+                ),
+                const Spacer(),
+                ChatInputBar(
+                  channelName: 'caedrel',
+                  platform: ChatPlatform.twitch,
+                  isAuthenticated: true,
+                  availableEmotes: const <ChatEmote>[],
+                  recentUsers: const <String>[],
+                  emoteCache: cache,
+                  emoteClock: clock,
+                  onSend: (_) {},
+                  onToggleEmotePicker: () {},
+                  onRequestSignIn: () {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'Chat chrome overflow in $locale');
+    }
   });
 }

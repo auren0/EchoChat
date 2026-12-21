@@ -227,7 +227,7 @@ abstract final class EchoChatSizing {
 
 class EchoChatTheme {
   static const Color defaultSeed = Color(0xFF7C5CFF);
-  static const String fontFamily = 'Inter';
+  static const String fontFamily = 'Manrope';
 
   static ThemeData build({
     required Brightness brightness,
