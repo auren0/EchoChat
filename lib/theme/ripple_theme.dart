@@ -1,0 +1,199 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Custom Material 3 theme extension for Ripple chat surfaces, typography, and motion.
+@immutable
+class RippleThemeData extends ThemeExtension<RippleThemeData> {
+  const RippleThemeData({
+    required this.chatBackground,
+    required this.chatRowAlt,
+    required this.chatRowHover,
+    required this.chatMentionTint,
+    required this.chatDeletedTint,
+    required this.chatTimestampColor,
+    required this.tabBarSurface,
+    required this.inputSurface,
+    required this.twitchAccent,
+    required this.kickAccent,
+    required this.motionFast,
+    required this.motionNormal,
+    required this.motionCurve,
+  });
+
+  final Color chatBackground;
+  final Color chatRowAlt;
+  final Color chatRowHover;
+  final Color chatMentionTint;
+  final Color chatDeletedTint;
+  final Color chatTimestampColor;
+  final Color tabBarSurface;
+  final Color inputSurface;
+  final Color twitchAccent;
+  final Color kickAccent;
+  final Duration motionFast;
+  final Duration motionNormal;
+  final Curve motionCurve;
+
+  static RippleThemeData fromScheme(ColorScheme scheme) {
+    final isDark = scheme.brightness == Brightness.dark;
+    return RippleThemeData(
+      chatBackground: isDark ? const Color(0xFF101116) : scheme.surface,
+      chatRowAlt: isDark
+          ? const Color(0xFF15171E)
+          : scheme.surfaceContainerLowest,
+      chatRowHover: isDark
+          ? scheme.surfaceContainerHigh.withValues(alpha: 0.55)
+          : scheme.surfaceContainerHighest.withValues(alpha: 0.65),
+      chatMentionTint: scheme.primary.withValues(alpha: isDark ? 0.18 : 0.12),
+      chatDeletedTint: scheme.error.withValues(alpha: isDark ? 0.14 : 0.08),
+      chatTimestampColor: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+      tabBarSurface: isDark
+          ? const Color(0xFF0C0D12)
+          : scheme.surfaceContainerLow,
+      inputSurface: isDark
+          ? const Color(0xFF181A22)
+          : scheme.surfaceContainerHigh,
+      twitchAccent: const Color(0xFF9146FF),
+      kickAccent: const Color(0xFF53FC18),
+      motionFast: const Duration(milliseconds: 140),
+      motionNormal: const Duration(milliseconds: 220),
+      motionCurve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  RippleThemeData copyWith({
+    Color? chatBackground,
+    Color? chatRowAlt,
+    Color? chatRowHover,
+    Color? chatMentionTint,
+    Color? chatDeletedTint,
+    Color? chatTimestampColor,
+    Color? tabBarSurface,
+    Color? inputSurface,
+    Color? twitchAccent,
+    Color? kickAccent,
+    Duration? motionFast,
+    Duration? motionNormal,
+    Curve? motionCurve,
+  }) {
+    return RippleThemeData(
+      chatBackground: chatBackground ?? this.chatBackground,
+      chatRowAlt: chatRowAlt ?? this.chatRowAlt,
+      chatRowHover: chatRowHover ?? this.chatRowHover,
+      chatMentionTint: chatMentionTint ?? this.chatMentionTint,
+      chatDeletedTint: chatDeletedTint ?? this.chatDeletedTint,
+      chatTimestampColor: chatTimestampColor ?? this.chatTimestampColor,
+      tabBarSurface: tabBarSurface ?? this.tabBarSurface,
+      inputSurface: inputSurface ?? this.inputSurface,
+      twitchAccent: twitchAccent ?? this.twitchAccent,
+      kickAccent: kickAccent ?? this.kickAccent,
+      motionFast: motionFast ?? this.motionFast,
+      motionNormal: motionNormal ?? this.motionNormal,
+      motionCurve: motionCurve ?? this.motionCurve,
+    );
+  }
+
+  @override
+  RippleThemeData lerp(ThemeExtension<RippleThemeData>? other, double t) {
+    if (other is! RippleThemeData) return this;
+    return RippleThemeData(
+      chatBackground: Color.lerp(chatBackground, other.chatBackground, t)!,
+      chatRowAlt: Color.lerp(chatRowAlt, other.chatRowAlt, t)!,
+      chatRowHover: Color.lerp(chatRowHover, other.chatRowHover, t)!,
+      chatMentionTint: Color.lerp(chatMentionTint, other.chatMentionTint, t)!,
+      chatDeletedTint: Color.lerp(chatDeletedTint, other.chatDeletedTint, t)!,
+      chatTimestampColor:
+          Color.lerp(chatTimestampColor, other.chatTimestampColor, t)!,
+      tabBarSurface: Color.lerp(tabBarSurface, other.tabBarSurface, t)!,
+      inputSurface: Color.lerp(inputSurface, other.inputSurface, t)!,
+      twitchAccent: Color.lerp(twitchAccent, other.twitchAccent, t)!,
+      kickAccent: Color.lerp(kickAccent, other.kickAccent, t)!,
+      motionFast: t < 0.5 ? motionFast : other.motionFast,
+      motionNormal: t < 0.5 ? motionNormal : other.motionNormal,
+      motionCurve: t < 0.5 ? motionCurve : other.motionCurve,
+    );
+  }
+}
+
+class RippleTheme {
+  static const Color defaultSeed = Color(0xFF7C5CFF);
+
+  static ThemeData build({
+    required Brightness brightness,
+    Color seedColor = defaultSeed,
+  }) {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: seedColor,
+      brightness: brightness,
+    );
+    final ext = RippleThemeData.fromScheme(scheme);
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: ext.chatBackground,
+      visualDensity: VisualDensity.compact,
+      splashFactory: InkSparkle.splashFactory,
+      extensions: <ThemeExtension<dynamic>>[ext],
+      cardTheme: CardThemeData(
+        elevation: 0,
+        color: scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        surfaceTintColor: Colors.transparent,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: ext.inputSurface,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 10,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.4),
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.35),
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: scheme.primary, width: 1.5),
+        ),
+      ),
+      tooltipTheme: TooltipThemeData(
+        waitDuration: const Duration(milliseconds: 350),
+        decoration: BoxDecoration(
+          color: scheme.inverseSurface,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        textStyle: TextStyle(color: scheme.onInverseSurface, fontSize: 12),
+      ),
+      scrollbarTheme: ScrollbarThemeData(
+        thickness: const WidgetStatePropertyAll<double>(6),
+        radius: const Radius.circular(6),
+        thumbColor: WidgetStateProperty.resolveWith<Color>((states) {
+          final alpha = states.contains(WidgetState.hovered) ? 0.45 : 0.25;
+          return scheme.onSurface.withValues(alpha: alpha);
+        }),
+      ),
+    );
+  }
+}
+
+extension RippleThemeContext on BuildContext {
+  RippleThemeData get rippleTheme =>
+      Theme.of(this).extension<RippleThemeData>()!;
+}
