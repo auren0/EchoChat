@@ -360,4 +360,68 @@ class AppLocalizationsEn extends AppLocalizations {
   String quickSwitcherJoinChannel(String channel) {
     return 'Join #$channel';
   }
+
+  @override
+  String get searchChatHint => 'Search messages or usernames…';
+
+  @override
+  String get searchNoMatches => 'No matches';
+
+  @override
+  String get searchPrevTooltip => 'Previous match (Shift+Enter)';
+
+  @override
+  String get searchNextTooltip => 'Next match (Enter)';
+
+  @override
+  String get closeSearchTooltip => 'Close search (Esc)';
+
+  @override
+  String get sectionHotkeys => 'Hotkeys';
+
+  @override
+  String get sectionHotkeysDesc =>
+      'Keyboard shortcuts for fast desktop navigation.';
+
+  @override
+  String get hotkeyCatTabs => 'Tabs';
+
+  @override
+  String get hotkeyCatNavigation => 'Navigation';
+
+  @override
+  String get hotkeyCatChat => 'Chat';
+
+  @override
+  String get hotkeyNewChannel => 'Join a new channel';
+
+  @override
+  String get hotkeyCloseTab => 'Close current tab';
+
+  @override
+  String get hotkeyNextTab => 'Next tab';
+
+  @override
+  String get hotkeyPrevTab => 'Previous tab';
+
+  @override
+  String get hotkeyJumpTab => 'Jump to tab 1–8 (9 = last)';
+
+  @override
+  String get hotkeyQuickSwitcher => 'Quick channel switcher';
+
+  @override
+  String get hotkeySearchChat => 'Search in active chat';
+
+  @override
+  String get hotkeyEmotePicker => 'Toggle emote picker';
+
+  @override
+  String get hotkeyRecallHistory => 'Recall sent messages';
+
+  @override
+  String get hotkeyOpenSettings => 'Open Settings';
+
+  @override
+  String get hotkeyClosePopups => 'Close popups, search, or reply';
 }

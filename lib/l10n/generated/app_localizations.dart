@@ -728,6 +728,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Join #{channel}'**
   String quickSwitcherJoinChannel(String channel);
+
+  /// No description provided for @searchChatHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search messages or usernames…'**
+  String get searchChatHint;
+
+  /// No description provided for @searchNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches'**
+  String get searchNoMatches;
+
+  /// No description provided for @searchPrevTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous match (Shift+Enter)'**
+  String get searchPrevTooltip;
+
+  /// No description provided for @searchNextTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Next match (Enter)'**
+  String get searchNextTooltip;
+
+  /// No description provided for @closeSearchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Close search (Esc)'**
+  String get closeSearchTooltip;
+
+  /// No description provided for @sectionHotkeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotkeys'**
+  String get sectionHotkeys;
+
+  /// No description provided for @sectionHotkeysDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard shortcuts for fast desktop navigation.'**
+  String get sectionHotkeysDesc;
+
+  /// No description provided for @hotkeyCatTabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Tabs'**
+  String get hotkeyCatTabs;
+
+  /// No description provided for @hotkeyCatNavigation.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation'**
+  String get hotkeyCatNavigation;
+
+  /// No description provided for @hotkeyCatChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get hotkeyCatChat;
+
+  /// No description provided for @hotkeyNewChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Join a new channel'**
+  String get hotkeyNewChannel;
+
+  /// No description provided for @hotkeyCloseTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Close current tab'**
+  String get hotkeyCloseTab;
+
+  /// No description provided for @hotkeyNextTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Next tab'**
+  String get hotkeyNextTab;
+
+  /// No description provided for @hotkeyPrevTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous tab'**
+  String get hotkeyPrevTab;
+
+  /// No description provided for @hotkeyJumpTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to tab 1–8 (9 = last)'**
+  String get hotkeyJumpTab;
+
+  /// No description provided for @hotkeyQuickSwitcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick channel switcher'**
+  String get hotkeyQuickSwitcher;
+
+  /// No description provided for @hotkeySearchChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in active chat'**
+  String get hotkeySearchChat;
+
+  /// No description provided for @hotkeyEmotePicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle emote picker'**
+  String get hotkeyEmotePicker;
+
+  /// No description provided for @hotkeyRecallHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Recall sent messages'**
+  String get hotkeyRecallHistory;
+
+  /// No description provided for @hotkeyOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings'**
+  String get hotkeyOpenSettings;
+
+  /// No description provided for @hotkeyClosePopups.
+  ///
+  /// In en, this message translates to:
+  /// **'Close popups, search, or reply'**
+  String get hotkeyClosePopups;
 }
 
 class _AppLocalizationsDelegate

@@ -50,6 +50,7 @@ class ChatMessageRow extends StatelessWidget {
     this.alternatingRows = true,
     this.showModButtons = false,
     this.modButtons = const <ModActionButton>[],
+    this.isSearchFocused = false,
     this.onUserTap,
     this.onLinkTap,
     this.onModAction,
@@ -65,6 +66,7 @@ class ChatMessageRow extends StatelessWidget {
   final bool alternatingRows;
   final bool showModButtons;
   final List<ModActionButton> modButtons;
+  final bool isSearchFocused;
   final UserTapCallback? onUserTap;
   final LinkTapCallback? onLinkTap;
   final ModActionCallback? onModAction;
@@ -77,7 +79,9 @@ class ChatMessageRow extends StatelessWidget {
     final scheme = theme.colorScheme;
 
     Color bg = Colors.transparent;
-    if (message.isDeleted) {
+    if (isSearchFocused) {
+      bg = scheme.tertiaryContainer.withValues(alpha: 0.48);
+    } else if (message.isDeleted) {
       bg = ripple.chatDeletedTint;
     } else if (message.isMention || message.isHighlight) {
       bg = ripple.chatMentionTint;

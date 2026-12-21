@@ -27,6 +27,8 @@ class ChatView extends StatefulWidget {
     this.onLinkTap,
     this.onModAction,
     this.onReplyTap,
+    this.searchQuery,
+    this.highlightedMessageId,
   });
 
   final MessageBuffer buffer;
@@ -42,6 +44,8 @@ class ChatView extends StatefulWidget {
   final LinkTapCallback? onLinkTap;
   final ModActionCallback? onModAction;
   final ReplyTapCallback? onReplyTap;
+  final String? searchQuery;
+  final String? highlightedMessageId;
 
   @override
   State<ChatView> createState() => _ChatViewState();
@@ -70,6 +74,31 @@ class _ChatViewState extends State<ChatView> {
       _highestSeenAbsIdx = widget.buffer.visibleCursor - 1;
       if (_scrollController.hasClients) {
         _scrollController.jumpTo(0);
+      }
+    }
+    if (widget.highlightedMessageId != null &&
+        widget.highlightedMessageId != oldWidget.highlightedMessageId) {
+      _scrollToMessageId(widget.highlightedMessageId!);
+    }
+  }
+
+  void _scrollToMessageId(String messageId) {
+    if (!_scrollController.hasClients) return;
+    final len = widget.buffer.visibleLength;
+    for (var revIdx = 0; revIdx < len; revIdx++) {
+      final msg = widget.buffer.messageAtReverseIndex(revIdx);
+      if (msg != null && msg.id == messageId) {
+        final approxOffset = (revIdx * 32.0).clamp(
+          0.0,
+          _scrollController.position.maxScrollExtent,
+        );
+        // ignore: unawaited_futures
+        _scrollController.animateTo(
+          approxOffset,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        );
+        return;
       }
     }
   }
@@ -182,6 +211,9 @@ class _ChatViewState extends State<ChatView> {
                           index < 4 &&
                           absIdx > animateThreshold &&
                           absIdx >= widget.buffer.preloadWatermark;
+                      final isSearchFocused =
+                          widget.highlightedMessageId != null &&
+                          msg.id == widget.highlightedMessageId;
                       final row = _MemoizedChatRow(
                         message: msg,
                         rowIndex: absIdx & 1,
@@ -192,6 +224,7 @@ class _ChatViewState extends State<ChatView> {
                         alternatingRows: widget.alternatingRows,
                         showModButtons: widget.showModButtons,
                         modButtons: widget.modButtons,
+                        isSearchFocused: isSearchFocused,
                         onUserTap: widget.onUserTap,
                         onLinkTap: widget.onLinkTap,
                         onModAction: widget.onModAction,
@@ -292,6 +325,7 @@ class _MemoizedChatRow extends StatefulWidget {
     required this.alternatingRows,
     required this.showModButtons,
     required this.modButtons,
+    this.isSearchFocused = false,
     this.onUserTap,
     this.onLinkTap,
     this.onModAction,
@@ -307,6 +341,7 @@ class _MemoizedChatRow extends StatefulWidget {
   final bool alternatingRows;
   final bool showModButtons;
   final List<ModActionButton> modButtons;
+  final bool isSearchFocused;
   final UserTapCallback? onUserTap;
   final LinkTapCallback? onLinkTap;
   final ModActionCallback? onModAction;
@@ -329,6 +364,7 @@ class _MemoizedChatRowState extends State<_MemoizedChatRow> {
         oldWidget.showTimestamps != widget.showTimestamps ||
         oldWidget.alternatingRows != widget.alternatingRows ||
         oldWidget.showModButtons != widget.showModButtons ||
+        oldWidget.isSearchFocused != widget.isSearchFocused ||
         !identical(oldWidget.modButtons, widget.modButtons)) {
       _cached = null;
     }
@@ -351,6 +387,7 @@ class _MemoizedChatRowState extends State<_MemoizedChatRow> {
       alternatingRows: widget.alternatingRows,
       showModButtons: widget.showModButtons,
       modButtons: widget.modButtons,
+      isSearchFocused: widget.isSearchFocused,
       onUserTap: widget.onUserTap,
       onLinkTap: widget.onLinkTap,
       onModAction: widget.onModAction,

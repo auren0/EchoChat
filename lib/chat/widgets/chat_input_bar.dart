@@ -71,6 +71,11 @@ class _ChatInputBarState extends State<ChatInputBar> {
   List<_AutocompleteItem> _suggestions = const <_AutocompleteItem>[];
   int _selectedSuggestion = 0;
 
+  // Sent-message history recall (Up/Down)
+  final List<String> _sentHistory = <String>[];
+  int _historyIndex = -1; // -1 = editing live draft
+  String _draftBeforeHistory = '';
+
   @override
   void initState() {
     super.initState();
@@ -168,22 +173,74 @@ class _ChatInputBarState extends State<ChatInputBar> {
     }
     final text = _ctrl.text.trim();
     if (text.isEmpty) return;
+    if (_sentHistory.isEmpty || _sentHistory.last != text) {
+      _sentHistory.add(text);
+      if (_sentHistory.length > 100) _sentHistory.removeAt(0);
+    }
+    _historyIndex = -1;
+    _draftBeforeHistory = '';
     widget.onSend(text);
     _ctrl.clear();
     setState(() => _suggestions = const <_AutocompleteItem>[]);
     _focusNode.requestFocus();
   }
 
-  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-      if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.numpadEnter) {
-      if (!HardwareKeyboard.instance.isShiftPressed) {
-        _submit();
-        return KeyEventResult.handled;
-      }
+  bool _recallHistory({required bool older}) {
+    if (_sentHistory.isEmpty) return false;
+    final sel = _ctrl.selection;
+    final text = _ctrl.text;
+    // Only intercept Up on first line, Down on last line so multiline editing works.
+    if (sel.isValid && text.contains('\n')) {
+      final cursor = sel.baseOffset.clamp(0, text.length);
+      if (older && text.substring(0, cursor).contains('\n')) return false;
+      if (!older && text.substring(cursor).contains('\n')) return false;
     }
-    return KeyEventResult.ignored;
+
+    if (older) {
+      if (_historyIndex == -1) {
+        _draftBeforeHistory = text;
+        _historyIndex = _sentHistory.length - 1;
+      } else if (_historyIndex > 0) {
+        _historyIndex--;
+      } else {
+        return true;
+      }
+      final recalled = _sentHistory[_historyIndex];
+      _ctrl.value = TextEditingValue(
+        text: recalled,
+        selection: TextSelection.collapsed(offset: recalled.length),
+      );
+      return true;
+    } else {
+      if (_historyIndex == -1) return false;
+      if (_historyIndex < _sentHistory.length - 1) {
+        _historyIndex++;
+        final recalled = _sentHistory[_historyIndex];
+        _ctrl.value = TextEditingValue(
+          text: recalled,
+          selection: TextSelection.collapsed(offset: recalled.length),
+        );
+      } else {
+        _historyIndex = -1;
+        _ctrl.value = TextEditingValue(
+          text: _draftBeforeHistory,
+          selection: TextSelection.collapsed(
+            offset: _draftBeforeHistory.length,
+          ),
+        );
+      }
+      return true;
+    }
+  }
+
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    // Let Ctrl/Meta global shortcuts bubble up to HomeScreen.
+    if (HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
     }
     if (_suggestions.isNotEmpty) {
       if (event.logicalKey == LogicalKeyboardKey.tab) {
@@ -208,6 +265,12 @@ class _ChatInputBarState extends State<ChatInputBar> {
       if (event.logicalKey == LogicalKeyboardKey.escape) {
         setState(() => _suggestions = const <_AutocompleteItem>[]);
         return KeyEventResult.handled;
+      }
+    } else {
+      if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+        if (_recallHistory(older: true)) return KeyEventResult.handled;
+      } else if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+        if (_recallHistory(older: false)) return KeyEventResult.handled;
       }
     }
     if (event.logicalKey == LogicalKeyboardKey.enter ||

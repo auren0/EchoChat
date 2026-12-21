@@ -2,11 +2,15 @@ import 'dart:convert';
 
 import 'package:echochat/chat/irc/twitch_irc_client.dart';
 import 'package:echochat/chat/models/chat_message.dart';
+import 'package:echochat/chat/models/emote.dart';
 import 'package:echochat/chat/services/emote_registry.dart';
 import 'package:echochat/chat/services/kick_chat_service.dart';
 import 'package:echochat/chat/services/twitch_helix_service.dart';
 import 'package:echochat/chat/state/echochat_providers.dart';
+import 'package:echochat/chat/state/message_buffer.dart';
 import 'package:echochat/chat/widgets/channel_tab_bar.dart';
+import 'package:echochat/chat/widgets/chat_input_bar.dart';
+import 'package:echochat/chat/widgets/chat_search_bar.dart';
 import 'package:echochat/chat/widgets/pinned_message_bar.dart';
 import 'package:echochat/chat/widgets/quick_switcher_dialog.dart';
 import 'package:echochat/core/emote_engine/emote_cache.dart';
@@ -14,6 +18,7 @@ import 'package:echochat/core/emote_engine/shared_emote_clock.dart';
 import 'package:echochat/l10n/l10n.dart';
 import 'package:echochat/theme/echochat_theme.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -281,6 +286,145 @@ void main() {
       await gesture.up();
       await tester.pump();
       expect(closedIdx, 1);
+    });
+  });
+
+  group('Task 3: Hotkeys, Chat Search & Sent History Recall', () {
+    test('MessageBuffer.searchMessages matches body and username', () {
+      final buf = MessageBuffer();
+      addTearDown(buf.dispose);
+      buf.addAllImmediate(<ChatMessage>[
+        ChatMessage(
+          id: '1',
+          platform: ChatPlatform.twitch,
+          channel: 'forsen',
+          userId: '1',
+          username: 'alice',
+          displayName: 'Alice',
+          rawText: 'hello world',
+          segments: const <MessageSegment>[TextSegment('hello world')],
+          timestamp: DateTime(2026),
+        ),
+        ChatMessage(
+          id: '2',
+          platform: ChatPlatform.twitch,
+          channel: 'forsen',
+          userId: '2',
+          username: 'bob',
+          displayName: 'Bob',
+          rawText: 'good game!',
+          segments: const <MessageSegment>[TextSegment('good game!')],
+          timestamp: DateTime(2026),
+        ),
+      ]);
+      expect(buf.searchMessages('world').map((m) => m.id), <String>['1']);
+      expect(buf.searchMessages('bob').map((m) => m.id), <String>['2']);
+      expect(buf.searchMessages('nomatch'), isEmpty);
+    });
+
+    testWidgets('ChatInputBar Up/Down recalls sent messages and preserves draft', (
+      tester,
+    ) async {
+      final cache = EmoteCache();
+      final clock = SharedEmoteClock();
+      final ctrl = TextEditingController();
+      addTearDown(() {
+        cache.dispose();
+        clock.dispose();
+        ctrl.dispose();
+      });
+
+      final sent = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: EchoChatTheme.build(brightness: Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ChatInputBar(
+              controller: ctrl,
+              channelName: 'forsen',
+              platform: ChatPlatform.twitch,
+              isAuthenticated: true,
+              availableEmotes: const <ChatEmote>[],
+              recentUsers: const <String>[],
+              emoteCache: cache,
+              emoteClock: clock,
+              onSend: sent.add,
+              onToggleEmotePicker: () {},
+              onRequestSignIn: () {},
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byType(TextField));
+      await tester.enterText(find.byType(TextField), 'first message');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'second message');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(sent, <String>['first message', 'second message']);
+
+      await tester.enterText(find.byType(TextField), 'unsent draft');
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(ctrl.text, 'second message');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(ctrl.text, 'first message');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(ctrl.text, 'second message');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(ctrl.text, 'unsent draft');
+    });
+
+    testWidgets('ChatSearchBar displays count and triggers navigation', (
+      tester,
+    ) async {
+      final ctrl = TextEditingController(text: 'hello');
+      final focus = FocusNode();
+      addTearDown(() {
+        ctrl.dispose();
+        focus.dispose();
+      });
+      var nextTapped = false;
+      var closed = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: EchoChatTheme.build(brightness: Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ChatSearchBar(
+              visible: true,
+              controller: ctrl,
+              focusNode: focus,
+              matchCount: 5,
+              currentMatchIndex: 1,
+              onQueryChanged: (_) {},
+              onPrevious: () {},
+              onNext: () => nextTapped = true,
+              onClose: () => closed = true,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('2 / 5'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+      expect(nextTapped, isTrue);
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      expect(closed, isTrue);
     });
   });
 }

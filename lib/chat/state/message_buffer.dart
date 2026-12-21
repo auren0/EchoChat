@@ -89,6 +89,24 @@ class MessageBuffer extends ChangeNotifier {
     return out;
   }
 
+  /// Searches messages by text or username (case-insensitive), newest first.
+  List<ChatMessage> searchMessages(String query, {int limit = 200}) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return const <ChatMessage>[];
+    final out = <ChatMessage>[];
+    final oldest = _totalAdded > capacity ? _totalAdded - capacity : 0;
+    for (var idx = _totalAdded - 1; idx >= oldest && out.length < limit; idx--) {
+      final msg = _ring[idx % capacity];
+      if (msg == null) continue;
+      if (msg.rawText.toLowerCase().contains(q) ||
+          msg.displayName.toLowerCase().contains(q) ||
+          msg.username.toLowerCase().contains(q)) {
+        out.add(msg);
+      }
+    }
+    return out;
+  }
+
   /// Immediately inserts a batch of messages (e.g. initial history / spike preload).
   void addAllImmediate(Iterable<ChatMessage> messages) {
     var added = 0;

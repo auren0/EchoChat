@@ -155,5 +155,26 @@
     "placeholders": {
       "channel": { "type": "String" }
     }
-  }
+  },
+  "searchChatHint": "Search messages or usernames…",
+  "searchNoMatches": "No matches",
+  "searchPrevTooltip": "Previous match (Shift+Enter)",
+  "searchNextTooltip": "Next match (Enter)",
+  "closeSearchTooltip": "Close search (Esc)",
+  "sectionHotkeys": "Hotkeys",
+  "sectionHotkeysDesc": "Keyboard shortcuts for fast desktop navigation.",
+  "hotkeyCatTabs": "Tabs",
+  "hotkeyCatNavigation": "Navigation",
+  "hotkeyCatChat": "Chat",
+  "hotkeyNewChannel": "Join a new channel",
+  "hotkeyCloseTab": "Close current tab",
+  "hotkeyNextTab": "Next tab",
+  "hotkeyPrevTab": "Previous tab",
+  "hotkeyJumpTab": "Jump to tab 1–8 (9 = last)",
+  "hotkeyQuickSwitcher": "Quick channel switcher",
+  "hotkeySearchChat": "Search in active chat",
+  "hotkeyEmotePicker": "Toggle emote picker",
+  "hotkeyRecallHistory": "Recall sent messages",
+  "hotkeyOpenSettings": "Open Settings",
+  "hotkeyClosePopups": "Close popups, search, or reply"
 }

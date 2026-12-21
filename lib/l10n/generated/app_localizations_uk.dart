@@ -364,4 +364,67 @@ class AppLocalizationsUk extends AppLocalizations {
   String quickSwitcherJoinChannel(String channel) {
     return 'Приєднатися до #$channel';
   }
+
+  @override
+  String get searchChatHint => 'Пошук повідомлень або користувачів…';
+
+  @override
+  String get searchNoMatches => 'Збігів немає';
+
+  @override
+  String get searchPrevTooltip => 'Попередній збіг (Shift+Enter)';
+
+  @override
+  String get searchNextTooltip => 'Наступний збіг (Enter)';
+
+  @override
+  String get closeSearchTooltip => 'Закрити пошук (Esc)';
+
+  @override
+  String get sectionHotkeys => 'Гарячі клавіші';
+
+  @override
+  String get sectionHotkeysDesc => 'Комбінації клавіш для швидкої навігації.';
+
+  @override
+  String get hotkeyCatTabs => 'Вкладки';
+
+  @override
+  String get hotkeyCatNavigation => 'Навігація';
+
+  @override
+  String get hotkeyCatChat => 'Чат';
+
+  @override
+  String get hotkeyNewChannel => 'Приєднатися до нового каналу';
+
+  @override
+  String get hotkeyCloseTab => 'Закрити поточну вкладку';
+
+  @override
+  String get hotkeyNextTab => 'Наступна вкладка';
+
+  @override
+  String get hotkeyPrevTab => 'Попередня вкладка';
+
+  @override
+  String get hotkeyJumpTab => 'Перейти на вкладку 1–8 (9 = остання)';
+
+  @override
+  String get hotkeyQuickSwitcher => 'Швидкий перемикач каналів';
+
+  @override
+  String get hotkeySearchChat => 'Пошук у поточному чаті';
+
+  @override
+  String get hotkeyEmotePicker => 'Відкрити/закрити вибір емоутів';
+
+  @override
+  String get hotkeyRecallHistory => 'Історія надісланих повідомлень';
+
+  @override
+  String get hotkeyOpenSettings => 'Відкрити налаштування';
+
+  @override
+  String get hotkeyClosePopups => 'Закрити вікна, пошук або відповідь';
 }

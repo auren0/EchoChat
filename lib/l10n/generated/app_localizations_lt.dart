@@ -367,4 +367,68 @@ class AppLocalizationsLt extends AppLocalizations {
   String quickSwitcherJoinChannel(String channel) {
     return 'Prisijungti prie #$channel';
   }
+
+  @override
+  String get searchChatHint => 'Ieškoti žinučių ar vartotojų…';
+
+  @override
+  String get searchNoMatches => 'Atitikmenų nėra';
+
+  @override
+  String get searchPrevTooltip => 'Ankstesnis atitikmuo (Shift+Enter)';
+
+  @override
+  String get searchNextTooltip => 'Kitas atitikmuo (Enter)';
+
+  @override
+  String get closeSearchTooltip => 'Uždaryti paiešką (Esc)';
+
+  @override
+  String get sectionHotkeys => 'Spartieji klavišai';
+
+  @override
+  String get sectionHotkeysDesc => 'Klavišų kombinacijos greitai navigacijai.';
+
+  @override
+  String get hotkeyCatTabs => 'Skirtukai';
+
+  @override
+  String get hotkeyCatNavigation => 'Navigacija';
+
+  @override
+  String get hotkeyCatChat => 'Pokalbis';
+
+  @override
+  String get hotkeyNewChannel => 'Prisijungti prie naujo kanalo';
+
+  @override
+  String get hotkeyCloseTab => 'Uždaryti dabartinį skirtuką';
+
+  @override
+  String get hotkeyNextTab => 'Kitas skirtukas';
+
+  @override
+  String get hotkeyPrevTab => 'Ankstesnis skirtukas';
+
+  @override
+  String get hotkeyJumpTab => 'Pereiti į skirtuką 1–8 (9 = paskutinis)';
+
+  @override
+  String get hotkeyQuickSwitcher => 'Greitas kanalų perjungiklis';
+
+  @override
+  String get hotkeySearchChat => 'Ieškoti aktyviame pokalbyje';
+
+  @override
+  String get hotkeyEmotePicker => 'Įjungti/išjungti emocijų pasirinkimą';
+
+  @override
+  String get hotkeyRecallHistory => 'Prisiminti išsiųstas žinutes';
+
+  @override
+  String get hotkeyOpenSettings => 'Atidaryti nustatymus';
+
+  @override
+  String get hotkeyClosePopups =>
+      'Uždaryti iškylančius langus, paiešką ar atsakymą';
 }

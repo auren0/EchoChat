@@ -14,6 +14,7 @@ import '../widgets/channel_header.dart';
 import '../widgets/channel_tab_bar.dart';
 import '../widgets/chat_input_bar.dart';
 import '../widgets/chat_message_row.dart';
+import '../widgets/chat_search_bar.dart';
 import '../widgets/chat_view.dart';
 import '../widgets/emote_picker.dart';
 import '../widgets/pinned_message_bar.dart';
@@ -31,7 +32,12 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   final TextEditingController _inputCtrl = TextEditingController();
+  final TextEditingController _searchCtrl = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
   bool _showEmotePicker = false;
+  bool _showSearch = false;
+  List<ChatMessage> _searchMatches = const <ChatMessage>[];
+  int _searchMatchIndex = 0;
 
   void _openUserCard(ChatMessage message, ChannelTabSession tab) {
     // ignore: unawaited_futures
@@ -44,7 +50,49 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void dispose() {
     _inputCtrl.dispose();
+    _searchCtrl.dispose();
+    _searchFocus.dispose();
     super.dispose();
+  }
+
+  void _openSearch() {
+    final activeTab = ref.read(chatSessionProvider).activeTab;
+    if (activeTab == null) return;
+    setState(() {
+      _showSearch = true;
+      _runSearch(_searchCtrl.text);
+    });
+    _searchFocus.requestFocus();
+  }
+
+  void _closeSearch() {
+    if (!_showSearch) return;
+    setState(() {
+      _showSearch = false;
+      _searchCtrl.clear();
+      _searchMatches = const <ChatMessage>[];
+      _searchMatchIndex = 0;
+    });
+  }
+
+  void _runSearch(String query) {
+    final activeTab = ref.read(chatSessionProvider).activeTab;
+    if (activeTab == null || query.trim().isEmpty) {
+      _searchMatches = const <ChatMessage>[];
+      _searchMatchIndex = 0;
+      return;
+    }
+    _searchMatches = activeTab.buffer.searchMessages(query);
+    _searchMatchIndex = 0;
+  }
+
+  void _stepSearch(int delta) {
+    if (_searchMatches.isEmpty) return;
+    setState(() {
+      _searchMatchIndex =
+          (_searchMatchIndex + delta + _searchMatches.length) %
+          _searchMatches.length;
+    });
   }
 
   Future<void> _openAddChannel() async {
@@ -202,6 +250,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ): () => ref.read(chatSessionProvider.notifier).selectPreviousTab(),
         const SingleActivator(LogicalKeyboardKey.keyK, control: true):
             _openQuickSwitcher,
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+            _openSearch,
+        const SingleActivator(LogicalKeyboardKey.comma, control: true):
+            _openSettings,
+        const SingleActivator(LogicalKeyboardKey.keyE, control: true): () {
+          if (activeTab != null) {
+            setState(() => _showEmotePicker = !_showEmotePicker);
+          }
+        },
         const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
             ref.read(chatSessionProvider.notifier).selectTabByNumber(1),
         const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
@@ -221,7 +278,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const SingleActivator(LogicalKeyboardKey.digit9, control: true): () =>
             ref.read(chatSessionProvider.notifier).selectTabByNumber(9),
         const SingleActivator(LogicalKeyboardKey.escape): () {
-          if (_showEmotePicker) setState(() => _showEmotePicker = false);
+          if (_showSearch) {
+            _closeSearch();
+          } else if (_showEmotePicker) {
+            setState(() => _showEmotePicker = false);
+          } else if (session.replyingTo != null) {
+            ref.read(chatSessionProvider.notifier).setReplyingTo(null);
+          }
         },
       },
       child: Focus(
@@ -235,7 +298,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 twitchStatus: session.twitchStatus,
                 loggedInUser: settings.account?.displayName,
                 onSelectTab: (i) {
-                  setState(() => _showEmotePicker = false);
+                  setState(() {
+                    _showEmotePicker = false;
+                    _showSearch = false;
+                    _searchCtrl.clear();
+                    _searchMatches = const <ChatMessage>[];
+                    _searchMatchIndex = 0;
+                  });
                   ref.read(chatSessionProvider.notifier).selectTab(i);
                 },
                 onCloseTab: (i) =>
@@ -285,6 +354,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     .dismissPinnedMessage(activeTab),
                                 onLinkTap: _openLink,
                               ),
+                              ChatSearchBar(
+                                visible: _showSearch,
+                                controller: _searchCtrl,
+                                focusNode: _searchFocus,
+                                matchCount: _searchMatches.length,
+                                currentMatchIndex: _searchMatchIndex,
+                                onQueryChanged: (q) =>
+                                    setState(() => _runSearch(q)),
+                                onPrevious: () => _stepSearch(-1),
+                                onNext: () => _stepSearch(1),
+                                onClose: _closeSearch,
+                              ),
                               Expanded(
                                 child: AnimatedSwitcher(
                                   duration: EchoChatMotion.fast,
@@ -301,6 +382,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     pauseOnHover: settings.pauseOnHover,
                                     showModButtons: settings.showModButtons,
                                     modButtons: modButtons,
+                                    searchQuery: _showSearch
+                                        ? _searchCtrl.text
+                                        : null,
+                                    highlightedMessageId:
+                                        _showSearch && _searchMatches.isNotEmpty
+                                        ? _searchMatches[_searchMatchIndex].id
+                                        : null,
                                     onUserTap: (msg) =>
                                         _openUserCard(msg, activeTab),
                                     onLinkTap: _openLink,

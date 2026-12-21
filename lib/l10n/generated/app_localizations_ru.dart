@@ -363,4 +363,67 @@ class AppLocalizationsRu extends AppLocalizations {
   String quickSwitcherJoinChannel(String channel) {
     return 'Открыть #$channel';
   }
+
+  @override
+  String get searchChatHint => 'Поиск сообщений или пользователей…';
+
+  @override
+  String get searchNoMatches => 'Нет совпадений';
+
+  @override
+  String get searchPrevTooltip => 'Предыдущее совпадение (Shift+Enter)';
+
+  @override
+  String get searchNextTooltip => 'Следующее совпадение (Enter)';
+
+  @override
+  String get closeSearchTooltip => 'Закрыть поиск (Esc)';
+
+  @override
+  String get sectionHotkeys => 'Горячие клавиши';
+
+  @override
+  String get sectionHotkeysDesc => 'Сочетания клавиш для быстрой навигации.';
+
+  @override
+  String get hotkeyCatTabs => 'Вкладки';
+
+  @override
+  String get hotkeyCatNavigation => 'Навигация';
+
+  @override
+  String get hotkeyCatChat => 'Чат';
+
+  @override
+  String get hotkeyNewChannel => 'Открыть новый канал';
+
+  @override
+  String get hotkeyCloseTab => 'Закрыть текущую вкладку';
+
+  @override
+  String get hotkeyNextTab => 'Следующая вкладка';
+
+  @override
+  String get hotkeyPrevTab => 'Предыдущая вкладка';
+
+  @override
+  String get hotkeyJumpTab => 'Перейти на вкладку 1–8 (9 = последняя)';
+
+  @override
+  String get hotkeyQuickSwitcher => 'Быстрый переключатель каналов';
+
+  @override
+  String get hotkeySearchChat => 'Поиск в текущем чате';
+
+  @override
+  String get hotkeyEmotePicker => 'Открыть/закрыть выбор эмоутов';
+
+  @override
+  String get hotkeyRecallHistory => 'История отправленных сообщений';
+
+  @override
+  String get hotkeyOpenSettings => 'Открыть настройки';
+
+  @override
+  String get hotkeyClosePopups => 'Закрыть окна, поиск или ответ';
 }
