@@ -1,0 +1,140 @@
+{
+  "@@locale": "en",
+  "appTitle": "Ripple",
+  "welcomeTitle": "Welcome to Ripple",
+  "welcomeSubtitle": "Native Twitch & Kick desktop chat with 7TV, BTTV, FFZ, and locked 60fps animated emotes.",
+  "joinChannelShortcut": "Join a Channel (Ctrl+T)",
+  "twitchLogin": "Twitch Login",
+  "benchmarkSpike": "60fps Spike",
+  "joinChannelTooltip": "Join channel (Ctrl+T)",
+  "benchmarkTooltip": "Phase 0 Benchmark (5500 msgs @ 100 msg/s)",
+  "settingsTooltip": "Settings & Account",
+  "statusAnonymous": "Anonymous",
+  "statusConnecting": "Connecting",
+  "statusReconnecting": "Reconnecting",
+  "statusOffline": "Offline",
+  "settingsTitle": "Settings",
+  "sectionAccount": "Account",
+  "sectionAccountDesc": "Connect your Twitch account to chat, moderate, and sync personal emotes.",
+  "sectionAppearance": "Appearance",
+  "sectionAppearanceDesc": "Customize theme, accent color, language, and chat typography.",
+  "sectionChat": "Chat",
+  "sectionChatDesc": "Control message layout, timestamps, and hover behavior.",
+  "sectionModeration": "Moderation",
+  "sectionModerationDesc": "Configure quick inline moderation buttons shown next to messages.",
+  "twitchCardTitle": "Sign in to Twitch",
+  "twitchCardDesc": "Send messages, claim channel points, and use moderation tools.",
+  "signInWithTwitch": "Sign in with Twitch",
+  "signingIn": "Signing in…",
+  "connected": "Connected",
+  "signOut": "Sign out",
+  "advanced": "Advanced",
+  "advancedDesc": "Custom Client ID or manual OAuth access token",
+  "twitchClientIdLabel": "Twitch Client ID (optional override)",
+  "twitchClientIdHint": "Leave blank to use Ripple's built-in Client ID",
+  "manualTokenLabel": "Paste OAuth access token",
+  "manualTokenHint": "oauth:xxxxxxxx…",
+  "useToken": "Use Token",
+  "cancel": "Cancel",
+  "waitingForBrowserLogin": "Waiting for browser login on http://localhost:3000…",
+  "validatingToken": "Validating token…",
+  "signedInAs": "Signed in as {login}",
+  "@signedInAs": {
+    "placeholders": {
+      "login": { "type": "String" }
+    }
+  },
+  "loginCancelled": "Login cancelled.",
+  "themeLabel": "Theme",
+  "themeSystem": "System",
+  "themeDark": "Dark",
+  "themeLight": "Light",
+  "accentLabel": "Accent color",
+  "accentSystem": "System accent",
+  "languageLabel": "Language",
+  "languageSystem": "System",
+  "fontSizeLabel": "Font size",
+  "showTimestamps": "Show timestamps",
+  "showTimestampsDesc": "Display HH:MM before each chat message",
+  "alternatingRows": "Alternating row shading",
+  "alternatingRowsDesc": "Subtle contrast on every second message row",
+  "pauseOnHover": "Pause chat on mouse hover",
+  "pauseOnHoverDesc": "Freeze scrolling while hovering over messages",
+  "showModButtons": "Show inline moderation buttons",
+  "showModButtonsDesc": "Quick delete, timeout, and ban actions next to each message",
+  "send": "Send",
+  "signIn": "Sign in",
+  "emotePickerTooltip": "Emote picker",
+  "kickReadOnlyHint": "Kick chat (read-only)",
+  "sendMessageHint": "Send a message to #{channel}… (Tab for emotes/@user)",
+  "@sendMessageHint": {
+    "placeholders": {
+      "channel": { "type": "String" }
+    }
+  },
+  "readOnlySignInHint": "Read-only — sign in to Twitch to chat in #{channel}",
+  "@readOnlySignInHint": {
+    "placeholders": {
+      "channel": { "type": "String" }
+    }
+  },
+  "tabToComplete": "Tab to complete",
+  "replyingTo": "Replying to @{user}: {body}",
+  "@replyingTo": {
+    "placeholders": {
+      "user": { "type": "String" },
+      "body": { "type": "String" }
+    }
+  },
+  "waitingForMessages": "Waiting for messages…",
+  "newMessagesCount": "{count, plural, =1{1 new message} other{{count} new messages}}",
+  "@newMessagesCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "scrollToBottom": "Scroll to bottom",
+  "chatPausedOnHover": "Chat paused on hover",
+  "joinChannelTitle": "Join Channel",
+  "twitchChannelLabel": "Twitch channel login",
+  "kickChannelLabel": "Kick channel slug",
+  "channelExampleHint": "e.g. forsen, xqc, caedrel, sodapoppin",
+  "join": "Join",
+  "searchEmotesHint": "Search emotes…",
+  "pickerFav": "★ Fav",
+  "pickerChannel": "Channel",
+  "pickerPersonal": "Personal",
+  "noFavEmotes": "Right-click any emote to favorite it",
+  "noMatchingEmotes": "No matching emotes",
+  "pickerFooterHint": "Click to insert • Right-click to favorite",
+  "signInToModerate": "Sign in to Twitch to run moderation actions.",
+  "waitingRoomId": "Waiting for channel room ID…",
+  "missingTargetUserId": "Missing target user ID.",
+  "channelHistory": "Channel History ({count})",
+  "@channelHistory": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "noMessagesInSession": "No messages recorded in this session.",
+  "optionalModReason": "Optional moderation reason…",
+  "timeoutLabel": "Timeout: {duration}",
+  "@timeoutLabel": {
+    "placeholders": {
+      "duration": { "type": "String" }
+    }
+  },
+  "timeoutAction": "Timeout {duration}",
+  "@timeoutAction": {
+    "placeholders": {
+      "duration": { "type": "String" }
+    }
+  },
+  "firstTimeChatter": "First time chatter",
+  "liveBadge": "LIVE",
+  "offlineBadge": "OFFLINE",
+  "channelPointsTooltip": "Channel points balance",
+  "claimBonusTooltip": "Claim channel points bonus",
+  "bonusClaimed": "Bonus claimed!",
+  "openStreamTooltip": "Open stream in browser"
+}

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../../theme/ripple_theme.dart';
 import '../irc/twitch_irc_client.dart';
 import '../models/chat_message.dart';
@@ -33,6 +34,7 @@ class ChannelTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final ripple = context.rippleTheme;
+    final l10n = context.l10n;
 
     return Container(
       height: 44,
@@ -71,7 +73,7 @@ class ChannelTabBar extends StatelessWidget {
                   return Center(
                     child: IconButton(
                       onPressed: onAddChannel,
-                      tooltip: 'Join channel (Ctrl+T)',
+                      tooltip: l10n.joinChannelTooltip,
                       icon: const Icon(Icons.add_rounded, size: 18),
                       style: RippleSizing.rowIconButtonStyle(
                         size: RippleSizing.compactHeight,
@@ -194,13 +196,13 @@ class ChannelTabBar extends StatelessWidget {
           const SizedBox(width: 4),
           IconButton(
             onPressed: onOpenBenchmark,
-            tooltip: 'Phase 0 Benchmark (5500 msgs @ 100 msg/s)',
+            tooltip: l10n.benchmarkTooltip,
             icon: const Icon(Icons.speed_rounded, size: 18),
           ),
           const SizedBox(width: 2),
           IconButton(
             onPressed: onOpenSettings,
-            tooltip: 'Settings & Account',
+            tooltip: l10n.settingsTooltip,
             icon: const Icon(Icons.tune_rounded, size: 18),
           ),
         ],
@@ -218,14 +220,15 @@ class _ConnectionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     final (Color dot, String label) = switch (status) {
       ConnectionStatus.connected => (
         const Color(0xFF38D39F),
-        user ?? 'Anonymous',
+        user ?? l10n.statusAnonymous,
       ),
-      ConnectionStatus.connecting => (Colors.amber, 'Connecting'),
-      ConnectionStatus.reconnecting => (Colors.orange, 'Reconnecting'),
-      ConnectionStatus.disconnected => (scheme.outline, 'Offline'),
+      ConnectionStatus.connecting => (Colors.amber, l10n.statusConnecting),
+      ConnectionStatus.reconnecting => (Colors.orange, l10n.statusReconnecting),
+      ConnectionStatus.disconnected => (scheme.outline, l10n.statusOffline),
     };
     return Container(
       height: RippleSizing.compactHeight,

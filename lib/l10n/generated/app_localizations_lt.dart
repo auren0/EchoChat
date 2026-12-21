@@ -1,0 +1,338 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Lithuanian (`lt`).
+class AppLocalizationsLt extends AppLocalizations {
+  AppLocalizationsLt([String locale = 'lt']) : super(locale);
+
+  @override
+  String get appTitle => 'Ripple';
+
+  @override
+  String get welcomeTitle => 'Sveiki atvykę į Ripple';
+
+  @override
+  String get welcomeSubtitle =>
+      'Vietinis Twitch ir Kick darbalaukio pokalbių klientas su 7TV, BTTV, FFZ ir sklandžiais 60fps jaustukais.';
+
+  @override
+  String get joinChannelShortcut => 'Atidaryti kanalą (Ctrl+T)';
+
+  @override
+  String get twitchLogin => 'Twitch prisijungimas';
+
+  @override
+  String get benchmarkSpike => '60fps testas';
+
+  @override
+  String get joinChannelTooltip => 'Atidaryti kanalą (Ctrl+T)';
+
+  @override
+  String get benchmarkTooltip => 'Phase 0 testas (5500 žin. @ 100/s)';
+
+  @override
+  String get settingsTooltip => 'Nustatymai ir paskyra';
+
+  @override
+  String get statusAnonymous => 'Anonimas';
+
+  @override
+  String get statusConnecting => 'Jungiamasi';
+
+  @override
+  String get statusReconnecting => 'Jungiamasi iš naujo';
+
+  @override
+  String get statusOffline => 'Neprisijungęs';
+
+  @override
+  String get settingsTitle => 'Nustatymai';
+
+  @override
+  String get sectionAccount => 'Paskyra';
+
+  @override
+  String get sectionAccountDesc =>
+      'Prijunkite Twitch paskyrą, kad galėtumėte rašyti, moderuoti ir naudoti asmeninius jaustukus.';
+
+  @override
+  String get sectionAppearance => 'Išvaizda';
+
+  @override
+  String get sectionAppearanceDesc =>
+      'Keiskite temą, akcento spalvą, kalbą ir pokalbių šrifto dydį.';
+
+  @override
+  String get sectionChat => 'Pokalbiai';
+
+  @override
+  String get sectionChatDesc =>
+      'Valdykite žinučių išdėstymą, laiko žymas ir sustabdymą užvedus pelę.';
+
+  @override
+  String get sectionModeration => 'Moderavimas';
+
+  @override
+  String get sectionModerationDesc =>
+      'Konfigūruokite greituosius moderavimo mygtukus prie žinučių.';
+
+  @override
+  String get twitchCardTitle => 'Prisijungti prie Twitch';
+
+  @override
+  String get twitchCardDesc =>
+      'Siųskite žinutes, rinkite kanalo taškus ir naudokite moderavimo įrankius.';
+
+  @override
+  String get signInWithTwitch => 'Prisijungti per Twitch';
+
+  @override
+  String get signingIn => 'Jungiamasi…';
+
+  @override
+  String get connected => 'Prisijungta';
+
+  @override
+  String get signOut => 'Atsijungti';
+
+  @override
+  String get advanced => 'Išplėstiniai';
+
+  @override
+  String get advancedDesc =>
+      'Savitas Client ID arba rankinis OAuth prieigos raktas';
+
+  @override
+  String get twitchClientIdLabel => 'Twitch Client ID (nebūtina)';
+
+  @override
+  String get twitchClientIdHint =>
+      'Palikite tuščią, kad būtų naudojamas Ripple Client ID';
+
+  @override
+  String get manualTokenLabel => 'Įklijuokite OAuth prieigos raktą';
+
+  @override
+  String get manualTokenHint => 'oauth:xxxxxxxx…';
+
+  @override
+  String get useToken => 'Naudoti raktą';
+
+  @override
+  String get cancel => 'Atšaukti';
+
+  @override
+  String get waitingForBrowserLogin =>
+      'Laukiama prisijungimo naršyklėje (http://localhost:3000)…';
+
+  @override
+  String get validatingToken => 'Tikrinamas raktas…';
+
+  @override
+  String signedInAs(String login) {
+    return 'Prisijungta kaip $login';
+  }
+
+  @override
+  String get loginCancelled => 'Prisijungimas atšauktas.';
+
+  @override
+  String get themeLabel => 'Tema';
+
+  @override
+  String get themeSystem => 'Sistemos';
+
+  @override
+  String get themeDark => 'Tamsi';
+
+  @override
+  String get themeLight => 'Šviesi';
+
+  @override
+  String get accentLabel => 'Akcento spalva';
+
+  @override
+  String get accentSystem => 'Sistemos akcentas';
+
+  @override
+  String get languageLabel => 'Kalba';
+
+  @override
+  String get languageSystem => 'Sistemos';
+
+  @override
+  String get fontSizeLabel => 'Šrifto dydis';
+
+  @override
+  String get showTimestamps => 'Rodyti laiko žymas';
+
+  @override
+  String get showTimestampsDesc =>
+      'Rodyti VV:MM prieš kiekvieną pokalbio žinutę';
+
+  @override
+  String get alternatingRows => 'Kintantis eilučių fonas';
+
+  @override
+  String get alternatingRowsDesc => 'Subtilus kontrastas kas antrai žinutei';
+
+  @override
+  String get pauseOnHover => 'Stabdyti užvedus pelę';
+
+  @override
+  String get pauseOnHoverDesc =>
+      'Sustabdyti slinkimą laikant žymeklį virš pokalbio';
+
+  @override
+  String get showModButtons => 'Rodyti moderavimo mygtukus';
+
+  @override
+  String get showModButtonsDesc =>
+      'Greiti trynimo, nutildymo ir blokavimo veiksmai prie žinučių';
+
+  @override
+  String get send => 'Siųsti';
+
+  @override
+  String get signIn => 'Prisijungti';
+
+  @override
+  String get emotePickerTooltip => 'Jaustukų pasirinkimas';
+
+  @override
+  String get kickReadOnlyHint => 'Kick pokalbiai (tik skaitymui)';
+
+  @override
+  String sendMessageHint(String channel) {
+    return 'Rašyti į #$channel… (Tab — jaustukai/@vartotojai)';
+  }
+
+  @override
+  String readOnlySignInHint(String channel) {
+    return 'Tik skaitymui — prisijunkite prie Twitch, kad rašytumėte į #$channel';
+  }
+
+  @override
+  String get tabToComplete => 'Tab užbaigti';
+
+  @override
+  String replyingTo(String user, String body) {
+    return 'Atsakoma @$user: $body';
+  }
+
+  @override
+  String get waitingForMessages => 'Laukiama žinučių…';
+
+  @override
+  String newMessagesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count naujų žinučių',
+      many: '$count naujų žinučių',
+      few: '$count naujos žinutės',
+      one: '$count nauja žinutė',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scrollToBottom => 'Slinkti į apačią';
+
+  @override
+  String get chatPausedOnHover => 'Pokalbis pristabdytas (užvedus)';
+
+  @override
+  String get joinChannelTitle => 'Atidaryti kanalą';
+
+  @override
+  String get twitchChannelLabel => 'Twitch kanalo vardas';
+
+  @override
+  String get kickChannelLabel => 'Kick kanalo vardas';
+
+  @override
+  String get channelExampleHint => 'pvz. forsen, xqc, caedrel, sodapoppin';
+
+  @override
+  String get join => 'Prisijungti';
+
+  @override
+  String get searchEmotesHint => 'Ieškoti jaustukų…';
+
+  @override
+  String get pickerFav => '★ Mėgst.';
+
+  @override
+  String get pickerChannel => 'Kanalo';
+
+  @override
+  String get pickerPersonal => 'Asmeniniai';
+
+  @override
+  String get noFavEmotes =>
+      'Dešiniu pelės mygtuku pridėkite jaustuką prie mėgstamų';
+
+  @override
+  String get noMatchingEmotes => 'Nerasta atitinkančių jaustukų';
+
+  @override
+  String get pickerFooterHint =>
+      'Spustelėkite įterpti • Dešinys klavišas — mėgstami';
+
+  @override
+  String get signInToModerate =>
+      'Prisijunkite prie Twitch, kad galėtumėte moderuoti.';
+
+  @override
+  String get waitingRoomId => 'Laukiama kanalo ID…';
+
+  @override
+  String get missingTargetUserId => 'Trūksta vartotojo ID.';
+
+  @override
+  String channelHistory(int count) {
+    return 'Kanalo istorija ($count)';
+  }
+
+  @override
+  String get noMessagesInSession => 'Šioje sesijoje žinučių dar nėra.';
+
+  @override
+  String get optionalModReason => 'Moderavimo priežastis (nebūtina)…';
+
+  @override
+  String timeoutLabel(String duration) {
+    return 'Nutildymas: $duration';
+  }
+
+  @override
+  String timeoutAction(String duration) {
+    return 'Nutildyti $duration';
+  }
+
+  @override
+  String get firstTimeChatter => 'Pirmą kartą pokalbyje';
+
+  @override
+  String get liveBadge => 'GYVAI';
+
+  @override
+  String get offlineBadge => 'NEPRISIJUNGĘS';
+
+  @override
+  String get channelPointsTooltip => 'Kanalo taškų likutis';
+
+  @override
+  String get claimBonusTooltip => 'Atsiimti kanalo taškų premiją';
+
+  @override
+  String get bonusClaimed => 'Premija atsiimta!';
+
+  @override
+  String get openStreamTooltip => 'Atidaryti transliaciją naršyklėje';
+}

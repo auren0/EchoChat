@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/storage/app_storage.dart';
+import '../../l10n/l10n.dart';
 import '../../theme/ripple_theme.dart';
 import '../state/ripple_providers.dart';
 import 'chat_message_row.dart';
@@ -124,6 +125,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
 
     return Dialog(
       child: ConstrainedBox(
@@ -137,10 +139,10 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                 children: <Widget>[
                   const Icon(Icons.tune_rounded, size: 20),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Ripple Settings',
-                      style: TextStyle(
+                      l10n.settingsTitle,
+                      style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                       ),
@@ -335,11 +337,59 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                         ),
                     ],
                   ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: <Widget>[
+                      Text(
+                        l10n.languageLabel,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const Spacer(),
+                      DropdownButtonHideUnderline(
+                        child: Container(
+                          height: RippleSizing.controlHeight,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(
+                              RippleSizing.controlRadius,
+                            ),
+                            border: Border.all(
+                              color: scheme.outlineVariant.withValues(
+                                alpha: 0.4,
+                              ),
+                            ),
+                          ),
+                          child: DropdownButton<String?>(
+                            value: settings.localeCode,
+                            borderRadius: BorderRadius.circular(12),
+                            isDense: true,
+                            items: <DropdownMenuItem<String?>>[
+                              for (final opt in rippleLanguageOptions)
+                                DropdownMenuItem<String?>(
+                                  value: opt.code,
+                                  child: Text(
+                                    opt.code == null
+                                        ? l10n.languageSystem
+                                        : opt.nativeName,
+                                    style: const TextStyle(fontSize: 13),
+                                  ),
+                                ),
+                            ],
+                            onChanged: notifier.setLocaleCode,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 10),
                   Row(
                     children: <Widget>[
                       Text(
-                        'Font Size (${settings.fontSize.toStringAsFixed(1)} pt)',
+                        '${l10n.fontSizeLabel} (${settings.fontSize.toStringAsFixed(1)} pt)',
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,

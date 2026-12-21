@@ -170,6 +170,6 @@ void main() {
     expect(find.text('Sebastian'), findsNWidgets(2));
     expect(find.text('Sub 36mo'), findsOneWidget);
     expect(find.text('Timeout: 10m'), findsOneWidget);
-    expect(find.text('Channel History (1 message)'), findsOneWidget);
+    expect(find.text('Channel History (1)'), findsOneWidget);
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/emote_engine/animated_emote_widget.dart';
+import '../../l10n/l10n.dart';
 import '../../theme/ripple_theme.dart';
 import '../models/chat_message.dart';
 import '../services/twitch_helix_service.dart';
@@ -152,6 +153,7 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     final emoteCache = ref.watch(emoteCacheProvider);
     final emoteClock = ref.watch(sharedEmoteClockProvider);
     final settings = ref.watch(settingsProvider);
@@ -345,7 +347,7 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                     Row(
                       children: <Widget>[
                         Text(
-                          'Timeout: ${step.label}',
+                          l10n.timeoutLabel(step.label),
                           style: const TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
@@ -368,14 +370,14 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                                   type: ModActionType.timeout,
                                   durationSeconds: step.seconds,
                                 ),
-                          child: Text('Timeout ${step.label}'),
+                          child: Text(l10n.timeoutAction(step.label)),
                         ),
                       ],
                     ),
                     TextField(
                       controller: _reasonCtrl,
-                      decoration: const InputDecoration(
-                        hintText: 'Optional moderation reason…',
+                      decoration: InputDecoration(
+                        hintText: l10n.optionalModReason,
                       ),
                     ),
                     if (_modStatus != null) ...<Widget>[
@@ -398,7 +400,7 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
               child: Text(
-                'Channel History (${history.length} message${history.length == 1 ? '' : 's'})',
+                l10n.channelHistory(history.length),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -412,7 +414,7 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
               child: history.isEmpty
                   ? Center(
                       child: Text(
-                        'No messages recorded in this session.',
+                        l10n.noMessagesInSession,
                         style: TextStyle(color: scheme.onSurfaceVariant),
                       ),
                     )

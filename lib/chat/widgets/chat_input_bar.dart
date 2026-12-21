@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../l10n/l10n.dart';
 import '../../theme/ripple_theme.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
@@ -203,6 +204,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final ripple = context.rippleTheme;
+    final l10n = context.l10n;
     final canSend =
         widget.platform == ChatPlatform.twitch && widget.isAuthenticated;
 
@@ -281,7 +283,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                         ),
                       ),
                     Text(
-                      'Tab to complete',
+                      l10n.tabToComplete,
                       style: TextStyle(
                         fontSize: 11,
                         color: scheme.onSurfaceVariant,
@@ -310,7 +312,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Replying to @${widget.replyingTo!.displayName}: ${widget.replyingTo!.rawText}',
+                      l10n.replyingTo(
+                        widget.replyingTo!.displayName,
+                        widget.replyingTo!.rawText,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -348,10 +353,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
                           vertical: 9,
                         ),
                         hintText: widget.platform == ChatPlatform.kick
-                            ? 'Kick chat (read-only)'
+                            ? l10n.kickReadOnlyHint
                             : canSend
-                            ? 'Send a message to #${widget.channelName}… (Tab for emotes/@user)'
-                            : 'Read-only — sign in to Twitch to chat in #${widget.channelName}',
+                            ? l10n.sendMessageHint(widget.channelName)
+                            : l10n.readOnlySignInHint(widget.channelName),
                       ),
                     ),
                   ),
@@ -360,7 +365,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
               const SizedBox(width: 6),
               IconButton.filledTonal(
                 onPressed: widget.onToggleEmotePicker,
-                tooltip: 'Emote Picker',
+                tooltip: l10n.emotePickerTooltip,
                 style: RippleSizing.rowIconButtonStyle(),
                 icon: const Icon(Icons.emoji_emotions_outlined, size: 19),
               ),
@@ -370,14 +375,14 @@ class _ChatInputBarState extends State<ChatInputBar> {
                   onPressed: _submit,
                   style: RippleSizing.rowButtonStyle(),
                   icon: const Icon(Icons.send_rounded, size: 16),
-                  label: const Text('Send'),
+                  label: Text(l10n.send),
                 )
               else if (widget.platform == ChatPlatform.twitch)
                 FilledButton.tonalIcon(
                   onPressed: widget.onRequestSignIn,
                   style: RippleSizing.rowButtonStyle(),
                   icon: const Icon(Icons.login_rounded, size: 16),
-                  label: const Text('Sign in'),
+                  label: Text(l10n.signIn),
                 ),
             ],
           ),

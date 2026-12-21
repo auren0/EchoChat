@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../l10n/l10n.dart';
 import '../models/chat_message.dart';
 
 class AddChannelResult {
@@ -39,8 +40,9 @@ class _AddChannelDialogState extends State<AddChannelDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return AlertDialog(
-      title: const Text('Join Channel'),
+      title: Text(l10n.joinChannelTitle),
       content: SizedBox(
         width: 380,
         child: Column(
@@ -68,9 +70,9 @@ class _AddChannelDialogState extends State<AddChannelDialog> {
               onSubmitted: (_) => _submit(),
               decoration: InputDecoration(
                 labelText: _platform == ChatPlatform.twitch
-                    ? 'Twitch channel login'
-                    : 'Kick channel slug',
-                hintText: 'e.g. forsen, xqc, caedrel, sodapoppin',
+                    ? l10n.twitchChannelLabel
+                    : l10n.kickChannelLabel,
+                hintText: l10n.channelExampleHint,
                 prefixText: '#',
               ),
             ),
@@ -98,11 +100,11 @@ class _AddChannelDialogState extends State<AddChannelDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
         FilledButton(
           onPressed: _submit,
-          child: const Text('Join'),
+          child: Text(l10n.join),
         ),
       ],
     );

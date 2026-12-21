@@ -5,6 +5,7 @@ import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../core/emote_engine/decoded_emote.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../l10n/l10n.dart';
 import '../../theme/ripple_theme.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
@@ -343,7 +344,7 @@ class ChatMessageRow extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    'First time chatter',
+                    context.l10n.firstTimeChatter,
                     style: TextStyle(
                       fontSize: fontSize - 2,
                       fontWeight: FontWeight.w600,
@@ -366,7 +367,10 @@ class ChatMessageRow extends StatelessWidget {
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
-                      'Replying to @${message.reply!.parentDisplayName}: ${message.reply!.parentMsgBody}',
+                      context.l10n.replyingTo(
+                        message.reply!.parentDisplayName,
+                        message.reply!.parentMsgBody,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

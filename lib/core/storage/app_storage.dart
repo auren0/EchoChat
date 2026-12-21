@@ -126,6 +126,7 @@ class AppSettings {
   const AppSettings({
     this.themeMode = ThemeMode.dark,
     this.seedColorValue = 0xFF7C5CFF,
+    this.localeCode,
     this.fontSize = 14.0,
     this.showTimestamps = true,
     this.alternatingRows = true,
@@ -156,6 +157,8 @@ class AppSettings {
 
   final ThemeMode themeMode;
   final int seedColorValue;
+  /// `null` means follow System locale (falling back to English).
+  final String? localeCode;
   final double fontSize;
   final bool showTimestamps;
   final bool alternatingRows;
@@ -172,6 +175,8 @@ class AppSettings {
   AppSettings copyWith({
     ThemeMode? themeMode,
     int? seedColorValue,
+    String? localeCode,
+    bool clearLocale = false,
     double? fontSize,
     bool? showTimestamps,
     bool? alternatingRows,
@@ -187,6 +192,7 @@ class AppSettings {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
       seedColorValue: seedColorValue ?? this.seedColorValue,
+      localeCode: clearLocale ? null : (localeCode ?? this.localeCode),
       fontSize: fontSize ?? this.fontSize,
       showTimestamps: showTimestamps ?? this.showTimestamps,
       alternatingRows: alternatingRows ?? this.alternatingRows,
@@ -203,6 +209,7 @@ class AppSettings {
   Map<String, Object?> toJson() => <String, Object?>{
     'themeMode': themeMode.name,
     'seedColorValue': seedColorValue,
+    'localeCode': localeCode,
     'fontSize': fontSize,
     'showTimestamps': showTimestamps,
     'alternatingRows': alternatingRows,
@@ -241,6 +248,9 @@ class AppSettings {
       seedColorValue:
           (json['seedColorValue'] as num?)?.toInt() ??
           RippleTheme.defaultSeed.toARGB32(),
+      localeCode: (json['localeCode'] as String?)?.trim().isEmpty == true
+          ? null
+          : json['localeCode'] as String?,
       fontSize: ((json['fontSize'] as num?)?.toDouble() ?? 14.0).clamp(11, 22),
       showTimestamps: (json['showTimestamps'] as bool?) ?? true,
       alternatingRows: (json['alternatingRows'] as bool?) ?? true,

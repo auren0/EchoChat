@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../l10n/l10n.dart';
 import '../../theme/ripple_theme.dart';
 import '../models/chat_message.dart';
 import '../state/message_buffer.dart';
@@ -110,6 +111,7 @@ class _ChatViewState extends State<ChatView> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final ripple = context.rippleTheme;
+    final l10n = context.l10n;
 
     return MouseRegion(
       onEnter: (_) {
@@ -133,7 +135,7 @@ class _ChatViewState extends State<ChatView> {
               if (count == 0) {
                 return Center(
                   child: Text(
-                    'Waiting for messages…',
+                    l10n.waitingForMessages,
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                 );
@@ -221,10 +223,10 @@ class _ChatViewState extends State<ChatView> {
                         ),
                         label: Text(
                           unread > 0
-                              ? '$unread new message${unread == 1 ? '' : 's'}'
+                              ? l10n.newMessagesCount(unread)
                               : _scrolledUp
-                              ? 'Scroll to bottom'
-                              : 'Chat paused on hover',
+                              ? l10n.scrollToBottom
+                              : l10n.chatPausedOnHover,
                           style: const TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,

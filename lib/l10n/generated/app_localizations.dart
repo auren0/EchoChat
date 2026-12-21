@@ -1,0 +1,715 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_en.dart';
+import 'app_localizations_lt.dart';
+import 'app_localizations_ru.dart';
+import 'app_localizations_uk.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'generated/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations? of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations);
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegates.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('lt'),
+    Locale('ru'),
+    Locale('uk'),
+  ];
+
+  /// No description provided for @appTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ripple'**
+  String get appTitle;
+
+  /// No description provided for @welcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Ripple'**
+  String get welcomeTitle;
+
+  /// No description provided for @welcomeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Native Twitch & Kick desktop chat with 7TV, BTTV, FFZ, and locked 60fps animated emotes.'**
+  String get welcomeSubtitle;
+
+  /// No description provided for @joinChannelShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Join a Channel (Ctrl+T)'**
+  String get joinChannelShortcut;
+
+  /// No description provided for @twitchLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Twitch Login'**
+  String get twitchLogin;
+
+  /// No description provided for @benchmarkSpike.
+  ///
+  /// In en, this message translates to:
+  /// **'60fps Spike'**
+  String get benchmarkSpike;
+
+  /// No description provided for @joinChannelTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Join channel (Ctrl+T)'**
+  String get joinChannelTooltip;
+
+  /// No description provided for @benchmarkTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Phase 0 Benchmark (5500 msgs @ 100 msg/s)'**
+  String get benchmarkTooltip;
+
+  /// No description provided for @settingsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings & Account'**
+  String get settingsTooltip;
+
+  /// No description provided for @statusAnonymous.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous'**
+  String get statusAnonymous;
+
+  /// No description provided for @statusConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting'**
+  String get statusConnecting;
+
+  /// No description provided for @statusReconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting'**
+  String get statusReconnecting;
+
+  /// No description provided for @statusOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get statusOffline;
+
+  /// No description provided for @settingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// No description provided for @sectionAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get sectionAccount;
+
+  /// No description provided for @sectionAccountDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your Twitch account to chat, moderate, and sync personal emotes.'**
+  String get sectionAccountDesc;
+
+  /// No description provided for @sectionAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get sectionAppearance;
+
+  /// No description provided for @sectionAppearanceDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize theme, accent color, language, and chat typography.'**
+  String get sectionAppearanceDesc;
+
+  /// No description provided for @sectionChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get sectionChat;
+
+  /// No description provided for @sectionChatDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Control message layout, timestamps, and hover behavior.'**
+  String get sectionChatDesc;
+
+  /// No description provided for @sectionModeration.
+  ///
+  /// In en, this message translates to:
+  /// **'Moderation'**
+  String get sectionModeration;
+
+  /// No description provided for @sectionModerationDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure quick inline moderation buttons shown next to messages.'**
+  String get sectionModerationDesc;
+
+  /// No description provided for @twitchCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to Twitch'**
+  String get twitchCardTitle;
+
+  /// No description provided for @twitchCardDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Send messages, claim channel points, and use moderation tools.'**
+  String get twitchCardDesc;
+
+  /// No description provided for @signInWithTwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Twitch'**
+  String get signInWithTwitch;
+
+  /// No description provided for @signingIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in…'**
+  String get signingIn;
+
+  /// No description provided for @connected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get connected;
+
+  /// No description provided for @signOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get signOut;
+
+  /// No description provided for @advanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get advanced;
+
+  /// No description provided for @advancedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Client ID or manual OAuth access token'**
+  String get advancedDesc;
+
+  /// No description provided for @twitchClientIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Twitch Client ID (optional override)'**
+  String get twitchClientIdLabel;
+
+  /// No description provided for @twitchClientIdHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave blank to use Ripple\'s built-in Client ID'**
+  String get twitchClientIdHint;
+
+  /// No description provided for @manualTokenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste OAuth access token'**
+  String get manualTokenLabel;
+
+  /// No description provided for @manualTokenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'oauth:xxxxxxxx…'**
+  String get manualTokenHint;
+
+  /// No description provided for @useToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Token'**
+  String get useToken;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @waitingForBrowserLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for browser login on http://localhost:3000…'**
+  String get waitingForBrowserLogin;
+
+  /// No description provided for @validatingToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Validating token…'**
+  String get validatingToken;
+
+  /// No description provided for @signedInAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {login}'**
+  String signedInAs(String login);
+
+  /// No description provided for @loginCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Login cancelled.'**
+  String get loginCancelled;
+
+  /// No description provided for @themeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get themeLabel;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeSystem;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeDark;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeLight;
+
+  /// No description provided for @accentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Accent color'**
+  String get accentLabel;
+
+  /// No description provided for @accentSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System accent'**
+  String get accentSystem;
+
+  /// No description provided for @languageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get languageLabel;
+
+  /// No description provided for @languageSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get languageSystem;
+
+  /// No description provided for @fontSizeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Font size'**
+  String get fontSizeLabel;
+
+  /// No description provided for @showTimestamps.
+  ///
+  /// In en, this message translates to:
+  /// **'Show timestamps'**
+  String get showTimestamps;
+
+  /// No description provided for @showTimestampsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Display HH:MM before each chat message'**
+  String get showTimestampsDesc;
+
+  /// No description provided for @alternatingRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Alternating row shading'**
+  String get alternatingRows;
+
+  /// No description provided for @alternatingRowsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtle contrast on every second message row'**
+  String get alternatingRowsDesc;
+
+  /// No description provided for @pauseOnHover.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause chat on mouse hover'**
+  String get pauseOnHover;
+
+  /// No description provided for @pauseOnHoverDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeze scrolling while hovering over messages'**
+  String get pauseOnHoverDesc;
+
+  /// No description provided for @showModButtons.
+  ///
+  /// In en, this message translates to:
+  /// **'Show inline moderation buttons'**
+  String get showModButtons;
+
+  /// No description provided for @showModButtonsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick delete, timeout, and ban actions next to each message'**
+  String get showModButtonsDesc;
+
+  /// No description provided for @send.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get send;
+
+  /// No description provided for @signIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get signIn;
+
+  /// No description provided for @emotePickerTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Emote picker'**
+  String get emotePickerTooltip;
+
+  /// No description provided for @kickReadOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Kick chat (read-only)'**
+  String get kickReadOnlyHint;
+
+  /// No description provided for @sendMessageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a message to #{channel}… (Tab for emotes/@user)'**
+  String sendMessageHint(String channel);
+
+  /// No description provided for @readOnlySignInHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only — sign in to Twitch to chat in #{channel}'**
+  String readOnlySignInHint(String channel);
+
+  /// No description provided for @tabToComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Tab to complete'**
+  String get tabToComplete;
+
+  /// No description provided for @replyingTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Replying to @{user}: {body}'**
+  String replyingTo(String user, String body);
+
+  /// No description provided for @waitingForMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for messages…'**
+  String get waitingForMessages;
+
+  /// No description provided for @newMessagesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new message} other{{count} new messages}}'**
+  String newMessagesCount(int count);
+
+  /// No description provided for @scrollToBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll to bottom'**
+  String get scrollToBottom;
+
+  /// No description provided for @chatPausedOnHover.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat paused on hover'**
+  String get chatPausedOnHover;
+
+  /// No description provided for @joinChannelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Join Channel'**
+  String get joinChannelTitle;
+
+  /// No description provided for @twitchChannelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Twitch channel login'**
+  String get twitchChannelLabel;
+
+  /// No description provided for @kickChannelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Kick channel slug'**
+  String get kickChannelLabel;
+
+  /// No description provided for @channelExampleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. forsen, xqc, caedrel, sodapoppin'**
+  String get channelExampleHint;
+
+  /// No description provided for @join.
+  ///
+  /// In en, this message translates to:
+  /// **'Join'**
+  String get join;
+
+  /// No description provided for @searchEmotesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search emotes…'**
+  String get searchEmotesHint;
+
+  /// No description provided for @pickerFav.
+  ///
+  /// In en, this message translates to:
+  /// **'★ Fav'**
+  String get pickerFav;
+
+  /// No description provided for @pickerChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel'**
+  String get pickerChannel;
+
+  /// No description provided for @pickerPersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal'**
+  String get pickerPersonal;
+
+  /// No description provided for @noFavEmotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Right-click any emote to favorite it'**
+  String get noFavEmotes;
+
+  /// No description provided for @noMatchingEmotes.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching emotes'**
+  String get noMatchingEmotes;
+
+  /// No description provided for @pickerFooterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click to insert • Right-click to favorite'**
+  String get pickerFooterHint;
+
+  /// No description provided for @signInToModerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to Twitch to run moderation actions.'**
+  String get signInToModerate;
+
+  /// No description provided for @waitingRoomId.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for channel room ID…'**
+  String get waitingRoomId;
+
+  /// No description provided for @missingTargetUserId.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing target user ID.'**
+  String get missingTargetUserId;
+
+  /// No description provided for @channelHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel History ({count})'**
+  String channelHistory(int count);
+
+  /// No description provided for @noMessagesInSession.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages recorded in this session.'**
+  String get noMessagesInSession;
+
+  /// No description provided for @optionalModReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional moderation reason…'**
+  String get optionalModReason;
+
+  /// No description provided for @timeoutLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeout: {duration}'**
+  String timeoutLabel(String duration);
+
+  /// No description provided for @timeoutAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeout {duration}'**
+  String timeoutAction(String duration);
+
+  /// No description provided for @firstTimeChatter.
+  ///
+  /// In en, this message translates to:
+  /// **'First time chatter'**
+  String get firstTimeChatter;
+
+  /// No description provided for @liveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'LIVE'**
+  String get liveBadge;
+
+  /// No description provided for @offlineBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'OFFLINE'**
+  String get offlineBadge;
+
+  /// No description provided for @channelPointsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel points balance'**
+  String get channelPointsTooltip;
+
+  /// No description provided for @claimBonusTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Claim channel points bonus'**
+  String get claimBonusTooltip;
+
+  /// No description provided for @bonusClaimed.
+  ///
+  /// In en, this message translates to:
+  /// **'Bonus claimed!'**
+  String get bonusClaimed;
+
+  /// No description provided for @openStreamTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Open stream in browser'**
+  String get openStreamTooltip;
+}
+
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['en', 'lt', 'ru', 'uk'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'en':
+      return AppLocalizationsEn();
+    case 'lt':
+      return AppLocalizationsLt();
+    case 'ru':
+      return AppLocalizationsRu();
+    case 'uk':
+      return AppLocalizationsUk();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

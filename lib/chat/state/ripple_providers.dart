@@ -92,6 +92,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
     state = loaded;
     ref.read(themeModeProvider.notifier).setMode(loaded.themeMode);
     ref.read(seedColorProvider.notifier).setSeed(loaded.seedColor);
+    ref.read(localeCodeProvider.notifier).setLocaleCode(loaded.localeCode);
 
     final account = loaded.account;
     if (account != null) {
@@ -134,6 +135,15 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setSeedColor(Color color) {
     ref.read(seedColorProvider.notifier).setSeed(color);
     _update(state.copyWith(seedColorValue: color.toARGB32()));
+  }
+
+  void setLocaleCode(String? code) {
+    ref.read(localeCodeProvider.notifier).setLocaleCode(code);
+    _update(
+      code == null
+          ? state.copyWith(clearLocale: true)
+          : state.copyWith(localeCode: code),
+    );
   }
 
   void setFontSize(double size) =>

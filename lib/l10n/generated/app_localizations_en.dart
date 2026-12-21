@@ -1,0 +1,332 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'Ripple';
+
+  @override
+  String get welcomeTitle => 'Welcome to Ripple';
+
+  @override
+  String get welcomeSubtitle =>
+      'Native Twitch & Kick desktop chat with 7TV, BTTV, FFZ, and locked 60fps animated emotes.';
+
+  @override
+  String get joinChannelShortcut => 'Join a Channel (Ctrl+T)';
+
+  @override
+  String get twitchLogin => 'Twitch Login';
+
+  @override
+  String get benchmarkSpike => '60fps Spike';
+
+  @override
+  String get joinChannelTooltip => 'Join channel (Ctrl+T)';
+
+  @override
+  String get benchmarkTooltip => 'Phase 0 Benchmark (5500 msgs @ 100 msg/s)';
+
+  @override
+  String get settingsTooltip => 'Settings & Account';
+
+  @override
+  String get statusAnonymous => 'Anonymous';
+
+  @override
+  String get statusConnecting => 'Connecting';
+
+  @override
+  String get statusReconnecting => 'Reconnecting';
+
+  @override
+  String get statusOffline => 'Offline';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get sectionAccount => 'Account';
+
+  @override
+  String get sectionAccountDesc =>
+      'Connect your Twitch account to chat, moderate, and sync personal emotes.';
+
+  @override
+  String get sectionAppearance => 'Appearance';
+
+  @override
+  String get sectionAppearanceDesc =>
+      'Customize theme, accent color, language, and chat typography.';
+
+  @override
+  String get sectionChat => 'Chat';
+
+  @override
+  String get sectionChatDesc =>
+      'Control message layout, timestamps, and hover behavior.';
+
+  @override
+  String get sectionModeration => 'Moderation';
+
+  @override
+  String get sectionModerationDesc =>
+      'Configure quick inline moderation buttons shown next to messages.';
+
+  @override
+  String get twitchCardTitle => 'Sign in to Twitch';
+
+  @override
+  String get twitchCardDesc =>
+      'Send messages, claim channel points, and use moderation tools.';
+
+  @override
+  String get signInWithTwitch => 'Sign in with Twitch';
+
+  @override
+  String get signingIn => 'Signing in…';
+
+  @override
+  String get connected => 'Connected';
+
+  @override
+  String get signOut => 'Sign out';
+
+  @override
+  String get advanced => 'Advanced';
+
+  @override
+  String get advancedDesc => 'Custom Client ID or manual OAuth access token';
+
+  @override
+  String get twitchClientIdLabel => 'Twitch Client ID (optional override)';
+
+  @override
+  String get twitchClientIdHint =>
+      'Leave blank to use Ripple\'s built-in Client ID';
+
+  @override
+  String get manualTokenLabel => 'Paste OAuth access token';
+
+  @override
+  String get manualTokenHint => 'oauth:xxxxxxxx…';
+
+  @override
+  String get useToken => 'Use Token';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get waitingForBrowserLogin =>
+      'Waiting for browser login on http://localhost:3000…';
+
+  @override
+  String get validatingToken => 'Validating token…';
+
+  @override
+  String signedInAs(String login) {
+    return 'Signed in as $login';
+  }
+
+  @override
+  String get loginCancelled => 'Login cancelled.';
+
+  @override
+  String get themeLabel => 'Theme';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get accentLabel => 'Accent color';
+
+  @override
+  String get accentSystem => 'System accent';
+
+  @override
+  String get languageLabel => 'Language';
+
+  @override
+  String get languageSystem => 'System';
+
+  @override
+  String get fontSizeLabel => 'Font size';
+
+  @override
+  String get showTimestamps => 'Show timestamps';
+
+  @override
+  String get showTimestampsDesc => 'Display HH:MM before each chat message';
+
+  @override
+  String get alternatingRows => 'Alternating row shading';
+
+  @override
+  String get alternatingRowsDesc =>
+      'Subtle contrast on every second message row';
+
+  @override
+  String get pauseOnHover => 'Pause chat on mouse hover';
+
+  @override
+  String get pauseOnHoverDesc =>
+      'Freeze scrolling while hovering over messages';
+
+  @override
+  String get showModButtons => 'Show inline moderation buttons';
+
+  @override
+  String get showModButtonsDesc =>
+      'Quick delete, timeout, and ban actions next to each message';
+
+  @override
+  String get send => 'Send';
+
+  @override
+  String get signIn => 'Sign in';
+
+  @override
+  String get emotePickerTooltip => 'Emote picker';
+
+  @override
+  String get kickReadOnlyHint => 'Kick chat (read-only)';
+
+  @override
+  String sendMessageHint(String channel) {
+    return 'Send a message to #$channel… (Tab for emotes/@user)';
+  }
+
+  @override
+  String readOnlySignInHint(String channel) {
+    return 'Read-only — sign in to Twitch to chat in #$channel';
+  }
+
+  @override
+  String get tabToComplete => 'Tab to complete';
+
+  @override
+  String replyingTo(String user, String body) {
+    return 'Replying to @$user: $body';
+  }
+
+  @override
+  String get waitingForMessages => 'Waiting for messages…';
+
+  @override
+  String newMessagesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new messages',
+      one: '1 new message',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scrollToBottom => 'Scroll to bottom';
+
+  @override
+  String get chatPausedOnHover => 'Chat paused on hover';
+
+  @override
+  String get joinChannelTitle => 'Join Channel';
+
+  @override
+  String get twitchChannelLabel => 'Twitch channel login';
+
+  @override
+  String get kickChannelLabel => 'Kick channel slug';
+
+  @override
+  String get channelExampleHint => 'e.g. forsen, xqc, caedrel, sodapoppin';
+
+  @override
+  String get join => 'Join';
+
+  @override
+  String get searchEmotesHint => 'Search emotes…';
+
+  @override
+  String get pickerFav => '★ Fav';
+
+  @override
+  String get pickerChannel => 'Channel';
+
+  @override
+  String get pickerPersonal => 'Personal';
+
+  @override
+  String get noFavEmotes => 'Right-click any emote to favorite it';
+
+  @override
+  String get noMatchingEmotes => 'No matching emotes';
+
+  @override
+  String get pickerFooterHint => 'Click to insert • Right-click to favorite';
+
+  @override
+  String get signInToModerate => 'Sign in to Twitch to run moderation actions.';
+
+  @override
+  String get waitingRoomId => 'Waiting for channel room ID…';
+
+  @override
+  String get missingTargetUserId => 'Missing target user ID.';
+
+  @override
+  String channelHistory(int count) {
+    return 'Channel History ($count)';
+  }
+
+  @override
+  String get noMessagesInSession => 'No messages recorded in this session.';
+
+  @override
+  String get optionalModReason => 'Optional moderation reason…';
+
+  @override
+  String timeoutLabel(String duration) {
+    return 'Timeout: $duration';
+  }
+
+  @override
+  String timeoutAction(String duration) {
+    return 'Timeout $duration';
+  }
+
+  @override
+  String get firstTimeChatter => 'First time chatter';
+
+  @override
+  String get liveBadge => 'LIVE';
+
+  @override
+  String get offlineBadge => 'OFFLINE';
+
+  @override
+  String get channelPointsTooltip => 'Channel points balance';
+
+  @override
+  String get claimBonusTooltip => 'Claim channel points bonus';
+
+  @override
+  String get bonusClaimed => 'Bonus claimed!';
+
+  @override
+  String get openStreamTooltip => 'Open stream in browser';
+}

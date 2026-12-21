@@ -1,0 +1,335 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Ukrainian (`uk`).
+class AppLocalizationsUk extends AppLocalizations {
+  AppLocalizationsUk([String locale = 'uk']) : super(locale);
+
+  @override
+  String get appTitle => 'Ripple';
+
+  @override
+  String get welcomeTitle => 'Ласкаво просимо до Ripple';
+
+  @override
+  String get welcomeSubtitle =>
+      'Нативний десктопний чат для Twitch і Kick із 7TV, BTTV, FFZ та плавними 60fps емоутами.';
+
+  @override
+  String get joinChannelShortcut => 'Відкрити канал (Ctrl+T)';
+
+  @override
+  String get twitchLogin => 'Вхід у Twitch';
+
+  @override
+  String get benchmarkSpike => 'Тест 60fps';
+
+  @override
+  String get joinChannelTooltip => 'Відкрити канал (Ctrl+T)';
+
+  @override
+  String get benchmarkTooltip => 'Бенчмарк Phase 0 (5500 повід. @ 100/с)';
+
+  @override
+  String get settingsTooltip => 'Налаштування та акаунт';
+
+  @override
+  String get statusAnonymous => 'Анонім';
+
+  @override
+  String get statusConnecting => 'Підключення';
+
+  @override
+  String get statusReconnecting => 'Перепідключення';
+
+  @override
+  String get statusOffline => 'Офлайн';
+
+  @override
+  String get settingsTitle => 'Налаштування';
+
+  @override
+  String get sectionAccount => 'Акаунт';
+
+  @override
+  String get sectionAccountDesc =>
+      'Підключіть Twitch, щоб писати в чат, модерувати та використовувати особисті емоути.';
+
+  @override
+  String get sectionAppearance => 'Вигляд';
+
+  @override
+  String get sectionAppearanceDesc =>
+      'Налаштуйте тему, акцентний колір, мову та розмір шрифту чату.';
+
+  @override
+  String get sectionChat => 'Чат';
+
+  @override
+  String get sectionChatDesc =>
+      'Оформлення повідомлень, час надсилання та пауза при наведенні.';
+
+  @override
+  String get sectionModeration => 'Модерація';
+
+  @override
+  String get sectionModerationDesc =>
+      'Налаштуйте швидкі кнопки модерації поруч із повідомленнями.';
+
+  @override
+  String get twitchCardTitle => 'Увійти в Twitch';
+
+  @override
+  String get twitchCardDesc =>
+      'Надсилайте повідомлення, отримуйте бали каналу та модеруйте чат.';
+
+  @override
+  String get signInWithTwitch => 'Увійти через Twitch';
+
+  @override
+  String get signingIn => 'Виконується вхід…';
+
+  @override
+  String get connected => 'Підключено';
+
+  @override
+  String get signOut => 'Вийти';
+
+  @override
+  String get advanced => 'Додатково';
+
+  @override
+  String get advancedDesc =>
+      'Власний Client ID або ручне введення OAuth-токена';
+
+  @override
+  String get twitchClientIdLabel => 'Twitch Client ID (необов\'язково)';
+
+  @override
+  String get twitchClientIdHint =>
+      'Залиште порожнім для вбудованого Client ID Ripple';
+
+  @override
+  String get manualTokenLabel => 'Вставити OAuth-токен доступу';
+
+  @override
+  String get manualTokenHint => 'oauth:xxxxxxxx…';
+
+  @override
+  String get useToken => 'Застосувати';
+
+  @override
+  String get cancel => 'Скасувати';
+
+  @override
+  String get waitingForBrowserLogin =>
+      'Очікування входу у браузері (http://localhost:3000)…';
+
+  @override
+  String get validatingToken => 'Перевірка токена…';
+
+  @override
+  String signedInAs(String login) {
+    return 'Ви увійшли як $login';
+  }
+
+  @override
+  String get loginCancelled => 'Вхід скасовано.';
+
+  @override
+  String get themeLabel => 'Тема';
+
+  @override
+  String get themeSystem => 'Системна';
+
+  @override
+  String get themeDark => 'Темна';
+
+  @override
+  String get themeLight => 'Світла';
+
+  @override
+  String get accentLabel => 'Акцентний колір';
+
+  @override
+  String get accentSystem => 'Системний акцент';
+
+  @override
+  String get languageLabel => 'Мова';
+
+  @override
+  String get languageSystem => 'Системна';
+
+  @override
+  String get fontSizeLabel => 'Розмір шрифту';
+
+  @override
+  String get showTimestamps => 'Показувати час';
+
+  @override
+  String get showTimestampsDesc =>
+      'Відображати ГГ:ХХ перед кожним повідомленням';
+
+  @override
+  String get alternatingRows => 'Чергування фону рядків';
+
+  @override
+  String get alternatingRowsDesc =>
+      'Легке виділення кожного другого рядка чату';
+
+  @override
+  String get pauseOnHover => 'Пауза при наведенні';
+
+  @override
+  String get pauseOnHoverDesc => 'Призупиняти прокрутку, поки курсор над чатом';
+
+  @override
+  String get showModButtons => 'Кнопки модерації у рядках';
+
+  @override
+  String get showModButtonsDesc =>
+      'Швидке видалення, таймаут і бан поруч із повідомленням';
+
+  @override
+  String get send => 'Надіслати';
+
+  @override
+  String get signIn => 'Увійти';
+
+  @override
+  String get emotePickerTooltip => 'Вибір емоутів';
+
+  @override
+  String get kickReadOnlyHint => 'Чат Kick (лише читання)';
+
+  @override
+  String sendMessageHint(String channel) {
+    return 'Написати в #$channel… (Tab — емоути/@ніки)';
+  }
+
+  @override
+  String readOnlySignInHint(String channel) {
+    return 'Лише читання — увійдіть у Twitch, щоб писати в #$channel';
+  }
+
+  @override
+  String get tabToComplete => 'Tab для вставки';
+
+  @override
+  String replyingTo(String user, String body) {
+    return 'Відповідь @$user: $body';
+  }
+
+  @override
+  String get waitingForMessages => 'Очікування повідомлень…';
+
+  @override
+  String newMessagesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count нових повідомлень',
+      many: '$count нових повідомлень',
+      few: '$count нові повідомлення',
+      one: '$count нове повідомлення',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scrollToBottom => 'До останніх повідомлень';
+
+  @override
+  String get chatPausedOnHover => 'Чат на паузі (наведення)';
+
+  @override
+  String get joinChannelTitle => 'Відкрити канал';
+
+  @override
+  String get twitchChannelLabel => 'Логін каналу Twitch';
+
+  @override
+  String get kickChannelLabel => 'Назва каналу Kick';
+
+  @override
+  String get channelExampleHint => 'напр. forsen, xqc, caedrel, sodapoppin';
+
+  @override
+  String get join => 'Відкрити';
+
+  @override
+  String get searchEmotesHint => 'Пошук емоутів…';
+
+  @override
+  String get pickerFav => '★ Обр.';
+
+  @override
+  String get pickerChannel => 'Канал';
+
+  @override
+  String get pickerPersonal => 'Особисті';
+
+  @override
+  String get noFavEmotes => 'ПКМ по емоуту, щоб додати до обраного';
+
+  @override
+  String get noMatchingEmotes => 'Емоутів не знайдено';
+
+  @override
+  String get pickerFooterHint => 'ЛКМ — вставити • ПКМ — в обране';
+
+  @override
+  String get signInToModerate => 'Увійдіть у Twitch для модерації.';
+
+  @override
+  String get waitingRoomId => 'Очікування ID кімнати каналу…';
+
+  @override
+  String get missingTargetUserId => 'Відсутній ID користувача.';
+
+  @override
+  String channelHistory(int count) {
+    return 'Історія в каналі ($count)';
+  }
+
+  @override
+  String get noMessagesInSession => 'У цій сесії повідомлень поки немає.';
+
+  @override
+  String get optionalModReason => 'Причина модерації (необов\'язково)…';
+
+  @override
+  String timeoutLabel(String duration) {
+    return 'Таймаут: $duration';
+  }
+
+  @override
+  String timeoutAction(String duration) {
+    return 'Таймаут $duration';
+  }
+
+  @override
+  String get firstTimeChatter => 'Перше повідомлення в чаті';
+
+  @override
+  String get liveBadge => 'НАЖИВО';
+
+  @override
+  String get offlineBadge => 'ОФЛАЙН';
+
+  @override
+  String get channelPointsTooltip => 'Баланс балів каналу';
+
+  @override
+  String get claimBonusTooltip => 'Забрати бонус балів каналу';
+
+  @override
+  String get bonusClaimed => 'Бонус отримано!';
+
+  @override
+  String get openStreamTooltip => 'Відкрити стрім у браузері';
+}

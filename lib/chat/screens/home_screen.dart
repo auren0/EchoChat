@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../l10n/l10n.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
 import '../spike/spike_benchmark_screen.dart';
@@ -74,16 +75,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ModActionButton action,
     ChannelTabSession tab,
   ) async {
+    final l10n = context.l10n;
     final account = ref.read(settingsProvider).account;
     if (account == null) {
-      _showToast('Sign in to Twitch to run moderation actions.');
+      _showToast(l10n.signInToModerate);
       return;
     }
     final broadcasterId =
         tab.roomId ??
         ref.read(emoteRegistryProvider).roomIdForChannel(tab.channel);
     if (broadcasterId == null || broadcasterId.isEmpty) {
-      _showToast('Waiting for channel room ID…');
+      _showToast(l10n.waitingRoomId);
       return;
     }
 
@@ -98,7 +100,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (res.ok) tab.buffer.markDeletedById(message.id);
     } else {
       if (message.userId.isEmpty) {
-        _showToast('Missing target user ID.');
+        _showToast(l10n.missingTargetUserId);
         return;
       }
       res = await helix.banOrTimeoutUser(
@@ -311,6 +313,7 @@ class _EmptyWelcome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
@@ -336,13 +339,16 @@ class _EmptyWelcome extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  'Welcome to Ripple',
-                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+                Text(
+                  l10n.welcomeTitle,
+                  style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Native Twitch & Kick desktop chat with 7TV, BTTV, FFZ, and locked 60fps animated emotes.',
+                  l10n.welcomeSubtitle,
                   textAlign: TextAlign.center,
                   style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
@@ -350,7 +356,7 @@ class _EmptyWelcome extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onAddChannel,
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Join a Channel (Ctrl+T)'),
+                  label: Text(l10n.joinChannelShortcut),
                 ),
                 const SizedBox(height: 10),
                 Wrap(
@@ -361,12 +367,12 @@ class _EmptyWelcome extends StatelessWidget {
                     TextButton.icon(
                       onPressed: onOpenSettings,
                       icon: const Icon(Icons.login_rounded, size: 17),
-                      label: const Text('Twitch Login'),
+                      label: Text(l10n.twitchLogin),
                     ),
                     TextButton.icon(
                       onPressed: onOpenBenchmark,
                       icon: const Icon(Icons.speed_rounded, size: 17),
-                      label: const Text('60fps Spike'),
+                      label: Text(l10n.benchmarkSpike),
                     ),
                   ],
                 ),

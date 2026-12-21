@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../l10n/l10n.dart';
 import '../../theme/ripple_theme.dart';
 import '../models/emote.dart';
 
@@ -103,6 +104,7 @@ class _EmotePickerState extends State<EmotePicker> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     final items = _filteredEmotes();
 
     return Material(
@@ -131,7 +133,7 @@ class _EmotePickerState extends State<EmotePicker> {
                         onChanged: (v) => setState(() => _query = v.trim()),
                         style: const TextStyle(fontSize: 13),
                         decoration: InputDecoration(
-                          hintText: 'Search emotes…',
+                          hintText: l10n.searchEmotesHint,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 10,
                             vertical: 6,
@@ -186,9 +188,9 @@ class _EmotePickerState extends State<EmotePicker> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 children: <Widget>[
-                  _tabChip(_PickerTab.favorites, '★ Fav'),
-                  _tabChip(_PickerTab.channel, 'Channel'),
-                  _tabChip(_PickerTab.personal, 'Personal'),
+                  _tabChip(_PickerTab.favorites, l10n.pickerFav),
+                  _tabChip(_PickerTab.channel, l10n.pickerChannel),
+                  _tabChip(_PickerTab.personal, l10n.pickerPersonal),
                   _tabChip(_PickerTab.sevenTv, '7TV'),
                   _tabChip(_PickerTab.bttv, 'BTTV'),
                   _tabChip(_PickerTab.ffz, 'FFZ'),
@@ -203,8 +205,8 @@ class _EmotePickerState extends State<EmotePicker> {
                   ? Center(
                       child: Text(
                         _tab == _PickerTab.favorites && _query.isEmpty
-                            ? 'Right-click any emote to favorite it'
-                            : 'No matching emotes',
+                            ? l10n.noFavEmotes
+                            : l10n.noMatchingEmotes,
                         style: TextStyle(
                           fontSize: 12.5,
                           color: scheme.onSurfaceVariant,
@@ -284,7 +286,7 @@ class _EmotePickerState extends State<EmotePicker> {
                   Expanded(
                     child: Text(
                       _hovered == null
-                          ? 'Click to insert • Right-click to favorite'
+                          ? l10n.pickerFooterHint
                           : '${_hovered!.code}  ·  ${_hovered!.providerLabel}',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
