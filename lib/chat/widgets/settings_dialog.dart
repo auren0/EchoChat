@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app.dart';
+import '../../core/hotkeys/echochat_hotkeys.dart';
+import '../../core/motion/echochat_motion.dart';
 import '../../core/storage/app_storage.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
@@ -9,21 +11,38 @@ import '../services/twitch_auth_service.dart';
 import '../state/echochat_providers.dart';
 import 'chat_message_row.dart';
 import 'echochat_text_field.dart';
+import 'filters_settings_section.dart';
+import 'mod_log_dialog.dart';
+
+enum SettingsPage {
+  account,
+  appearance,
+  chat,
+  moderation,
+  filters,
+  hotkeys,
+  about,
+}
 
 class SettingsDialog extends ConsumerStatefulWidget {
-  const SettingsDialog({super.key});
+  const SettingsDialog({super.key, this.initialPage = SettingsPage.account});
+
+  final SettingsPage initialPage;
 
   @override
   ConsumerState<SettingsDialog> createState() => _SettingsDialogState();
 }
 
 class _SettingsDialogState extends ConsumerState<SettingsDialog> {
+  late SettingsPage _page = widget.initialPage;
   late final TextEditingController _clientIdCtrl;
   final TextEditingController _manualTokenCtrl = TextEditingController();
+  final TextEditingController _searchCtrl = TextEditingController();
   bool _signingIn = false;
   bool _advancedExpanded = false;
   String? _authMessage;
   bool _authError = false;
+  String _searchQuery = '';
 
   static const List<Color> _seedSwatches = <Color>[
     Color(0xFF7C5CFF), // Violet
@@ -33,6 +52,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     Color(0xFFF59E0B), // Amber
     Color(0xFFEC4899), // Rose
   ];
+
+  static const List<int> _messageLimitOptions = <int>[1000, 2500, 5000, 10000];
 
   @override
   void initState() {
@@ -46,6 +67,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   void dispose() {
     _clientIdCtrl.dispose();
     _manualTokenCtrl.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -116,25 +138,83 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     ref.read(settingsProvider.notifier).setModButtons(next);
   }
 
+  List<_NavPageSpec> _navPages(AppLocalizations l10n) => <_NavPageSpec>[
+    _NavPageSpec(
+      page: SettingsPage.account,
+      icon: Icons.person_outline_rounded,
+      title: l10n.sectionAccount,
+      keywords: 'twitch login oauth token client scopes',
+    ),
+    _NavPageSpec(
+      page: SettingsPage.appearance,
+      icon: Icons.palette_outlined,
+      title: l10n.sectionAppearance,
+      keywords: 'theme dark oled light accent color language font emote size',
+    ),
+    _NavPageSpec(
+      page: SettingsPage.chat,
+      icon: Icons.chat_bubble_outline_rounded,
+      title: l10n.sectionChat,
+      keywords:
+          'timestamps rows shading hover badges limit deleted reply threads mention sound',
+    ),
+    _NavPageSpec(
+      page: SettingsPage.moderation,
+      icon: Icons.shield_outlined,
+      title: l10n.sectionModeration,
+      keywords: 'mod buttons timeout ban delete automod log',
+    ),
+    _NavPageSpec(
+      page: SettingsPage.filters,
+      icon: Icons.filter_alt_outlined,
+      title: l10n.sectionFilters,
+      keywords: 'filter regex highlight ignore banwords blocked terms json',
+    ),
+    _NavPageSpec(
+      page: SettingsPage.hotkeys,
+      icon: Icons.keyboard_rounded,
+      title: l10n.sectionHotkeys,
+      keywords: 'shortcut ctrl tab switcher search emote picker',
+    ),
+    _NavPageSpec(
+      page: SettingsPage.about,
+      icon: Icons.info_outline_rounded,
+      title: l10n.sectionAbout,
+      keywords: 'version echochat desktop windows linux',
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final sysAccent = ref.watch(systemAccentColorProvider);
     final scheme = Theme.of(context).colorScheme;
-    final ripple = context.echoChatTheme;
+    final ext = context.echoChatTheme;
     final l10n = context.l10n;
+
+    final allPages = _navPages(l10n);
+    final q = _searchQuery.trim().toLowerCase();
+    final visiblePages = q.isEmpty
+        ? allPages
+        : allPages
+              .where(
+                (p) =>
+                    p.title.toLowerCase().contains(q) ||
+                    p.keywords.toLowerCase().contains(q),
+              )
+              .toList(growable: false);
 
     return Dialog(
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 620, maxHeight: 720),
+        constraints: const BoxConstraints(maxWidth: 840, maxHeight: 680),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             // Dialog header
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 16, 14, 14),
+              padding: const EdgeInsets.fromLTRB(22, 14, 14, 14),
               child: Row(
                 children: <Widget>[
                   Container(
@@ -173,422 +253,130 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
               color: scheme.outlineVariant.withValues(alpha: 0.35),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.all(20),
-                children: <Widget>[
-                  // 1. Account Card
-                  _SettingsSectionCard(
-                    icon: Icons.person_outline_rounded,
-                    title: l10n.sectionAccount,
-                    description: l10n.sectionAccountDesc,
-                    child: _buildAccountBody(context, settings, notifier, l10n),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // 2. Appearance Card
-                  _SettingsSectionCard(
-                    icon: Icons.palette_outlined,
-                    title: l10n.sectionAppearance,
-                    description: l10n.sectionAppearanceDesc,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        // Theme row — System, Dark, OLED, Light
-                        _SettingRowLabel(label: l10n.themeLabel),
-                        const SizedBox(height: 8),
-                        SegmentedButton<AppThemeChoice>(
-                          segments: <ButtonSegment<AppThemeChoice>>[
-                            ButtonSegment<AppThemeChoice>(
-                              value: AppThemeChoice.system,
-                              label: Text(l10n.themeSystem),
-                              icon: const Icon(
-                                Icons.desktop_windows_rounded,
-                                size: 16,
-                              ),
-                            ),
-                            ButtonSegment<AppThemeChoice>(
-                              value: AppThemeChoice.dark,
-                              label: Text(l10n.themeDark),
-                              icon: const Icon(
-                                Icons.dark_mode_rounded,
-                                size: 16,
-                              ),
-                            ),
-                            ButtonSegment<AppThemeChoice>(
-                              value: AppThemeChoice.oled,
-                              label: Text(l10n.themeOled),
-                              icon: const Icon(
-                                Icons.contrast_rounded,
-                                size: 16,
-                              ),
-                            ),
-                            ButtonSegment<AppThemeChoice>(
-                              value: AppThemeChoice.light,
-                              label: Text(l10n.themeLight),
-                              icon: const Icon(
-                                Icons.light_mode_rounded,
-                                size: 16,
-                              ),
-                            ),
-                          ],
-                          selected: <AppThemeChoice>{settings.themeChoice},
-                          onSelectionChanged: (s) =>
-                              notifier.setThemeChoice(s.first),
-                        ),
-                        _sectionDivider(scheme),
-
-                        // Accent color row
-                        Row(
-                          children: <Widget>[
-                            _SettingRowLabel(label: l10n.accentLabel),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Wrap(
-                                alignment: WrapAlignment.end,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: <Widget>[
-                                  _SystemAccentChip(
-                                    label: l10n.accentSystem,
-                                    color: sysAccent ?? EchoChatTheme.defaultSeed,
-                                    selected: settings.useSystemAccent,
-                                    onTap: notifier.setUseSystemAccent,
-                                  ),
-                                  for (final color in _seedSwatches)
-                                    _AccentSwatch(
-                                      color: color,
-                                      selected: !settings.useSystemAccent &&
-                                          settings.seedColorValue ==
-                                              color.toARGB32(),
-                                      onTap: () => notifier.setSeedColor(color),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        _sectionDivider(scheme),
-
-                        // Language picker — inline rounded card with ChoiceChips
-                        _SettingRowLabel(label: l10n.languageLabel),
-                        const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHigh.withValues(
-                              alpha: 0.55,
-                            ),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final sidebarWidth = constraints.maxWidth < 600 ? 176.0 : 220.0;
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      // Left page list + optional search
+                      SizedBox(
+                        width: sidebarWidth,
+                        child: Material(
+                          color: scheme.surfaceContainerLowest.withValues(
+                            alpha: 0.65,
+                          ),
+                          shape: Border(
+                            right: BorderSide(
                               color: scheme.outlineVariant.withValues(
-                                alpha: 0.35,
+                                alpha: 0.3,
                               ),
                             ),
                           ),
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: <Widget>[
-                              for (final opt in echoChatLanguageOptions)
-                                _AnimatedLanguageChip(
-                                  label: opt.code == null
-                                      ? l10n.languageSystem
-                                      : opt.nativeName,
-                                  selected: settings.localeCode == opt.code,
-                                  onSelected: () =>
-                                      notifier.setLocaleCode(opt.code),
-                                ),
-                            ],
-                          ),
-                        ),
-                        _sectionDivider(scheme),
-
-                        // Font size row
-                        Row(
+                          child: Column(
                           children: <Widget>[
-                            _SettingRowLabel(label: l10n.fontSizeLabel),
-                            const SizedBox(width: 10),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: scheme.secondaryContainer.withValues(
-                                  alpha: 0.7,
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+                              child: EchoChatTextField(
+                                controller: _searchCtrl,
+                                hintText: l10n.settingsSearchHint,
+                                prefixIcon: const Icon(
+                                  Icons.search_rounded,
+                                  size: 17,
                                 ),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                '${settings.fontSize.toStringAsFixed(1)} pt',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: scheme.onSecondaryContainer,
-                                  fontFeatures: const <FontFeature>[
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
+                                onChanged: (v) {
+                                  setState(() {
+                                    _searchQuery = v;
+                                    final nextQ = v.trim().toLowerCase();
+                                    if (nextQ.isNotEmpty) {
+                                      final matches = allPages.where(
+                                        (p) =>
+                                            p.title
+                                                .toLowerCase()
+                                                .contains(nextQ) ||
+                                            p.keywords
+                                                .toLowerCase()
+                                                .contains(nextQ),
+                                      );
+                                      if (matches.isNotEmpty &&
+                                          !matches.any(
+                                            (m) => m.page == _page,
+                                          )) {
+                                        _page = matches.first.page;
+                                      }
+                                    }
+                                  });
+                                },
                               ),
                             ),
-                            const SizedBox(width: 8),
                             Expanded(
-                              child: Slider(
-                                value: settings.fontSize,
-                                min: 11,
-                                max: 20,
-                                divisions: 18,
-                                onChanged: notifier.setFontSize,
+                              child: ListView.separated(
+                                padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
+                                itemCount: visiblePages.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 3),
+                                itemBuilder: (context, idx) {
+                                  final item = visiblePages[idx];
+                                  final selected = item.page == _page;
+                                  return ListTile(
+                                    selected: selected,
+                                    selectedTileColor: scheme.secondaryContainer
+                                        .withValues(alpha: 0.78),
+                                    shape: EchoChatSizing.tileShape(),
+                                    contentPadding: EchoChatSizing.tilePadding,
+                                    leading: Icon(
+                                      item.icon,
+                                      size: 18,
+                                      color: selected
+                                          ? scheme.onSecondaryContainer
+                                          : scheme.onSurfaceVariant,
+                                    ),
+                                    title: Text(
+                                      item.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: selected
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: selected
+                                            ? scheme.onSecondaryContainer
+                                            : scheme.onSurface,
+                                      ),
+                                    ),
+                                    onTap: () =>
+                                        setState(() => _page = item.page),
+                                  );
+                                },
                               ),
                             ),
                           ],
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // 3. Chat Card
-                  _SettingsSectionCard(
-                    icon: Icons.chat_bubble_outline_rounded,
-                    title: l10n.sectionChat,
-                    description: l10n.sectionChatDesc,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 8,
-                    ),
-                    child: Column(
-                      children: <Widget>[
-                        SwitchListTile(
-                          shape: EchoChatSizing.tileShape(),
-                          contentPadding: EchoChatSizing.tilePadding,
-                          title: Text(
-                            l10n.showTimestamps,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Text(
-                            l10n.showTimestampsDesc,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                          value: settings.showTimestamps,
-                          onChanged: notifier.setShowTimestamps,
-                        ),
-                        _subtleTileDivider(scheme),
-                        SwitchListTile(
-                          shape: EchoChatSizing.tileShape(),
-                          contentPadding: EchoChatSizing.tilePadding,
-                          title: Text(
-                            l10n.alternatingRows,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Text(
-                            l10n.alternatingRowsDesc,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                          value: settings.alternatingRows,
-                          onChanged: notifier.setAlternatingRows,
-                        ),
-                        _subtleTileDivider(scheme),
-                        SwitchListTile(
-                          shape: EchoChatSizing.tileShape(),
-                          contentPadding: EchoChatSizing.tilePadding,
-                          title: Text(
-                            l10n.pauseOnHover,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Text(
-                            l10n.pauseOnHoverDesc,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                          value: settings.pauseOnHover,
-                          onChanged: notifier.setPauseOnHover,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // 4. Moderation Card
-                  _SettingsSectionCard(
-                    icon: Icons.shield_outlined,
-                    title: l10n.sectionModeration,
-                    description: l10n.sectionModerationDesc,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 8,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        SwitchListTile(
-                          shape: EchoChatSizing.tileShape(),
-                          contentPadding: EchoChatSizing.tilePadding,
-                          title: Text(
-                            l10n.showModButtons,
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Text(
-                            l10n.showModButtonsDesc,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                          value: settings.showModButtons,
-                          onChanged: notifier.setShowModButtons,
-                        ),
-                        AnimatedSize(
-                          duration: ripple.motionNormal,
-                          curve: ripple.motionCurve,
-                          alignment: Alignment.topCenter,
-                          child: settings.showModButtons
-                              ? Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    14,
-                                    6,
-                                    14,
-                                    10,
-                                  ),
-                                  child: Wrap(
-                                    spacing: 6,
-                                    runSpacing: 6,
-                                    children: <Widget>[
-                                      for (
-                                        var i = 0;
-                                        i < settings.modButtons.length;
-                                        i++
-                                      )
-                                        InputChip(
-                                          label: Text(
-                                            settings.modButtons[i].label,
-                                          ),
-                                          onDeleted:
-                                              settings.modButtons.length > 1
-                                              ? () {
-                                                  final next =
-                                                      List<PersistedModButton>.of(
-                                                        settings.modButtons,
-                                                      )..removeAt(i);
-                                                  notifier.setModButtons(next);
-                                                }
-                                              : null,
-                                        ),
-                                      for (final preset
-                                          in const <PersistedModButton>[
-                                            PersistedModButton(
-                                              label: '10s',
-                                              type: ModActionType.timeout,
-                                              durationSeconds: 10,
-                                            ),
-                                            PersistedModButton(
-                                              label: '5m',
-                                              type: ModActionType.timeout,
-                                              durationSeconds: 300,
-                                            ),
-                                            PersistedModButton(
-                                              label: '1h',
-                                              type: ModActionType.timeout,
-                                              durationSeconds: 3600,
-                                            ),
-                                            PersistedModButton(
-                                              label: '24h',
-                                              type: ModActionType.timeout,
-                                              durationSeconds: 86400,
-                                            ),
-                                          ])
-                                        ActionChip(
-                                          avatar: const Icon(
-                                            Icons.add_rounded,
-                                            size: 15,
-                                          ),
-                                          label: Text('+ ${preset.label}'),
-                                          onPressed: () => _addPresetModButton(
-                                            settings,
-                                            preset,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  // Compact About footer with EchoChat app icon
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(
-                        EchoChatSizing.cardRadius,
                       ),
-                      border: Border.all(
-                        color: scheme.outlineVariant.withValues(alpha: 0.3),
                       ),
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Image.asset(
-                            'assets/icons/echochat.png',
-                            width: 34,
-                            height: 34,
+                      // Right page content with rounded cards
+                      Expanded(
+                        child: AnimatedSwitcher(
+                          duration: ext.motionFast,
+                          switchInCurve: ext.motionCurve,
+                          child: ListView(
+                            key: ValueKey<SettingsPage>(_page),
+                            padding: const EdgeInsets.all(20),
+                            children: _buildPageContent(
+                              context: context,
+                              page: _page,
+                              settings: settings,
+                              notifier: notifier,
+                              sysAccent: sysAccent,
+                              l10n: l10n,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                l10n.appTitle,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                'v0.1.0 · io.github.auren0.echochat',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -597,6 +385,76 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     );
   }
 
+  List<Widget> _buildPageContent({
+    required BuildContext context,
+    required SettingsPage page,
+    required AppSettings settings,
+    required SettingsNotifier notifier,
+    required Color? sysAccent,
+    required AppLocalizations l10n,
+  }) {
+    switch (page) {
+      case SettingsPage.account:
+        return <Widget>[
+          _SettingsSectionCard(
+            icon: Icons.person_outline_rounded,
+            title: l10n.sectionAccount,
+            description: l10n.sectionAccountDesc,
+            child: _buildAccountBody(context, settings, notifier, l10n),
+          ),
+        ];
+
+      case SettingsPage.appearance:
+        return <Widget>[
+          _SettingsSectionCard(
+            icon: Icons.palette_outlined,
+            title: l10n.sectionAppearance,
+            description: l10n.sectionAppearanceDesc,
+            child: _buildAppearanceBody(
+              context,
+              settings,
+              notifier,
+              sysAccent,
+              l10n,
+            ),
+          ),
+        ];
+
+      case SettingsPage.chat:
+        return <Widget>[
+          _SettingsSectionCard(
+            icon: Icons.chat_bubble_outline_rounded,
+            title: l10n.sectionChat,
+            description: l10n.sectionChatDesc,
+            child: _buildChatBody(context, settings, notifier, l10n),
+          ),
+        ];
+
+      case SettingsPage.moderation:
+        return <Widget>[
+          _SettingsSectionCard(
+            icon: Icons.shield_outlined,
+            title: l10n.sectionModeration,
+            description: l10n.sectionModerationDesc,
+            child: _buildModerationBody(context, settings, notifier, l10n),
+          ),
+        ];
+
+      case SettingsPage.filters:
+        return const <Widget>[FiltersSettingsSection()];
+
+      case SettingsPage.hotkeys:
+        return _buildHotkeysPage(context, l10n);
+
+      case SettingsPage.about:
+        return <Widget>[_buildAboutCard(context, l10n)];
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 1. Account
+  // ---------------------------------------------------------------------------
+
   Widget _buildAccountBody(
     BuildContext context,
     AppSettings settings,
@@ -604,212 +462,230 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     AppLocalizations l10n,
   ) {
     final scheme = Theme.of(context).colorScheme;
-    final ripple = context.echoChatTheme;
+    final ext = context.echoChatTheme;
     final account = settings.account;
-
-    if (account != null) {
-      final hasAvatar =
-          account.avatarUrl != null && account.avatarUrl!.isNotEmpty;
-      return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh.withValues(alpha: 0.65),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: scheme.outlineVariant.withValues(alpha: 0.3),
-          ),
-        ),
-        child: Row(
-          children: <Widget>[
-            CircleAvatar(
-              radius: 22,
-              backgroundColor: ripple.twitchAccent.withValues(alpha: 0.2),
-              backgroundImage: hasAvatar
-                  ? NetworkImage(account.avatarUrl!)
-                  : null,
-              child: hasAvatar
-                  ? null
-                  : Text(
-                      account.displayName[0].toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: ripple.twitchAccent,
-                      ),
-                    ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    account.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Row(
-                    children: <Widget>[
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF38D39F),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        l10n.connected,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF38D39F),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          '· @${account.login}',
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            OutlinedButton.icon(
-              onPressed: notifier.signOut,
-              style: EchoChatSizing.rowButtonStyle(),
-              icon: const Icon(Icons.logout_rounded, size: 16),
-              label: Text(l10n.signOut),
-            ),
-          ],
-        ),
-      );
-    }
+    final missingScopes = account == null || account.scopes.isEmpty
+        ? const <String>[]
+        : account.missingScopes(TwitchAuthService.moderationScopes);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // Clean signed-out hero card
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHigh.withValues(alpha: 0.55),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: ripple.twitchAccent.withValues(alpha: 0.25),
+        if (account != null)
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: ext.twitchAccent.withValues(alpha: 0.35),
+              ),
             ),
-          ),
-          child: Row(
-            children: <Widget>[
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: ripple.twitchAccent,
-                  borderRadius: BorderRadius.circular(12),
+            child: Row(
+              children: <Widget>[
+                CircleAvatar(
+                  radius: 20,
+                  backgroundColor: ext.twitchAccent.withValues(alpha: 0.2),
+                  backgroundImage:
+                      account.avatarUrl != null && account.avatarUrl!.isNotEmpty
+                      ? NetworkImage(account.avatarUrl!)
+                      : null,
+                  child: account.avatarUrl == null || account.avatarUrl!.isEmpty
+                      ? Text(
+                          account.displayName[0].toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: ext.twitchAccent,
+                          ),
+                        )
+                      : null,
                 ),
-                alignment: Alignment.center,
-                child: const _TwitchGlyphIcon(size: 22, color: Colors.white),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      l10n.twitchCardTitle,
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.twitchCardDesc,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              FilledButton.icon(
-                onPressed: _signingIn ? null : _startOAuthLogin,
-                style: EchoChatSizing.rowButtonStyle(
-                  backgroundColor: ripple.twitchAccent,
-                  foregroundColor: Colors.white,
-                ),
-                icon: _signingIn
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        account.displayName,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
                         ),
-                      )
-                    : const _TwitchGlyphIcon(size: 15, color: Colors.white),
-                label: Text(
-                  _signingIn ? l10n.signingIn : l10n.signInWithTwitch,
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: <Widget>[
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF38D39F),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '@${account.login} · ${l10n.connected}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (_signingIn) ...<Widget>[
-                const SizedBox(width: 8),
-                TextButton(
-                  onPressed: () {
-                    // ignore: unawaited_futures
-                    ref.read(twitchAuthServiceProvider).cancelPendingLogin();
-                    setState(() {
-                      _signingIn = false;
-                      _authMessage = l10n.loginCancelled;
-                    });
-                  },
-                  style: EchoChatSizing.rowButtonStyle(),
-                  child: Text(l10n.cancel),
+                OutlinedButton.icon(
+                  onPressed: notifier.signOut,
+                  icon: const Icon(Icons.logout_rounded, size: 16),
+                  label: Text(l10n.signOut),
                 ),
               ],
-            ],
+            ),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: ext.twitchAccent.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: ext.twitchAccent.withValues(alpha: 0.28),
+              ),
+            ),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: ext.twitchAccent.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Icons.live_tv_rounded,
+                    size: 20,
+                    color: ext.twitchAccent,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        l10n.twitchCardTitle,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.twitchCardDesc,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                if (_signingIn)
+                  OutlinedButton(
+                    onPressed: () {
+                      // ignore: unawaited_futures
+                      ref.read(twitchAuthServiceProvider).cancelPendingLogin();
+                      setState(() {
+                        _signingIn = false;
+                        _authMessage = l10n.loginCancelled;
+                        _authError = false;
+                      });
+                    },
+                    child: Text(l10n.cancel),
+                  )
+                else
+                  FilledButton.icon(
+                    onPressed: _startOAuthLogin,
+                    style: EchoChatSizing.rowButtonStyle(
+                      backgroundColor: ext.twitchAccent,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                    ),
+                    icon: const Icon(Icons.login_rounded, size: 16),
+                    label: Text(l10n.signInWithTwitch),
+                  ),
+              ],
+            ),
           ),
-        ),
+
+        if (missingScopes.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: scheme.errorContainer.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: <Widget>[
+                Icon(Icons.warning_amber_rounded, size: 18, color: scheme.error),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    l10n.reloginRequiredScopes(missingScopes.join(', ')),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onErrorContainer,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.tonal(
+                  onPressed: _signingIn ? null : _startOAuthLogin,
+                  style: EchoChatSizing.rowButtonStyle(
+                    height: EchoChatSizing.compactHeight,
+                    radius: EchoChatSizing.compactRadius,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  child: Text(l10n.reloginAction),
+                ),
+              ],
+            ),
+          ),
+        ],
+
         if (_authMessage != null) ...<Widget>[
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: _authError
+                  ? scheme.errorContainer.withValues(alpha: 0.5)
+                  : scheme.primaryContainer.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Text(
               _authMessage!,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: _authError ? scheme.error : scheme.primary,
+                fontWeight: FontWeight.w600,
+                color: _authError
+                    ? scheme.onErrorContainer
+                    : scheme.onPrimaryContainer,
               ),
             ),
           ),
         ],
+
         const SizedBox(height: 10),
-        // Collapsible Advanced area (Client ID override + manual token paste)
         ListTile(
           shape: EchoChatSizing.tileShape(),
           contentPadding: EchoChatSizing.tilePadding,
-          dense: true,
-          tileColor: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
           leading: Icon(
             Icons.code_rounded,
             size: 18,
@@ -825,37 +701,37 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
           ),
           trailing: AnimatedRotation(
             turns: _advancedExpanded ? 0.5 : 0.0,
-            duration: ripple.motionFast,
-            curve: ripple.motionCurve,
+            duration: ext.motionFast,
+            curve: ext.motionCurve,
             child: const Icon(Icons.expand_more_rounded, size: 20),
           ),
           onTap: () => setState(() => _advancedExpanded = !_advancedExpanded),
         ),
         AnimatedSize(
-          duration: ripple.motionNormal,
-          curve: ripple.motionCurve,
+          duration: ext.motionNormal,
+          curve: ext.motionCurve,
           alignment: Alignment.topCenter,
           child: _advancedExpanded
               ? Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 2),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
+                      _SettingRowLabel(label: l10n.twitchClientIdLabel),
+                      const SizedBox(height: 6),
                       EchoChatTextField(
                         controller: _clientIdCtrl,
-                        label: l10n.twitchClientIdLabel,
                         hintText: l10n.twitchClientIdHint,
-                        onChanged: notifier.setTwitchClientId,
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
+                      _SettingRowLabel(label: l10n.manualTokenLabel),
+                      const SizedBox(height: 6),
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: <Widget>[
                           Expanded(
                             child: EchoChatTextField(
                               controller: _manualTokenCtrl,
                               obscureText: true,
-                              label: l10n.manualTokenLabel,
                               hintText: l10n.manualTokenHint,
                             ),
                           ),
@@ -865,6 +741,9 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                             style: EchoChatSizing.rowButtonStyle(
                               height: EchoChatSizing.inputHeight,
                               radius: EchoChatSizing.inputRadius,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
                             ),
                             child: Text(l10n.useToken),
                           ),
@@ -879,25 +758,522 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     );
   }
 
-  Widget _sectionDivider(ColorScheme scheme) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Divider(
-        height: 1,
-        color: scheme.outlineVariant.withValues(alpha: 0.28),
+  // ---------------------------------------------------------------------------
+  // 2. Appearance
+  // ---------------------------------------------------------------------------
+
+  Widget _buildAppearanceBody(
+    BuildContext context,
+    AppSettings settings,
+    SettingsNotifier notifier,
+    Color? sysAccent,
+    AppLocalizations l10n,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _SettingRowLabel(label: l10n.themeLabel),
+        const SizedBox(height: 8),
+        SegmentedButton<AppThemeChoice>(
+          segments: <ButtonSegment<AppThemeChoice>>[
+            ButtonSegment<AppThemeChoice>(
+              value: AppThemeChoice.system,
+              label: Text(l10n.themeSystem),
+              icon: const Icon(Icons.desktop_windows_rounded, size: 16),
+            ),
+            ButtonSegment<AppThemeChoice>(
+              value: AppThemeChoice.dark,
+              label: Text(l10n.themeDark),
+              icon: const Icon(Icons.dark_mode_rounded, size: 16),
+            ),
+            ButtonSegment<AppThemeChoice>(
+              value: AppThemeChoice.oled,
+              label: Text(l10n.themeOled),
+              icon: const Icon(Icons.contrast_rounded, size: 16),
+            ),
+            ButtonSegment<AppThemeChoice>(
+              value: AppThemeChoice.light,
+              label: Text(l10n.themeLight),
+              icon: const Icon(Icons.light_mode_rounded, size: 16),
+            ),
+          ],
+          selected: <AppThemeChoice>{settings.themeChoice},
+          onSelectionChanged: (s) => notifier.setThemeChoice(s.first),
+        ),
+        _sectionDivider(scheme),
+
+        Row(
+          children: <Widget>[
+            _SettingRowLabel(label: l10n.accentLabel),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  _SystemAccentChip(
+                    label: l10n.accentSystem,
+                    color: sysAccent ?? EchoChatTheme.defaultSeed,
+                    selected: settings.useSystemAccent,
+                    onTap: notifier.setUseSystemAccent,
+                  ),
+                  for (final color in _seedSwatches)
+                    _AccentSwatch(
+                      color: color,
+                      selected:
+                          !settings.useSystemAccent &&
+                          settings.seedColorValue == color.toARGB32(),
+                      onTap: () => notifier.setSeedColor(color),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        _sectionDivider(scheme),
+
+        _SettingRowLabel(label: l10n.languageLabel),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final opt in echoChatLanguageOptions)
+                _AnimatedLanguageChip(
+                  label: opt.code == null ? l10n.languageSystem : opt.nativeName,
+                  selected: settings.localeCode == opt.code,
+                  onSelected: () => notifier.setLocaleCode(opt.code),
+                ),
+            ],
+          ),
+        ),
+        _sectionDivider(scheme),
+
+        _SliderRow(
+          label: l10n.fontSizeLabel,
+          valueBadge: '${settings.fontSize.toStringAsFixed(1)} pt',
+          value: settings.fontSize,
+          min: 11,
+          max: 20,
+          divisions: 18,
+          onChanged: notifier.setFontSize,
+        ),
+        const SizedBox(height: 6),
+        _SliderRow(
+          label: l10n.emoteSizeLabel,
+          valueBadge: '${(settings.emoteScale * 100).round()}%',
+          value: settings.emoteScale,
+          min: 0.75,
+          max: 1.5,
+          divisions: 6,
+          onChanged: notifier.setEmoteScale,
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. Chat
+  // ---------------------------------------------------------------------------
+
+  Widget _buildChatBody(
+    BuildContext context,
+    AppSettings settings,
+    SettingsNotifier notifier,
+    AppLocalizations l10n,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _SettingRowLabel(label: l10n.timestampFormatLabel),
+        const SizedBox(height: 8),
+        SegmentedButton<TimestampFormat>(
+          segments: <ButtonSegment<TimestampFormat>>[
+            ButtonSegment<TimestampFormat>(
+              value: TimestampFormat.off,
+              label: Text(l10n.timestampOff),
+            ),
+            const ButtonSegment<TimestampFormat>(
+              value: TimestampFormat.hhmm,
+              label: Text('HH:MM'),
+            ),
+            const ButtonSegment<TimestampFormat>(
+              value: TimestampFormat.hhmmss,
+              label: Text('HH:MM:SS'),
+            ),
+            ButtonSegment<TimestampFormat>(
+              value: TimestampFormat.h12mm,
+              label: Text(l10n.timestamp12h),
+            ),
+          ],
+          selected: <TimestampFormat>{settings.timestampFormat},
+          onSelectionChanged: (s) => notifier.setTimestampFormat(s.first),
+        ),
+        _sectionDivider(scheme),
+
+        _SettingsSwitchTile(
+          title: l10n.alternatingRows,
+          subtitle: l10n.alternatingRowsDesc,
+          value: settings.alternatingRows,
+          onChanged: notifier.setAlternatingRows,
+        ),
+        _SettingsSwitchTile(
+          title: l10n.pauseOnHover,
+          subtitle: l10n.pauseOnHoverDesc,
+          value: settings.pauseOnHover,
+          onChanged: notifier.setPauseOnHover,
+        ),
+        _SettingsSwitchTile(
+          title: l10n.showBadgesLabel,
+          subtitle: l10n.showBadgesDesc,
+          value: settings.showBadges,
+          onChanged: notifier.setShowBadges,
+        ),
+        _SettingsSwitchTile(
+          title: l10n.replyThreadsLabel,
+          subtitle: l10n.replyThreadsDesc,
+          value: settings.showReplyThreads,
+          onChanged: notifier.setShowReplyThreads,
+        ),
+        _SettingsSwitchTile(
+          title: l10n.mentionSoundLabel,
+          subtitle: l10n.mentionSoundDesc,
+          value: settings.mentionSoundEnabled,
+          onChanged: notifier.setMentionSoundEnabled,
+        ),
+        _sectionDivider(scheme),
+
+        _SettingRowLabel(label: l10n.deletedMessagesLabel),
+        const SizedBox(height: 8),
+        SegmentedButton<DeletedMessageMode>(
+          segments: <ButtonSegment<DeletedMessageMode>>[
+            ButtonSegment<DeletedMessageMode>(
+              value: DeletedMessageMode.strikeThrough,
+              label: Text(l10n.deletedStrikeThrough),
+            ),
+            ButtonSegment<DeletedMessageMode>(
+              value: DeletedMessageMode.hide,
+              label: Text(l10n.deletedHide),
+            ),
+          ],
+          selected: <DeletedMessageMode>{settings.deletedMessageMode},
+          onSelectionChanged: (s) => notifier.setDeletedMessageMode(s.first),
+        ),
+        _sectionDivider(scheme),
+
+        _SettingRowLabel(label: l10n.messageLimitLabel),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            for (final limit in _messageLimitOptions)
+              ChoiceChip(
+                label: Text('$limit'),
+                selected: settings.messageLimit == limit,
+                onSelected: (_) => notifier.setMessageLimit(limit),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. Moderation
+  // ---------------------------------------------------------------------------
+
+  Widget _buildModerationBody(
+    BuildContext context,
+    AppSettings settings,
+    SettingsNotifier notifier,
+    AppLocalizations l10n,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _SettingsSwitchTile(
+          title: l10n.showModButtons,
+          subtitle: l10n.showModButtonsDesc,
+          value: settings.showModButtons,
+          onChanged: notifier.setShowModButtons,
+        ),
+        const SizedBox(height: 10),
+        Text(
+          l10n.shiftLongerTimeoutHint,
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            for (var i = 0; i < settings.modButtons.length; i++)
+              InputChip(
+                avatar: Icon(
+                  settings.modButtons[i].toButton().icon,
+                  size: 16,
+                  color: settings.modButtons[i].type == ModActionType.ban
+                      ? scheme.error
+                      : scheme.primary,
+                ),
+                label: Text(settings.modButtons[i].label),
+                onDeleted: settings.modButtons.length <= 1
+                    ? null
+                    : () {
+                        final next = List<PersistedModButton>.of(
+                          settings.modButtons,
+                        )..removeAt(i);
+                        notifier.setModButtons(next);
+                      },
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            ActionChip(
+              avatar: const Icon(Icons.add_rounded, size: 16),
+              label: const Text('30s'),
+              onPressed: () => _addPresetModButton(
+                settings,
+                const PersistedModButton(
+                  label: '30s',
+                  type: ModActionType.timeout,
+                  durationSeconds: 30,
+                ),
+              ),
+            ),
+            ActionChip(
+              avatar: const Icon(Icons.add_rounded, size: 16),
+              label: const Text('5m'),
+              onPressed: () => _addPresetModButton(
+                settings,
+                const PersistedModButton(
+                  label: '5m',
+                  type: ModActionType.timeout,
+                  durationSeconds: 300,
+                ),
+              ),
+            ),
+            ActionChip(
+              avatar: const Icon(Icons.add_rounded, size: 16),
+              label: const Text('1h'),
+              onPressed: () => _addPresetModButton(
+                settings,
+                const PersistedModButton(
+                  label: '1h',
+                  type: ModActionType.timeout,
+                  durationSeconds: 3600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        _sectionDivider(scheme),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonalIcon(
+            onPressed: () {
+              // ignore: unawaited_futures
+              EchoChatMotion.showAnimatedDialog<void>(
+                context: context,
+                builder: (_) => const ModLogDialog(),
+              );
+            },
+            icon: const Icon(Icons.shield_rounded, size: 16),
+            label: Text(l10n.modLogTitle),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. Hotkeys (read-only)
+  // ---------------------------------------------------------------------------
+
+  List<Widget> _buildHotkeysPage(BuildContext context, AppLocalizations l10n) {
+    final scheme = Theme.of(context).colorScheme;
+    final entries = EchoChatHotkeys.all(l10n);
+    final grouped = <String, List<HotkeyEntry>>{};
+    for (final e in entries) {
+      (grouped[e.category] ??= <HotkeyEntry>[]).add(e);
+    }
+
+    return <Widget>[
+      for (final entry in grouped.entries) ...<Widget>[
+        _SettingsSectionCard(
+          icon: Icons.keyboard_rounded,
+          title: entry.key,
+          description: '',
+          child: Column(
+            children: <Widget>[
+              for (final hk in entry.value)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: ListTile(
+                    shape: EchoChatSizing.tileShape(),
+                    contentPadding: EchoChatSizing.tilePadding,
+                    tileColor: scheme.surfaceContainerHigh.withValues(
+                      alpha: 0.4,
+                    ),
+                    title: Text(
+                      hk.label,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    trailing: Wrap(
+                      spacing: 4,
+                      children: <Widget>[
+                        for (final key in hk.keys)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(7),
+                              border: Border.all(
+                                color: scheme.outlineVariant.withValues(
+                                  alpha: 0.5,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              key,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+    ];
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7. About
+  // ---------------------------------------------------------------------------
+
+  Widget _buildAboutCard(BuildContext context, AppLocalizations l10n) {
+    final scheme = Theme.of(context).colorScheme;
+    return _SettingsSectionCard(
+      icon: Icons.info_outline_rounded,
+      title: l10n.sectionAbout,
+      description: l10n.sectionAboutDesc,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Image.asset(
+                  'assets/icons/echochat.png',
+                  width: 52,
+                  height: 52,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const Text(
+                      'EchoChat',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'v0.1.0 · Windows & Linux Desktop',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            l10n.welcomeSubtitle,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.45,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              Chip(label: Text('Twitch + Kick')),
+              Chip(label: Text('7TV · BTTV · FFZ')),
+              Chip(label: Text('60fps Emote Engine')),
+              Chip(label: Text('Material 3')),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  Widget _subtleTileDivider(ColorScheme scheme) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: Divider(
-        height: 1,
-        color: scheme.outlineVariant.withValues(alpha: 0.22),
-      ),
-    );
-  }
+  Widget _sectionDivider(ColorScheme scheme) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Divider(
+      height: 1,
+      color: scheme.outlineVariant.withValues(alpha: 0.3),
+    ),
+  );
+}
+
+class _NavPageSpec {
+  const _NavPageSpec({
+    required this.page,
+    required this.icon,
+    required this.title,
+    required this.keywords,
+  });
+
+  final SettingsPage page;
+  final IconData icon;
+  final String title;
+  final String keywords;
 }
 
 class _SettingsSectionCard extends StatelessWidget {
@@ -906,38 +1282,32 @@ class _SettingsSectionCard extends StatelessWidget {
     required this.title,
     required this.description,
     required this.child,
-    this.contentPadding = const EdgeInsets.all(16),
   });
 
   final IconData icon;
   final String title;
   final String description;
   final Widget child;
-  final EdgeInsetsGeometry contentPadding;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      margin: EdgeInsets.zero,
+    return Material(
+      color: scheme.surfaceContainerLow,
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-            child: Row(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(EchoChatSizing.cardRadius),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
               children: <Widget>[
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, size: 18, color: scheme.primary),
-                ),
-                const SizedBox(width: 12),
+                Icon(icon, size: 18, color: scheme.primary),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -947,29 +1317,25 @@ class _SettingsSectionCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
-                          letterSpacing: -0.1,
                         ),
                       ),
-                      const SizedBox(height: 1),
-                      Text(
-                        description,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: scheme.onSurfaceVariant,
+                      if (description.isNotEmpty)
+                        Text(
+                          description,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
               ],
             ),
-          ),
-          Divider(
-            height: 1,
-            color: scheme.outlineVariant.withValues(alpha: 0.28),
-          ),
-          Padding(padding: contentPadding, child: child),
-        ],
+            const SizedBox(height: 14),
+            child,
+          ],
+        ),
       ),
     );
   }
@@ -984,7 +1350,97 @@ class _SettingRowLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       label,
-      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+    );
+  }
+}
+
+class _SliderRow extends StatelessWidget {
+  const _SliderRow({
+    required this.label,
+    required this.valueBadge,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String valueBadge;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: <Widget>[
+        _SettingRowLabel(label: label),
+        const SizedBox(width: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: scheme.secondaryContainer.withValues(alpha: 0.7),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            valueBadge,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSecondaryContainer,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Slider(
+            value: value,
+            min: min,
+            max: max,
+            divisions: divisions,
+            onChanged: onChanged,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SettingsSwitchTile extends StatelessWidget {
+  const _SettingsSwitchTile({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SwitchListTile(
+      shape: EchoChatSizing.tileShape(),
+      contentPadding: EchoChatSizing.tilePadding,
+      title: Text(
+        title,
+        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+      ),
+      value: value,
+      onChanged: onChanged,
     );
   }
 }
@@ -1004,44 +1460,15 @@ class _SystemAccentChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final ripple = context.echoChatTheme;
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: ripple.motionFast,
-        curve: ripple.motionCurve,
-        height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: selected
-              ? color.withValues(alpha: 0.22)
-              : scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected
-                ? scheme.onSurface
-                : scheme.outlineVariant.withValues(alpha: 0.45),
-            width: selected ? 1.8 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Container(
-              width: 11,
-              height: 11,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-            ),
-          ],
-        ),
+    return ChoiceChip(
+      avatar: Container(
+        width: 12,
+        height: 12,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      selected: selected,
+      onSelected: (_) => onTap(),
     );
   }
 }
@@ -1060,13 +1487,12 @@ class _AccentSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final ripple = context.echoChatTheme;
-    return InkWell(
-      borderRadius: BorderRadius.circular(20),
+    final ext = context.echoChatTheme;
+    return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: ripple.motionFast,
-        curve: ripple.motionCurve,
+        duration: ext.motionFast,
+        curve: ext.motionCurve,
         width: 26,
         height: 26,
         decoration: BoxDecoration(
@@ -1074,93 +1500,15 @@ class _AccentSwatch extends StatelessWidget {
           shape: BoxShape.circle,
           border: Border.all(
             color: selected ? scheme.onSurface : Colors.transparent,
-            width: selected ? 2.2 : 0,
+            width: 2.2,
           ),
         ),
         child: selected
-            ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+            ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
             : null,
       ),
     );
   }
-}
-
-/// Crisp vector Twitch Glitch emblem drawn with a minimal CustomPainter.
-class _TwitchGlyphIcon extends StatelessWidget {
-  const _TwitchGlyphIcon({required this.size, required this.color});
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size.square(size),
-      painter: _TwitchGlyphPainter(color),
-    );
-  }
-}
-
-class _TwitchGlyphPainter extends CustomPainter {
-  const _TwitchGlyphPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    // Outer Twitch bubble silhouette (24x24 normalized coordinates).
-    final outer = Path()
-      ..moveTo(w * 0.18, h * 0.06)
-      ..lineTo(w * 0.94, h * 0.06)
-      ..lineTo(w * 0.94, h * 0.62)
-      ..lineTo(w * 0.72, h * 0.84)
-      ..lineTo(w * 0.54, h * 0.84)
-      ..lineTo(w * 0.36, h * 0.98)
-      ..lineTo(w * 0.36, h * 0.84)
-      ..lineTo(w * 0.10, h * 0.84)
-      ..lineTo(w * 0.10, h * 0.22)
-      ..close();
-
-    final inner = Path()
-      ..moveTo(w * 0.24, h * 0.16)
-      ..lineTo(w * 0.84, h * 0.16)
-      ..lineTo(w * 0.84, h * 0.57)
-      ..lineTo(w * 0.68, h * 0.72)
-      ..lineTo(w * 0.48, h * 0.72)
-      ..lineTo(w * 0.36, h * 0.82)
-      ..lineTo(w * 0.36, h * 0.72)
-      ..lineTo(w * 0.24, h * 0.72)
-      ..close();
-
-    final frame = Path.combine(PathOperation.difference, outer, inner);
-    canvas.drawPath(frame, paint);
-
-    // Two vertical eyes inside the Glitch speech bubble.
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.44, h * 0.28, w * 0.10, h * 0.26),
-        Radius.circular(w * 0.03),
-      ),
-      paint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.66, h * 0.28, w * 0.10, h * 0.26),
-        Radius.circular(w * 0.03),
-      ),
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_TwitchGlyphPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 class _AnimatedLanguageChip extends StatelessWidget {
@@ -1176,43 +1524,10 @@ class _AnimatedLanguageChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final ext = context.echoChatTheme;
-
-    return AnimatedScale(
-      scale: selected ? 1.02 : 1.0,
-      duration: ext.motionFast,
-      curve: ext.motionCurve,
-      child: ChoiceChip(
-        label: AnimatedDefaultTextStyle(
-          duration: ext.motionFast,
-          curve: ext.motionCurve,
-          style: TextStyle(
-            fontFamily: EchoChatTheme.fontFamily,
-            fontSize: 12.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected
-                ? scheme.onSecondaryContainer
-                : scheme.onSurfaceVariant,
-          ),
-          child: Text(label),
-        ),
-        selected: selected,
-        showCheckmark: true,
-        checkmarkColor: scheme.onSecondaryContainer,
-        selectedColor: scheme.secondaryContainer,
-        backgroundColor: scheme.surfaceContainerLow,
-        side: BorderSide(
-          color: selected
-              ? scheme.primary.withValues(alpha: 0.55)
-              : scheme.outlineVariant.withValues(alpha: 0.35),
-          width: selected ? 1.3 : 1.0,
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
-        onSelected: (_) => onSelected(),
-      ),
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onSelected(),
     );
   }
 }

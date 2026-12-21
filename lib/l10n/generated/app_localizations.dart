@@ -1358,6 +1358,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open a Twitch channel tab first to sync Blocked Terms.'**
   String get filtersOpenTwitchChannelFirst;
+
+  /// No description provided for @settingsSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search settings…'**
+  String get settingsSearchHint;
+
+  /// No description provided for @sectionAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get sectionAbout;
+
+  /// No description provided for @sectionAboutDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Application version, platform support, and credits.'**
+  String get sectionAboutDesc;
+
+  /// No description provided for @emoteSizeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Emote size'**
+  String get emoteSizeLabel;
+
+  /// No description provided for @timestampFormatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Timestamp format'**
+  String get timestampFormatLabel;
+
+  /// No description provided for @timestampOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get timestampOff;
+
+  /// No description provided for @timestamp12h.
+  ///
+  /// In en, this message translates to:
+  /// **'12h'**
+  String get timestamp12h;
+
+  /// No description provided for @showBadgesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show chat badges'**
+  String get showBadgesLabel;
+
+  /// No description provided for @showBadgesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Display broadcaster, mod, VIP, subscriber, and 7TV badges'**
+  String get showBadgesDesc;
+
+  /// No description provided for @replyThreadsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show reply threads'**
+  String get replyThreadsLabel;
+
+  /// No description provided for @replyThreadsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Display the parent message context above replies'**
+  String get replyThreadsDesc;
+
+  /// No description provided for @mentionSoundLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Mention sound'**
+  String get mentionSoundLabel;
+
+  /// No description provided for @mentionSoundDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Play a subtle alert sound when someone mentions you'**
+  String get mentionSoundDesc;
+
+  /// No description provided for @deletedMessagesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted messages'**
+  String get deletedMessagesLabel;
+
+  /// No description provided for @deletedStrikeThrough.
+  ///
+  /// In en, this message translates to:
+  /// **'Strike-through'**
+  String get deletedStrikeThrough;
+
+  /// No description provided for @deletedHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get deletedHide;
+
+  /// No description provided for @messageLimitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Message history limit per tab'**
+  String get messageLimitLabel;
 }
 
 class _AppLocalizationsDelegate

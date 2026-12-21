@@ -185,9 +185,12 @@ void main() {
     expect(find.text('League of Legends'), findsOneWidget);
   });
 
-  testWidgets('SettingsDialog shows 4 section cards, collapsed Advanced & no zero-padding ListTiles', (
+  testWidgets('SettingsDialog shows 7 pages, collapsed Advanced, inline language chips & no zero-padding ListTiles', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -207,20 +210,27 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Account'), findsOneWidget);
+    expect(find.text('Account'), findsAtLeastNWidgets(1));
     expect(find.text('Appearance'), findsOneWidget);
+    expect(find.text('Chat'), findsOneWidget);
+    expect(find.text('Moderation'), findsOneWidget);
+    expect(find.text('Filters & Banwords'), findsOneWidget);
+    expect(find.text('Hotkeys'), findsOneWidget);
+    expect(find.text('About'), findsOneWidget);
     expect(find.text('Sign in with Twitch'), findsOneWidget);
     expect(find.text('Advanced'), findsOneWidget);
     // Client ID field is hidden until Advanced is expanded.
     expect(find.text('Twitch Client ID (optional override)'), findsNothing);
 
-    // Inline language ChoiceChips (no DropdownButton popup).
+    // Switch to Appearance page and verify inline language ChoiceChips (no DropdownButton popup).
+    await tester.tap(find.text('Appearance'));
+    await tester.pumpAndSettle();
     expect(find.byType(DropdownButton<String?>), findsNothing);
-    expect(find.byType(ChoiceChip), findsNWidgets(5));
     expect(find.widgetWithText(ChoiceChip, 'English'), findsOneWidget);
     expect(find.widgetWithText(ChoiceChip, 'Русский'), findsOneWidget);
     expect(find.widgetWithText(ChoiceChip, 'Українська'), findsOneWidget);
     expect(find.widgetWithText(ChoiceChip, 'Lietuvių'), findsOneWidget);
+    expect(find.text('Emote size'), findsOneWidget);
 
     // Permanent rule check: no ListTile uses contentPadding == EdgeInsets.zero.
     for (final widget in tester.widgetList<ListTile>(find.byType(ListTile))) {

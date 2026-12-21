@@ -209,5 +209,22 @@
   "filtersExportedClipboard": "JSON фильтров скопирован в буфер.",
   "filtersImportedSuccess": "Фильтры успешно импортированы.",
   "filtersImportError": "Неверный JSON",
-  "filtersOpenTwitchChannelFirst": "Сначала откройте вкладку канала Twitch."
+  "filtersOpenTwitchChannelFirst": "Сначала откройте вкладку канала Twitch.",
+  "settingsSearchHint": "Поиск настроек…",
+  "sectionAbout": "О программе",
+  "sectionAboutDesc": "Версия приложения и информация о платформе.",
+  "emoteSizeLabel": "Размер эмоутов",
+  "timestampFormatLabel": "Формат времени",
+  "timestampOff": "Выкл",
+  "timestamp12h": "12ч",
+  "showBadgesLabel": "Показывать значки",
+  "showBadgesDesc": "Отображать значки стримера, модератора, VIP, подписки и 7TV",
+  "replyThreadsLabel": "Показывать ветки ответов",
+  "replyThreadsDesc": "Отображать цитату исходного сообщения над ответами",
+  "mentionSoundLabel": "Звук упоминаний",
+  "mentionSoundDesc": "Воспроизводить системный звук при упоминании вас в чате",
+  "deletedMessagesLabel": "Удалённые сообщения",
+  "deletedStrikeThrough": "Зачёркивать",
+  "deletedHide": "Скрывать",
+  "messageLimitLabel": "Лимит сообщений на вкладку"
 }

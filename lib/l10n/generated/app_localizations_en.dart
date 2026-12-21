@@ -694,4 +694,59 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get filtersOpenTwitchChannelFirst =>
       'Open a Twitch channel tab first to sync Blocked Terms.';
+
+  @override
+  String get settingsSearchHint => 'Search settings…';
+
+  @override
+  String get sectionAbout => 'About';
+
+  @override
+  String get sectionAboutDesc =>
+      'Application version, platform support, and credits.';
+
+  @override
+  String get emoteSizeLabel => 'Emote size';
+
+  @override
+  String get timestampFormatLabel => 'Timestamp format';
+
+  @override
+  String get timestampOff => 'Off';
+
+  @override
+  String get timestamp12h => '12h';
+
+  @override
+  String get showBadgesLabel => 'Show chat badges';
+
+  @override
+  String get showBadgesDesc =>
+      'Display broadcaster, mod, VIP, subscriber, and 7TV badges';
+
+  @override
+  String get replyThreadsLabel => 'Show reply threads';
+
+  @override
+  String get replyThreadsDesc =>
+      'Display the parent message context above replies';
+
+  @override
+  String get mentionSoundLabel => 'Mention sound';
+
+  @override
+  String get mentionSoundDesc =>
+      'Play a subtle alert sound when someone mentions you';
+
+  @override
+  String get deletedMessagesLabel => 'Deleted messages';
+
+  @override
+  String get deletedStrikeThrough => 'Strike-through';
+
+  @override
+  String get deletedHide => 'Hide';
+
+  @override
+  String get messageLimitLabel => 'Message history limit per tab';
 }

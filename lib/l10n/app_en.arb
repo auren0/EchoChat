@@ -295,5 +295,22 @@
   "filtersExportedClipboard": "Filters JSON copied to clipboard.",
   "filtersImportedSuccess": "Filters imported successfully.",
   "filtersImportError": "Invalid JSON",
-  "filtersOpenTwitchChannelFirst": "Open a Twitch channel tab first to sync Blocked Terms."
+  "filtersOpenTwitchChannelFirst": "Open a Twitch channel tab first to sync Blocked Terms.",
+  "settingsSearchHint": "Search settings…",
+  "sectionAbout": "About",
+  "sectionAboutDesc": "Application version, platform support, and credits.",
+  "emoteSizeLabel": "Emote size",
+  "timestampFormatLabel": "Timestamp format",
+  "timestampOff": "Off",
+  "timestamp12h": "12h",
+  "showBadgesLabel": "Show chat badges",
+  "showBadgesDesc": "Display broadcaster, mod, VIP, subscriber, and 7TV badges",
+  "replyThreadsLabel": "Show reply threads",
+  "replyThreadsDesc": "Display the parent message context above replies",
+  "mentionSoundLabel": "Mention sound",
+  "mentionSoundDesc": "Play a subtle alert sound when someone mentions you",
+  "deletedMessagesLabel": "Deleted messages",
+  "deletedStrikeThrough": "Strike-through",
+  "deletedHide": "Hide",
+  "messageLimitLabel": "Message history limit per tab"
 }

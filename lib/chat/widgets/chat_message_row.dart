@@ -50,8 +50,12 @@ class ChatMessageRow extends StatelessWidget {
     required this.emoteCache,
     required this.emoteClock,
     this.fontSize = 13.5,
+    this.emoteScale = 1.0,
     this.showTimestamps = true,
+    this.timestampFormat,
     this.alternatingRows = true,
+    this.showBadges = true,
+    this.showReplyThreads = true,
     this.showModButtons = false,
     this.modButtons = const <ModActionButton>[],
     this.deletedMessageMode = DeletedMessageMode.strikeThrough,
@@ -68,8 +72,12 @@ class ChatMessageRow extends StatelessWidget {
   final EmoteCache emoteCache;
   final SharedEmoteClock emoteClock;
   final double fontSize;
+  final double emoteScale;
   final bool showTimestamps;
+  final TimestampFormat? timestampFormat;
   final bool alternatingRows;
+  final bool showBadges;
+  final bool showReplyThreads;
   final bool showModButtons;
   final List<ModActionButton> modButtons;
   final DeletedMessageMode deletedMessageMode;
@@ -119,7 +127,7 @@ class ChatMessageRow extends StatelessWidget {
       );
     }
 
-    final emoteHeight = (fontSize * 1.92).clamp(22.0, 34.0);
+    final emoteHeight = (fontSize * 1.92 * emoteScale).clamp(18.0, 48.0);
     final badgeHeight = (fontSize * 1.22).clamp(15.0, 22.0);
     final baseTextColor = message.isDeleted
         ? scheme.onSurface.withValues(alpha: 0.42)
@@ -138,13 +146,15 @@ class ChatMessageRow extends StatelessWidget {
     final spans = <InlineSpan>[];
 
     // 1. Optional timestamp
-    if (showTimestamps) {
+    final effectiveTsFormat =
+        timestampFormat ??
+        (showTimestamps ? TimestampFormat.hhmm : TimestampFormat.off);
+    if (effectiveTsFormat != TimestampFormat.off) {
       final ts = message.timestamp;
-      final hh = ts.hour.toString().padLeft(2, '0');
-      final mm = ts.minute.toString().padLeft(2, '0');
+      final formattedTs = _formatTimestamp(ts, effectiveTsFormat);
       spans.add(
         TextSpan(
-          text: '$hh:$mm ',
+          text: '$formattedTs ',
           style: TextStyle(
             fontFamily: EchoChatTheme.fontFamily,
             fontSize: (fontSize - 2.0).clamp(10.0, 16.0),
@@ -198,30 +208,32 @@ class ChatMessageRow extends StatelessWidget {
     }
 
     // 3. Badges
-    for (final badge in message.badges) {
-      final cachedBadge = emoteCache.getSync(badge.cacheKey);
-      spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: cachedBadge != null
-                ? AnimatedEmoteWidget(
-                    emote: cachedBadge,
-                    clock: emoteClock,
-                    height: badgeHeight,
-                  )
-                : CachedEmoteWidget(
-                    url: badge.url,
-                    cacheKey: badge.cacheKey,
-                    fallbackCode: '',
-                    cache: emoteCache,
-                    clock: emoteClock,
-                    height: badgeHeight,
-                  ),
+    if (showBadges) {
+      for (final badge in message.badges) {
+        final cachedBadge = emoteCache.getSync(badge.cacheKey);
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: cachedBadge != null
+                  ? AnimatedEmoteWidget(
+                      emote: cachedBadge,
+                      clock: emoteClock,
+                      height: badgeHeight,
+                    )
+                  : CachedEmoteWidget(
+                      url: badge.url,
+                      cacheKey: badge.cacheKey,
+                      fallbackCode: '',
+                      cache: emoteCache,
+                      clock: emoteClock,
+                      height: badgeHeight,
+                    ),
+            ),
           ),
-        ),
-      );
+        );
+      }
     }
 
     // 4. Username (with optional 7TV paint gradient)
@@ -331,7 +343,8 @@ class ChatMessageRow extends StatelessWidget {
     Widget content = Text.rich(TextSpan(children: spans));
 
     // Optional reply header or first-message / sub notice banner
-    if (message.reply != null ||
+    final showReply = showReplyThreads && message.reply != null;
+    if (showReply ||
         message.systemNotice != null ||
         message.isFirstMessage) {
       content = Column(
@@ -373,7 +386,7 @@ class ChatMessageRow extends StatelessWidget {
                 ],
               ),
             ),
-          if (message.reply != null)
+          if (showReply)
             Padding(
               padding: const EdgeInsets.only(bottom: 2),
               child: Row(
@@ -499,6 +512,23 @@ class ChatMessageRow extends StatelessWidget {
       overlaySpecs: overlaySpecs,
       effects: effects,
     );
+  }
+
+  static String _formatTimestamp(DateTime ts, TimestampFormat format) {
+    final mm = ts.minute.toString().padLeft(2, '0');
+    switch (format) {
+      case TimestampFormat.off:
+        return '';
+      case TimestampFormat.hhmm:
+        return '${ts.hour.toString().padLeft(2, '0')}:$mm';
+      case TimestampFormat.hhmmss:
+        final ss = ts.second.toString().padLeft(2, '0');
+        return '${ts.hour.toString().padLeft(2, '0')}:$mm:$ss';
+      case TimestampFormat.h12mm:
+        final h12 = ts.hour % 12 == 0 ? 12 : ts.hour % 12;
+        final suffix = ts.hour < 12 ? 'AM' : 'PM';
+        return '$h12:$mm $suffix';
+    }
   }
 
   static Color _deterministicUserColor(String username) {

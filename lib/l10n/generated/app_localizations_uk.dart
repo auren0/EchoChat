@@ -699,4 +699,59 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get filtersOpenTwitchChannelFirst =>
       'Спочатку відкрийте вкладку каналу Twitch.';
+
+  @override
+  String get settingsSearchHint => 'Пошук налаштувань…';
+
+  @override
+  String get sectionAbout => 'Про програму';
+
+  @override
+  String get sectionAboutDesc =>
+      'Версія застосунку та інформація про платформу.';
+
+  @override
+  String get emoteSizeLabel => 'Розмір емоутів';
+
+  @override
+  String get timestampFormatLabel => 'Формат часу';
+
+  @override
+  String get timestampOff => 'Вимк';
+
+  @override
+  String get timestamp12h => '12г';
+
+  @override
+  String get showBadgesLabel => 'Показувати значки';
+
+  @override
+  String get showBadgesDesc =>
+      'Відображати значки стримера, модератора, VIP, підписки та 7TV';
+
+  @override
+  String get replyThreadsLabel => 'Показувати гілки відповідей';
+
+  @override
+  String get replyThreadsDesc =>
+      'Відображати контекст початкового повідомлення над відповідями';
+
+  @override
+  String get mentionSoundLabel => 'Звук згадок';
+
+  @override
+  String get mentionSoundDesc =>
+      'Відтворювати системний звук, коли вас згадують у чаті';
+
+  @override
+  String get deletedMessagesLabel => 'Видалені повідомлення';
+
+  @override
+  String get deletedStrikeThrough => 'Закреслювати';
+
+  @override
+  String get deletedHide => 'Приховувати';
+
+  @override
+  String get messageLimitLabel => 'Ліміт повідомлень на вкладку';
 }

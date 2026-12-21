@@ -11,6 +11,8 @@ import '../../theme/echochat_theme.dart';
 
 enum DeletedMessageMode { strikeThrough, hide }
 
+enum TimestampFormat { off, hhmm, hhmmss, h12mm }
+
 @immutable
 class AuthAccount {
   const AuthAccount({
@@ -169,9 +171,14 @@ class AppSettings {
     this.seedColorValue = 0xFF7C5CFF,
     this.localeCode,
     this.fontSize = 14.0,
-    this.showTimestamps = true,
+    this.emoteScale = 1.0,
+    this.timestampFormat = TimestampFormat.hhmm,
     this.alternatingRows = true,
     this.pauseOnHover = true,
+    this.showBadges = true,
+    this.messageLimit = 5000,
+    this.showReplyThreads = true,
+    this.mentionSoundEnabled = true,
     this.showModButtons = false,
     this.deletedMessageMode = DeletedMessageMode.strikeThrough,
     this.twitchClientId = '',
@@ -205,11 +212,18 @@ class AppSettings {
   /// `null` means follow System locale (falling back to English).
   final String? localeCode;
   final double fontSize;
-  final bool showTimestamps;
+  final double emoteScale;
+  final TimestampFormat timestampFormat;
   final bool alternatingRows;
   final bool pauseOnHover;
+  final bool showBadges;
+  final int messageLimit;
+  final bool showReplyThreads;
+  final bool mentionSoundEnabled;
   final bool showModButtons;
   final DeletedMessageMode deletedMessageMode;
+
+  bool get showTimestamps => timestampFormat != TimestampFormat.off;
   final String twitchClientId;
   final List<PersistedModButton> modButtons;
   final List<String> favoriteEmotes;
@@ -228,9 +242,15 @@ class AppSettings {
     String? localeCode,
     bool clearLocale = false,
     double? fontSize,
+    double? emoteScale,
+    TimestampFormat? timestampFormat,
     bool? showTimestamps,
     bool? alternatingRows,
     bool? pauseOnHover,
+    bool? showBadges,
+    int? messageLimit,
+    bool? showReplyThreads,
+    bool? mentionSoundEnabled,
     bool? showModButtons,
     DeletedMessageMode? deletedMessageMode,
     String? twitchClientId,
@@ -248,9 +268,18 @@ class AppSettings {
       seedColorValue: seedColorValue ?? this.seedColorValue,
       localeCode: clearLocale ? null : (localeCode ?? this.localeCode),
       fontSize: fontSize ?? this.fontSize,
-      showTimestamps: showTimestamps ?? this.showTimestamps,
+      emoteScale: emoteScale ?? this.emoteScale,
+      timestampFormat:
+          timestampFormat ??
+          (showTimestamps == null
+              ? this.timestampFormat
+              : (showTimestamps ? TimestampFormat.hhmm : TimestampFormat.off)),
       alternatingRows: alternatingRows ?? this.alternatingRows,
       pauseOnHover: pauseOnHover ?? this.pauseOnHover,
+      showBadges: showBadges ?? this.showBadges,
+      messageLimit: messageLimit ?? this.messageLimit,
+      showReplyThreads: showReplyThreads ?? this.showReplyThreads,
+      mentionSoundEnabled: mentionSoundEnabled ?? this.mentionSoundEnabled,
       showModButtons: showModButtons ?? this.showModButtons,
       deletedMessageMode: deletedMessageMode ?? this.deletedMessageMode,
       twitchClientId: twitchClientId ?? this.twitchClientId,
@@ -270,9 +299,15 @@ class AppSettings {
     'seedColorValue': seedColorValue,
     'localeCode': localeCode,
     'fontSize': fontSize,
+    'emoteScale': emoteScale,
+    'timestampFormat': timestampFormat.name,
     'showTimestamps': showTimestamps,
     'alternatingRows': alternatingRows,
     'pauseOnHover': pauseOnHover,
+    'showBadges': showBadges,
+    'messageLimit': messageLimit,
+    'showReplyThreads': showReplyThreads,
+    'mentionSoundEnabled': mentionSoundEnabled,
     'showModButtons': showModButtons,
     'deletedMessageMode': deletedMessageMode.name,
     'twitchClientId': twitchClientId,
@@ -316,9 +351,27 @@ class AppSettings {
           ? null
           : json['localeCode'] as String?,
       fontSize: ((json['fontSize'] as num?)?.toDouble() ?? 14.0).clamp(11, 22),
-      showTimestamps: (json['showTimestamps'] as bool?) ?? true,
+      emoteScale: ((json['emoteScale'] as num?)?.toDouble() ?? 1.0).clamp(
+        0.75,
+        1.5,
+      ),
+      timestampFormat: json['timestampFormat'] is String
+          ? TimestampFormat.values.firstWhere(
+              (f) => f.name == json['timestampFormat'],
+              orElse: () => TimestampFormat.hhmm,
+            )
+          : ((json['showTimestamps'] as bool?) ?? true)
+          ? TimestampFormat.hhmm
+          : TimestampFormat.off,
       alternatingRows: (json['alternatingRows'] as bool?) ?? true,
       pauseOnHover: (json['pauseOnHover'] as bool?) ?? true,
+      showBadges: (json['showBadges'] as bool?) ?? true,
+      messageLimit: ((json['messageLimit'] as num?)?.toInt() ?? 5000).clamp(
+        500,
+        20000,
+      ),
+      showReplyThreads: (json['showReplyThreads'] as bool?) ?? true,
+      mentionSoundEnabled: (json['mentionSoundEnabled'] as bool?) ?? true,
       showModButtons: (json['showModButtons'] as bool?) ?? false,
       deletedMessageMode: DeletedMessageMode.values.firstWhere(
         (m) => m.name == json['deletedMessageMode'],

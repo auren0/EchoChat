@@ -19,9 +19,13 @@ class ChatView extends StatefulWidget {
     required this.emoteCache,
     required this.emoteClock,
     this.fontSize = 13.5,
+    this.emoteScale = 1.0,
     this.showTimestamps = true,
+    this.timestampFormat,
     this.alternatingRows = true,
     this.pauseOnHover = true,
+    this.showBadges = true,
+    this.showReplyThreads = true,
     this.showModButtons = false,
     this.modButtons = const <ModActionButton>[],
     this.deletedMessageMode = DeletedMessageMode.strikeThrough,
@@ -38,9 +42,13 @@ class ChatView extends StatefulWidget {
   final EmoteCache emoteCache;
   final SharedEmoteClock emoteClock;
   final double fontSize;
+  final double emoteScale;
   final bool showTimestamps;
+  final TimestampFormat? timestampFormat;
   final bool alternatingRows;
   final bool pauseOnHover;
+  final bool showBadges;
+  final bool showReplyThreads;
   final bool showModButtons;
   final List<ModActionButton> modButtons;
   final DeletedMessageMode deletedMessageMode;
@@ -225,8 +233,12 @@ class _ChatViewState extends State<ChatView> {
                         emoteCache: widget.emoteCache,
                         emoteClock: widget.emoteClock,
                         fontSize: widget.fontSize,
+                        emoteScale: widget.emoteScale,
                         showTimestamps: widget.showTimestamps,
+                        timestampFormat: widget.timestampFormat,
                         alternatingRows: widget.alternatingRows,
+                        showBadges: widget.showBadges,
+                        showReplyThreads: widget.showReplyThreads,
                         showModButtons: widget.showModButtons,
                         modButtons: widget.modButtons,
                         deletedMessageMode: widget.deletedMessageMode,
@@ -328,8 +340,12 @@ class _MemoizedChatRow extends StatefulWidget {
     required this.emoteCache,
     required this.emoteClock,
     required this.fontSize,
+    required this.emoteScale,
     required this.showTimestamps,
+    required this.timestampFormat,
     required this.alternatingRows,
+    required this.showBadges,
+    required this.showReplyThreads,
     required this.showModButtons,
     required this.modButtons,
     this.deletedMessageMode = DeletedMessageMode.strikeThrough,
@@ -346,8 +362,12 @@ class _MemoizedChatRow extends StatefulWidget {
   final EmoteCache emoteCache;
   final SharedEmoteClock emoteClock;
   final double fontSize;
+  final double emoteScale;
   final bool showTimestamps;
+  final TimestampFormat? timestampFormat;
   final bool alternatingRows;
+  final bool showBadges;
+  final bool showReplyThreads;
   final bool showModButtons;
   final List<ModActionButton> modButtons;
   final DeletedMessageMode deletedMessageMode;
@@ -372,8 +392,12 @@ class _MemoizedChatRowState extends State<_MemoizedChatRow> {
     if (!identical(oldWidget.message, widget.message) ||
         oldWidget.rowIndex != widget.rowIndex ||
         oldWidget.fontSize != widget.fontSize ||
+        oldWidget.emoteScale != widget.emoteScale ||
         oldWidget.showTimestamps != widget.showTimestamps ||
+        oldWidget.timestampFormat != widget.timestampFormat ||
         oldWidget.alternatingRows != widget.alternatingRows ||
+        oldWidget.showBadges != widget.showBadges ||
+        oldWidget.showReplyThreads != widget.showReplyThreads ||
         oldWidget.showModButtons != widget.showModButtons ||
         oldWidget.deletedMessageMode != widget.deletedMessageMode ||
         oldWidget.isSearchFocused != widget.isSearchFocused ||
@@ -395,8 +419,12 @@ class _MemoizedChatRowState extends State<_MemoizedChatRow> {
       emoteCache: widget.emoteCache,
       emoteClock: widget.emoteClock,
       fontSize: widget.fontSize,
+      emoteScale: widget.emoteScale,
       showTimestamps: widget.showTimestamps,
+      timestampFormat: widget.timestampFormat,
       alternatingRows: widget.alternatingRows,
+      showBadges: widget.showBadges,
+      showReplyThreads: widget.showReplyThreads,
       showModButtons: widget.showModButtons,
       modButtons: widget.modButtons,
       deletedMessageMode: widget.deletedMessageMode,

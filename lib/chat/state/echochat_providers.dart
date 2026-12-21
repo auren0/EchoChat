@@ -210,12 +210,29 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setFontSize(double size) =>
       _update(state.copyWith(fontSize: size.clamp(11.0, 22.0)));
 
+  void setEmoteScale(double scale) =>
+      _update(state.copyWith(emoteScale: scale.clamp(0.75, 1.5)));
+
+  void setTimestampFormat(TimestampFormat format) =>
+      _update(state.copyWith(timestampFormat: format));
+
   void setShowTimestamps(bool v) => _update(state.copyWith(showTimestamps: v));
 
   void setAlternatingRows(bool v) =>
       _update(state.copyWith(alternatingRows: v));
 
   void setPauseOnHover(bool v) => _update(state.copyWith(pauseOnHover: v));
+
+  void setShowBadges(bool v) => _update(state.copyWith(showBadges: v));
+
+  void setMessageLimit(int limit) =>
+      _update(state.copyWith(messageLimit: limit.clamp(500, 20000)));
+
+  void setShowReplyThreads(bool v) =>
+      _update(state.copyWith(showReplyThreads: v));
+
+  void setMentionSoundEnabled(bool v) =>
+      _update(state.copyWith(mentionSoundEnabled: v));
 
   void setShowModButtons(bool v) => _update(state.copyWith(showModButtons: v));
 
@@ -554,7 +571,12 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       return;
     }
 
-    final session = ChannelTabSession(platform: platform, channel: channel);
+    final limit = ref.read(settingsProvider).messageLimit;
+    final session = ChannelTabSession(
+      platform: platform,
+      channel: channel,
+      buffer: MessageBuffer(capacity: limit),
+    );
     _ownedTabs.add(session);
     session.buffer.enqueue(
       _systemMessage(
@@ -898,7 +920,8 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       );
     }
 
-    if (eval.playSound) {
+    final mentionSound = ref.read(settingsProvider).mentionSoundEnabled;
+    if (eval.playSound || (out.isMention && mentionSound)) {
       _playAlertSoundThrottled();
     }
     return out;

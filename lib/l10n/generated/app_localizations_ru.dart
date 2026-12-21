@@ -698,4 +698,58 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get filtersOpenTwitchChannelFirst =>
       'Сначала откройте вкладку канала Twitch.';
+
+  @override
+  String get settingsSearchHint => 'Поиск настроек…';
+
+  @override
+  String get sectionAbout => 'О программе';
+
+  @override
+  String get sectionAboutDesc => 'Версия приложения и информация о платформе.';
+
+  @override
+  String get emoteSizeLabel => 'Размер эмоутов';
+
+  @override
+  String get timestampFormatLabel => 'Формат времени';
+
+  @override
+  String get timestampOff => 'Выкл';
+
+  @override
+  String get timestamp12h => '12ч';
+
+  @override
+  String get showBadgesLabel => 'Показывать значки';
+
+  @override
+  String get showBadgesDesc =>
+      'Отображать значки стримера, модератора, VIP, подписки и 7TV';
+
+  @override
+  String get replyThreadsLabel => 'Показывать ветки ответов';
+
+  @override
+  String get replyThreadsDesc =>
+      'Отображать цитату исходного сообщения над ответами';
+
+  @override
+  String get mentionSoundLabel => 'Звук упоминаний';
+
+  @override
+  String get mentionSoundDesc =>
+      'Воспроизводить системный звук при упоминании вас в чате';
+
+  @override
+  String get deletedMessagesLabel => 'Удалённые сообщения';
+
+  @override
+  String get deletedStrikeThrough => 'Зачёркивать';
+
+  @override
+  String get deletedHide => 'Скрывать';
+
+  @override
+  String get messageLimitLabel => 'Лимит сообщений на вкладку';
 }

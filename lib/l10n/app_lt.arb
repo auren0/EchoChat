@@ -209,5 +209,22 @@
   "filtersExportedClipboard": "Filtrų JSON nukopijuotas į iškarpinę.",
   "filtersImportedSuccess": "Filtrai sėkmingai importuoti.",
   "filtersImportError": "Neteisingas JSON",
-  "filtersOpenTwitchChannelFirst": "Pirmiausia atidarykite Twitch kanalo skirtuką."
+  "filtersOpenTwitchChannelFirst": "Pirmiausia atidarykite Twitch kanalo skirtuką.",
+  "settingsSearchHint": "Ieškoti nustatymų…",
+  "sectionAbout": "Apie",
+  "sectionAboutDesc": "Programos versija ir platformos informacija.",
+  "emoteSizeLabel": "Emocijų dydis",
+  "timestampFormatLabel": "Laiko formatas",
+  "timestampOff": "Išjungta",
+  "timestamp12h": "12 val.",
+  "showBadgesLabel": "Rodyti ženklelius",
+  "showBadgesDesc": "Rodyti kūrėjo, moderatoriaus, VIP, prenumeratoriaus ir 7TV ženklelius",
+  "replyThreadsLabel": "Rodyti atsakymų gijas",
+  "replyThreadsDesc": "Rodyti pradinės žinutės kontekstą virš atsakymų",
+  "mentionSoundLabel": "Paminėjimo garsas",
+  "mentionSoundDesc": "Groti subtilų įspėjimo garsą, kai kas nors jus pamini",
+  "deletedMessagesLabel": "Ištrintos žinutės",
+  "deletedStrikeThrough": "Perbraukti",
+  "deletedHide": "Slėpti",
+  "messageLimitLabel": "Žinučių istorijos riba skirtukui"
 }

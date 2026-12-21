@@ -209,5 +209,22 @@
   "filtersExportedClipboard": "JSON фільтрів скопійовано в буфер.",
   "filtersImportedSuccess": "Фільтри успішно імпортовано.",
   "filtersImportError": "Невірний JSON",
-  "filtersOpenTwitchChannelFirst": "Спочатку відкрийте вкладку каналу Twitch."
+  "filtersOpenTwitchChannelFirst": "Спочатку відкрийте вкладку каналу Twitch.",
+  "settingsSearchHint": "Пошук налаштувань…",
+  "sectionAbout": "Про програму",
+  "sectionAboutDesc": "Версія застосунку та інформація про платформу.",
+  "emoteSizeLabel": "Розмір емоутів",
+  "timestampFormatLabel": "Формат часу",
+  "timestampOff": "Вимк",
+  "timestamp12h": "12г",
+  "showBadgesLabel": "Показувати значки",
+  "showBadgesDesc": "Відображати значки стримера, модератора, VIP, підписки та 7TV",
+  "replyThreadsLabel": "Показувати гілки відповідей",
+  "replyThreadsDesc": "Відображати контекст початкового повідомлення над відповідями",
+  "mentionSoundLabel": "Звук згадок",
+  "mentionSoundDesc": "Відтворювати системний звук, коли вас згадують у чаті",
+  "deletedMessagesLabel": "Видалені повідомлення",
+  "deletedStrikeThrough": "Закреслювати",
+  "deletedHide": "Приховувати",
+  "messageLimitLabel": "Ліміт повідомлень на вкладку"
 }

@@ -21,6 +21,7 @@ import 'package:echochat/chat/widgets/chat_message_row.dart';
 import 'package:echochat/chat/widgets/chat_search_bar.dart';
 import 'package:echochat/chat/widgets/pinned_message_bar.dart';
 import 'package:echochat/chat/widgets/quick_switcher_dialog.dart';
+import 'package:echochat/chat/widgets/settings_dialog.dart';
 import 'package:echochat/core/emote_engine/emote_cache.dart';
 import 'package:echochat/core/emote_engine/shared_emote_clock.dart';
 import 'package:echochat/core/storage/app_storage.dart';
@@ -28,6 +29,7 @@ import 'package:echochat/l10n/l10n.dart';
 import 'package:echochat/theme/echochat_theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -795,6 +797,71 @@ void main() {
       }
       sw.stop();
       expect(sw.elapsedMilliseconds, lessThan(400));
+    });
+  });
+
+  group('Task 7: Restructured 7-Page Settings', () {
+    test('AppSettings persists emoteScale, timestampFormat, badges, limit, replyThreads & mentionSound', () {
+      const s = AppSettings(
+        emoteScale: 1.25,
+        timestampFormat: TimestampFormat.hhmmss,
+        showBadges: false,
+        messageLimit: 10000,
+        deletedMessageMode: DeletedMessageMode.hide,
+        showReplyThreads: false,
+        mentionSoundEnabled: false,
+      );
+      final rt = AppSettings.fromJson(s.toJson());
+      expect(rt.emoteScale, 1.25);
+      expect(rt.timestampFormat, TimestampFormat.hhmmss);
+      expect(rt.showBadges, isFalse);
+      expect(rt.messageLimit, 10000);
+      expect(rt.deletedMessageMode, DeletedMessageMode.hide);
+      expect(rt.showReplyThreads, isFalse);
+      expect(rt.mentionSoundEnabled, isFalse);
+    });
+
+    testWidgets('SettingsDialog navigates all 7 pages and obeys CLAUDE.md ListTile rules', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1000, 760));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            emoteRegistryProvider.overrideWith((ref) {
+              final reg = EmoteRegistry(enableNetwork: false);
+              ref.onDispose(reg.dispose);
+              return reg;
+            }),
+          ],
+          child: MaterialApp(
+            theme: EchoChatTheme.build(brightness: Brightness.dark),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const Scaffold(body: SettingsDialog()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      for (final pageTitle in <String>[
+        'Appearance',
+        'Chat',
+        'Moderation',
+        'Filters & Banwords',
+        'Hotkeys',
+        'About',
+        'Account',
+      ]) {
+        await tester.tap(find.text(pageTitle).first);
+        await tester.pumpAndSettle();
+        for (final tile in tester.widgetList<ListTile>(find.byType(ListTile))) {
+          expect(tile.contentPadding, isNot(EdgeInsets.zero));
+          expect(tile.shape, isA<RoundedRectangleBorder>());
+        }
+      }
     });
   });
 }

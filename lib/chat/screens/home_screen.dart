@@ -474,9 +474,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     emoteCache: emoteCache,
                                     emoteClock: emoteClock,
                                     fontSize: settings.fontSize,
+                                    emoteScale: settings.emoteScale,
                                     showTimestamps: settings.showTimestamps,
+                                    timestampFormat: settings.timestampFormat,
                                     alternatingRows: settings.alternatingRows,
                                     pauseOnHover: settings.pauseOnHover,
+                                    showBadges: settings.showBadges,
+                                    showReplyThreads: settings.showReplyThreads,
                                     showModButtons: settings.showModButtons,
                                     modButtons: modButtons,
                                     deletedMessageMode:

@@ -706,4 +706,58 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get filtersOpenTwitchChannelFirst =>
       'Pirmiausia atidarykite Twitch kanalo skirtuką.';
+
+  @override
+  String get settingsSearchHint => 'Ieškoti nustatymų…';
+
+  @override
+  String get sectionAbout => 'Apie';
+
+  @override
+  String get sectionAboutDesc => 'Programos versija ir platformos informacija.';
+
+  @override
+  String get emoteSizeLabel => 'Emocijų dydis';
+
+  @override
+  String get timestampFormatLabel => 'Laiko formatas';
+
+  @override
+  String get timestampOff => 'Išjungta';
+
+  @override
+  String get timestamp12h => '12 val.';
+
+  @override
+  String get showBadgesLabel => 'Rodyti ženklelius';
+
+  @override
+  String get showBadgesDesc =>
+      'Rodyti kūrėjo, moderatoriaus, VIP, prenumeratoriaus ir 7TV ženklelius';
+
+  @override
+  String get replyThreadsLabel => 'Rodyti atsakymų gijas';
+
+  @override
+  String get replyThreadsDesc =>
+      'Rodyti pradinės žinutės kontekstą virš atsakymų';
+
+  @override
+  String get mentionSoundLabel => 'Paminėjimo garsas';
+
+  @override
+  String get mentionSoundDesc =>
+      'Groti subtilų įspėjimo garsą, kai kas nors jus pamini';
+
+  @override
+  String get deletedMessagesLabel => 'Ištrintos žinutės';
+
+  @override
+  String get deletedStrikeThrough => 'Perbraukti';
+
+  @override
+  String get deletedHide => 'Slėpti';
+
+  @override
+  String get messageLimitLabel => 'Žinučių istorijos riba skirtukui';
 }
