@@ -22,6 +22,15 @@ class MessageBuffer extends ChangeNotifier {
 
   final List<ChatMessage?> _ring;
   int _totalAdded = 0; // Monotonically increasing write cursor.
+  int _preloadWatermark = 0; // Indices below this were bulk-preloaded (skip entrance anim).
+
+  // Compact 1-second sliding window (circular buffer of timestamps in ms) for
+  // O(1) burst detection (> 15 msg/s disables per-message entrance animations).
+  static const int _rateWindowCap = 32;
+  final List<int> _recentArrivalMs = List<int>.filled(_rateWindowCap, 0);
+  int _rateHead = 0;
+  int _rateCount = 0;
+  bool _highVelocityBurst = false;
 
   final List<ChatMessage> _pending = <ChatMessage>[];
   Timer? _flushTimer;
@@ -34,6 +43,12 @@ class MessageBuffer extends ChangeNotifier {
 
   bool get isPaused => _paused;
   int get totalAdded => _totalAdded;
+  int get preloadWatermark => _preloadWatermark;
+
+  /// True when recent live ingestion exceeds ~15 messages/second.
+  /// ChatView uses this to automatically skip per-message entrance animations
+  /// so high-traffic streams and benchmarks stay locked at 60fps.
+  bool get isHighVelocityBurst => _highVelocityBurst;
 
   /// Number of messages currently exposed to the chat list.
   int get visibleLength {
@@ -82,6 +97,7 @@ class MessageBuffer extends ChangeNotifier {
       _totalAdded++;
       added++;
     }
+    _preloadWatermark = _totalAdded;
     if (added == 0 || _disposed) return;
     if (_paused) {
       unreadCount.value += added;
@@ -114,11 +130,16 @@ class MessageBuffer extends ChangeNotifier {
     if (_disposed || _pending.isEmpty) return;
 
     final count = _pending.length;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
     for (var i = 0; i < count; i++) {
       _ring[_totalAdded % capacity] = _pending[i];
       _totalAdded++;
+      _recentArrivalMs[_rateHead] = nowMs;
+      _rateHead = (_rateHead + 1) % _rateWindowCap;
+      if (_rateCount < _rateWindowCap) _rateCount++;
     }
     _pending.clear();
+    _updateBurstFlag(nowMs);
 
     if (_paused) {
       // Keep frozen window within the ring buffer if huge bursts wrap around.
@@ -181,11 +202,24 @@ class MessageBuffer extends ChangeNotifier {
     if (changed && !_disposed) notifyListeners();
   }
 
+  void _updateBurstFlag(int nowMs) {
+    final cutoff = nowMs - 1000;
+    var recent = 0;
+    for (var i = 0; i < _rateCount; i++) {
+      if (_recentArrivalMs[i] >= cutoff) recent++;
+    }
+    _highVelocityBurst = recent > 15;
+  }
+
   void clearAll() {
     _pending.clear();
     _ring.fillRange(0, capacity, null);
     _totalAdded = 0;
+    _preloadWatermark = 0;
     _frozenTotalAdded = 0;
+    _rateHead = 0;
+    _rateCount = 0;
+    _highVelocityBurst = false;
     unreadCount.value = 0;
     if (!_disposed) notifyListeners();
   }

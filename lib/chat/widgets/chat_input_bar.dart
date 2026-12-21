@@ -225,117 +225,143 @@ class _ChatInputBarState extends State<ChatInputBar> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          // Live autocomplete strip
-          if (_suggestions.isNotEmpty)
-            Container(
-              margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: 0.4),
-                ),
-              ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: <Widget>[
-                    for (var i = 0; i < _suggestions.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 4),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () => _applySuggestion(_suggestions[i]),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: i == _selectedSuggestion
-                                  ? scheme.primaryContainer
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                if (_suggestions[i].emote != null) ...<Widget>[
-                                  CachedEmoteWidget(
-                                    url: _suggestions[i].emote!.url,
-                                    cacheKey: _suggestions[i].emote!.cacheKey,
-                                    fallbackCode: _suggestions[i].emote!.code,
-                                    cache: widget.emoteCache,
-                                    clock: widget.emoteClock,
-                                    height: 20,
+          // Live autocomplete strip (animated expand/collapse)
+          AnimatedSize(
+            duration: ripple.motionFast,
+            curve: ripple.motionCurve,
+            alignment: Alignment.bottomCenter,
+            child: _suggestions.isNotEmpty
+                ? Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: scheme.outlineVariant.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: <Widget>[
+                          for (var i = 0; i < _suggestions.length; i++)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => _applySuggestion(_suggestions[i]),
+                                child: AnimatedContainer(
+                                  duration: ripple.motionFast,
+                                  curve: ripple.motionCurve,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
                                   ),
-                                  const SizedBox(width: 6),
-                                ],
-                                Text(
-                                  _suggestions[i].insertText,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                                  decoration: BoxDecoration(
                                     color: i == _selectedSuggestion
-                                        ? scheme.onPrimaryContainer
-                                        : scheme.onSurface,
+                                        ? scheme.primaryContainer
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      if (_suggestions[i].emote != null) ...<Widget>[
+                                        CachedEmoteWidget(
+                                          url: _suggestions[i].emote!.url,
+                                          cacheKey:
+                                              _suggestions[i].emote!.cacheKey,
+                                          fallbackCode:
+                                              _suggestions[i].emote!.code,
+                                          cache: widget.emoteCache,
+                                          clock: widget.emoteClock,
+                                          height: 20,
+                                        ),
+                                        const SizedBox(width: 6),
+                                      ],
+                                      Text(
+                                        _suggestions[i].insertText,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: i == _selectedSuggestion
+                                              ? scheme.onPrimaryContainer
+                                              : scheme.onSurface,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ],
+                              ),
+                            ),
+                          Text(
+                            l10n.tabToComplete,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          // Reply banner (animated expand/collapse)
+          AnimatedSize(
+            duration: ripple.motionFast,
+            curve: ripple.motionCurve,
+            alignment: Alignment.bottomCenter,
+            child: widget.replyingTo != null
+                ? Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(
+                          Icons.reply_rounded,
+                          size: 15,
+                          color: scheme.onSecondaryContainer,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            l10n.replyingTo(
+                              widget.replyingTo!.displayName,
+                              widget.replyingTo!.rawText,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.onSecondaryContainer,
                             ),
                           ),
                         ),
-                      ),
-                    Text(
-                      l10n.tabToComplete,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: scheme.onSurfaceVariant,
-                      ),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(6),
+                          onTap: widget.onCancelReply,
+                          child: const Padding(
+                            padding: EdgeInsets.all(2),
+                            child: Icon(Icons.close_rounded, size: 15),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-            ),
-          // Reply banner
-          if (widget.replyingTo != null)
-            Container(
-              margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: scheme.secondaryContainer.withValues(alpha: 0.55),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: <Widget>[
-                  Icon(
-                    Icons.reply_rounded,
-                    size: 15,
-                    color: scheme.onSecondaryContainer,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      l10n.replyingTo(
-                        widget.replyingTo!.displayName,
-                        widget.replyingTo!.rawText,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: scheme.onSecondaryContainer,
-                      ),
-                    ),
-                  ),
-                  InkWell(
-                    onTap: widget.onCancelReply,
-                    child: const Icon(Icons.close_rounded, size: 15),
-                  ),
-                ],
-              ),
-            ),
+                  )
+                : const SizedBox.shrink(),
+          ),
           // Input row — uniform height, shape, and radius across field & buttons
           Row(
             children: <Widget>[

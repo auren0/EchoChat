@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/motion/ripple_motion.dart';
 import '../../l10n/l10n.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
@@ -32,7 +33,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   void _openUserCard(ChatMessage message, ChannelTabSession tab) {
     // ignore: unawaited_futures
-    showDialog<void>(
+    RippleMotion.showAnimatedDialog<void>(
       context: context,
       builder: (_) => UserCardDialog(message: message, tab: tab),
     );
@@ -45,7 +46,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _openAddChannel() async {
-    final result = await showDialog<AddChannelResult>(
+    final result = await RippleMotion.showAnimatedDialog<AddChannelResult>(
       context: context,
       builder: (_) => const AddChannelDialog(),
     );
@@ -56,7 +57,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _openSettings() async {
-    await showDialog<void>(
+    await RippleMotion.showAnimatedDialog<void>(
       context: context,
       builder: (_) => const SettingsDialog(),
     );
@@ -64,11 +65,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   void _openBenchmark() {
     // ignore: unawaited_futures
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const SpikeBenchmarkScreen(),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push(RippleMotion.pageRoute<void>((_) => const SpikeBenchmarkScreen()));
   }
 
   Future<void> _handleModAction(
@@ -220,25 +219,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 },
                               ),
                               Expanded(
-                                child: ChatView(
-                                  key: ValueKey<String>(activeTab.id),
-                                  buffer: activeTab.buffer,
-                                  emoteCache: emoteCache,
-                                  emoteClock: emoteClock,
-                                  fontSize: settings.fontSize,
-                                  showTimestamps: settings.showTimestamps,
-                                  alternatingRows: settings.alternatingRows,
-                                  pauseOnHover: settings.pauseOnHover,
-                                  showModButtons: settings.showModButtons,
-                                  modButtons: modButtons,
-                                  onUserTap: (msg) =>
-                                      _openUserCard(msg, activeTab),
-                                  onLinkTap: _openLink,
-                                  onModAction: (msg, btn) =>
-                                      _handleModAction(msg, btn, activeTab),
-                                  onReplyTap: (msg) => ref
-                                      .read(chatSessionProvider.notifier)
-                                      .setReplyingTo(msg),
+                                child: AnimatedSwitcher(
+                                  duration: RippleMotion.fast,
+                                  switchInCurve: RippleMotion.curve,
+                                  switchOutCurve: Curves.easeIn,
+                                  child: ChatView(
+                                    key: ValueKey<String>(activeTab.id),
+                                    buffer: activeTab.buffer,
+                                    emoteCache: emoteCache,
+                                    emoteClock: emoteClock,
+                                    fontSize: settings.fontSize,
+                                    showTimestamps: settings.showTimestamps,
+                                    alternatingRows: settings.alternatingRows,
+                                    pauseOnHover: settings.pauseOnHover,
+                                    showModButtons: settings.showModButtons,
+                                    modButtons: modButtons,
+                                    onUserTap: (msg) =>
+                                        _openUserCard(msg, activeTab),
+                                    onLinkTap: _openLink,
+                                    onModAction: (msg, btn) =>
+                                        _handleModAction(msg, btn, activeTab),
+                                    onReplyTap: (msg) => ref
+                                        .read(chatSessionProvider.notifier)
+                                        .setReplyingTo(msg),
+                                  ),
                                 ),
                               ),
                               PollPredictionBanner(
@@ -276,33 +280,63 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ),
                             ],
                           ),
-                          // Floating Emote Picker popover
-                          if (_showEmotePicker)
-                            Positioned(
-                              right: 12,
-                              bottom: 62,
-                              child: ListenableBuilder(
-                                listenable: registry,
-                                builder: (context, _) {
-                                  return EmotePicker(
-                                    channelEmotes: registry.channelEmotes(
-                                      activeTab.channel,
+                          // Floating Emote Picker popover with smooth open/close transition
+                          Positioned(
+                            right: 12,
+                            bottom: 62,
+                            child: AnimatedSwitcher(
+                              duration: RippleMotion.normal,
+                              reverseDuration: RippleMotion.fast,
+                              switchInCurve: RippleMotion.curve,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: (child, animation) {
+                                return FadeTransition(
+                                  opacity: animation,
+                                  child: ScaleTransition(
+                                    alignment: Alignment.bottomRight,
+                                    scale: Tween<double>(
+                                      begin: 0.93,
+                                      end: 1.0,
+                                    ).animate(animation),
+                                    child: child,
+                                  ),
+                                );
+                              },
+                              child: _showEmotePicker
+                                  ? ListenableBuilder(
+                                      key: const ValueKey<String>(
+                                        'emote-picker-open',
+                                      ),
+                                      listenable: registry,
+                                      builder: (context, _) {
+                                        return EmotePicker(
+                                          channelEmotes: registry.channelEmotes(
+                                            activeTab.channel,
+                                          ),
+                                          globalEmotes: registry.globalEmotes,
+                                          personalEmotes:
+                                              registry.selfPersonalEmotes,
+                                          favorites:
+                                              settings.favoriteEmotes.toSet(),
+                                          emoteCache: emoteCache,
+                                          emoteClock: emoteClock,
+                                          onSelectEmote: _insertEmote,
+                                          onToggleFavorite: (code) => ref
+                                              .read(settingsProvider.notifier)
+                                              .toggleFavoriteEmote(code),
+                                          onClose: () => setState(
+                                            () => _showEmotePicker = false,
+                                          ),
+                                        );
+                                      },
+                                    )
+                                  : const SizedBox.shrink(
+                                      key: ValueKey<String>(
+                                        'emote-picker-closed',
+                                      ),
                                     ),
-                                    globalEmotes: registry.globalEmotes,
-                                    personalEmotes: registry.selfPersonalEmotes,
-                                    favorites: settings.favoriteEmotes.toSet(),
-                                    emoteCache: emoteCache,
-                                    emoteClock: emoteClock,
-                                    onSelectEmote: _insertEmote,
-                                    onToggleFavorite: (code) => ref
-                                        .read(settingsProvider.notifier)
-                                        .toggleFavoriteEmote(code),
-                                    onClose: () =>
-                                        setState(() => _showEmotePicker = false),
-                                  );
-                                },
-                              ),
                             ),
+                          ),
                         ],
                       ),
               ),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../core/motion/ripple_motion.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/ripple_theme.dart';
 import '../models/chat_message.dart';
@@ -50,10 +51,12 @@ class _ChatViewState extends State<ChatView> {
   final ScrollController _scrollController = ScrollController();
   bool _hovered = false;
   bool _scrolledUp = false;
+  int _highestSeenAbsIdx = -1;
 
   @override
   void initState() {
     super.initState();
+    _highestSeenAbsIdx = widget.buffer.visibleCursor - 1;
     _scrollController.addListener(_onScroll);
   }
 
@@ -64,6 +67,7 @@ class _ChatViewState extends State<ChatView> {
       oldWidget.buffer.setPaused(false);
       _hovered = false;
       _scrolledUp = false;
+      _highestSeenAbsIdx = widget.buffer.visibleCursor - 1;
       if (_scrollController.hasClients) {
         _scrollController.jumpTo(0);
       }
@@ -89,11 +93,15 @@ class _ChatViewState extends State<ChatView> {
     _scrolledUp = false;
     widget.buffer.setPaused(false);
     if (_scrollController.hasClients && _scrollController.offset > 0) {
+      // Clamp very long jumps so the smooth ease-to-bottom stays crisp.
+      if (_scrollController.offset > 1400) {
+        _scrollController.jumpTo(1400);
+      }
       // ignore: unawaited_futures
       _scrollController.animateTo(
         0,
-        duration: context.rippleTheme.motionFast,
-        curve: context.rippleTheme.motionCurve,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
       );
     }
     setState(() {});
@@ -141,30 +149,40 @@ class _ChatViewState extends State<ChatView> {
                 );
               }
               final cursor = widget.buffer.visibleCursor;
-              return Scrollbar(
+              final burst = widget.buffer.isHighVelocityBurst;
+              final animateThreshold = _highestSeenAbsIdx;
+              if (cursor - 1 > _highestSeenAbsIdx) {
+                _highestSeenAbsIdx = cursor - 1;
+              }
+              return SmoothWheelScrollWrapper(
                 controller: _scrollController,
-                child: ListView.builder(
+                reverse: true,
+                child: Scrollbar(
                   controller: _scrollController,
-                  reverse: true,
-                  // Tight cacheExtent keeps off-screen emotes detached.
-                  scrollCacheExtent: const ScrollCacheExtent.pixels(120),
-                  addAutomaticKeepAlives: false,
-                  addSemanticIndexes: false,
-                  itemCount: count,
-                  findChildIndexCallback: (Key key) {
-                    if (key is ValueKey<int>) {
-                      final idx = cursor - 1 - key.value;
-                      if (idx >= 0 && idx < count) return idx;
-                    }
-                    return null;
-                  },
-                  itemBuilder: (context, index) {
-                    final absIdx = cursor - 1 - index;
-                    final msg = widget.buffer.messageAtReverseIndex(index);
-                    if (msg == null) return const SizedBox.shrink();
-                    return RepaintBoundary(
-                      key: ValueKey<int>(absIdx),
-                      child: _MemoizedChatRow(
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    reverse: true,
+                    // Tight cacheExtent keeps off-screen emotes detached.
+                    scrollCacheExtent: const ScrollCacheExtent.pixels(120),
+                    addAutomaticKeepAlives: false,
+                    addSemanticIndexes: false,
+                    itemCount: count,
+                    findChildIndexCallback: (Key key) {
+                      if (key is ValueKey<int>) {
+                        final idx = cursor - 1 - key.value;
+                        if (idx >= 0 && idx < count) return idx;
+                      }
+                      return null;
+                    },
+                    itemBuilder: (context, index) {
+                      final absIdx = cursor - 1 - index;
+                      final msg = widget.buffer.messageAtReverseIndex(index);
+                      if (msg == null) return const SizedBox.shrink();
+                      final shouldAnimateIn = !burst &&
+                          index < 4 &&
+                          absIdx > animateThreshold &&
+                          absIdx >= widget.buffer.preloadWatermark;
+                      final row = _MemoizedChatRow(
                         message: msg,
                         rowIndex: absIdx & 1,
                         emoteCache: widget.emoteCache,
@@ -178,14 +196,20 @@ class _ChatViewState extends State<ChatView> {
                         onLinkTap: widget.onLinkTap,
                         onModAction: widget.onModAction,
                         onReplyTap: widget.onReplyTap,
-                      ),
-                    );
-                  },
+                      );
+                      return RepaintBoundary(
+                        key: ValueKey<int>(absIdx),
+                        child: shouldAnimateIn
+                            ? _MessageEntrance(child: row)
+                            : row,
+                      );
+                    },
+                  ),
                 ),
               );
             },
           ),
-          // Pause / unread floating pill
+          // Pause / unread floating pill with slide + scale + fade
           Positioned(
             left: 0,
             right: 0,
@@ -197,39 +221,48 @@ class _ChatViewState extends State<ChatView> {
                 final show = isPaused && (unread > 0 || _scrolledUp || _hovered);
                 return IgnorePointer(
                   ignoring: !show,
-                  child: AnimatedOpacity(
-                    opacity: show ? 1.0 : 0.0,
-                    duration: ripple.motionFast,
+                  child: AnimatedSlide(
+                    offset: show ? Offset.zero : const Offset(0, 0.35),
+                    duration: ripple.motionNormal,
                     curve: ripple.motionCurve,
-                    child: Center(
-                      child: FilledButton.tonalIcon(
-                        onPressed: _resumeToBottom,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: scheme.primaryContainer.withValues(
-                            alpha: 0.94,
-                          ),
-                          foregroundColor: scheme.onPrimaryContainer,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          elevation: 3,
-                        ),
-                        icon: Icon(
-                          unread > 0
-                              ? Icons.arrow_downward_rounded
-                              : Icons.pause_circle_outline_rounded,
-                          size: 16,
-                        ),
-                        label: Text(
-                          unread > 0
-                              ? l10n.newMessagesCount(unread)
-                              : _scrolledUp
-                              ? l10n.scrollToBottom
-                              : l10n.chatPausedOnHover,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
+                    child: AnimatedScale(
+                      scale: show ? 1.0 : 0.92,
+                      duration: ripple.motionNormal,
+                      curve: ripple.motionCurve,
+                      child: AnimatedOpacity(
+                        opacity: show ? 1.0 : 0.0,
+                        duration: ripple.motionFast,
+                        curve: ripple.motionCurve,
+                        child: Center(
+                          child: FilledButton.tonalIcon(
+                            onPressed: _resumeToBottom,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: scheme.primaryContainer
+                                  .withValues(alpha: 0.95),
+                              foregroundColor: scheme.onPrimaryContainer,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              elevation: 3,
+                            ),
+                            icon: Icon(
+                              unread > 0
+                                  ? Icons.arrow_downward_rounded
+                                  : Icons.pause_circle_outline_rounded,
+                              size: 16,
+                            ),
+                            label: Text(
+                              unread > 0
+                                  ? l10n.newMessagesCount(unread)
+                                  : _scrolledUp
+                                  ? l10n.scrollToBottom
+                                  : l10n.chatPausedOnHover,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -322,6 +355,54 @@ class _MemoizedChatRowState extends State<_MemoizedChatRow> {
       onLinkTap: widget.onLinkTap,
       onModAction: widget.onModAction,
       onReplyTap: widget.onReplyTap,
+    );
+  }
+}
+
+/// Short, tasteful entrance animation (fade + 6px upward slide) played once for
+/// newly arrived messages when chat traffic is below the burst threshold (~15 msg/s).
+class _MessageEntrance extends StatefulWidget {
+  const _MessageEntrance({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_MessageEntrance> createState() => _MessageEntranceState();
+}
+
+class _MessageEntranceState extends State<_MessageEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 160),
+  );
+  late final Animation<double> _opacity = CurvedAnimation(
+    parent: _ctrl,
+    curve: Curves.easeOutCubic,
+  );
+  late final Animation<Offset> _slide = Tween<Offset>(
+    begin: const Offset(0, 0.14),
+    end: Offset.zero,
+  ).animate(_opacity);
+
+  @override
+  void initState() {
+    super.initState();
+    // ignore: unawaited_futures
+    _ctrl.forward();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(position: _slide, child: widget.child),
     );
   }
 }
