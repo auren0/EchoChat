@@ -9,6 +9,7 @@ import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
 import '../services/twitch_helix_service.dart';
+import 'echochat_text_field.dart';
 
 class _AutocompleteItem {
   const _AutocompleteItem.emote(this.emote) : username = null;
@@ -175,7 +176,14 @@ class _ChatInputBarState extends State<ChatInputBar> {
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-      return KeyEventResult.ignored;
+      if (event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+      if (!HardwareKeyboard.instance.isShiftPressed) {
+        _submit();
+        return KeyEventResult.handled;
+      }
+    }
+    return KeyEventResult.ignored;
     }
     if (_suggestions.isNotEmpty) {
       if (event.logicalKey == LogicalKeyboardKey.tab) {
@@ -199,6 +207,13 @@ class _ChatInputBarState extends State<ChatInputBar> {
       }
       if (event.logicalKey == LogicalKeyboardKey.escape) {
         setState(() => _suggestions = const <_AutocompleteItem>[]);
+        return KeyEventResult.handled;
+      }
+    }
+    if (event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+      if (!HardwareKeyboard.instance.isShiftPressed) {
+        _submit();
         return KeyEventResult.handled;
       }
     }
@@ -364,64 +379,66 @@ class _ChatInputBarState extends State<ChatInputBar> {
                   )
                 : const SizedBox.shrink(),
           ),
-          // Input row — uniform height, shape, and radius across field & buttons
+          // Input row — uniform 48px height, r=14, aligned centers; grows up to 4 lines
           Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: <Widget>[
               if (widget.channelPoints != null) ...<Widget>[
                 _ChannelPointsChip(
                   points: widget.channelPoints!,
                   onClaimBonus: widget.onClaimBonusPoints,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
               ],
               Expanded(
-                child: SizedBox(
-                  height: EchoChatSizing.controlHeight,
-                  child: Focus(
-                    onKeyEvent: _handleKey,
-                    child: TextField(
-                      controller: _ctrl,
-                      focusNode: _focusNode,
-                      enabled: canSend,
-                      maxLength: 500,
-                      onSubmitted: (_) => _submit(),
-                      style: const TextStyle(fontSize: 13.5),
-                      decoration: InputDecoration(
-                        counterText: '',
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 9,
-                        ),
-                        hintText: widget.platform == ChatPlatform.kick
-                            ? l10n.kickReadOnlyHint
-                            : canSend
-                            ? l10n.sendMessageHint(widget.channelName)
-                            : l10n.readOnlySignInHint(widget.channelName),
-                      ),
-                    ),
+                child: Focus(
+                  onKeyEvent: _handleKey,
+                  child: EchoChatTextField(
+                    controller: _ctrl,
+                    focusNode: _focusNode,
+                    enabled: canSend,
+                    maxLength: 500,
+                    maxLines: 4,
+                    textInputAction: TextInputAction.newline,
+                    hintText: widget.platform == ChatPlatform.kick
+                        ? l10n.kickReadOnlyHint
+                        : canSend
+                        ? l10n.sendMessageHint(widget.channelName)
+                        : l10n.readOnlySignInHint(widget.channelName),
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               IconButton.filledTonal(
                 onPressed: widget.onToggleEmotePicker,
                 tooltip: l10n.emotePickerTooltip,
-                style: EchoChatSizing.rowIconButtonStyle(),
-                icon: const Icon(Icons.emoji_emotions_outlined, size: 19),
+                style: EchoChatSizing.rowIconButtonStyle(
+                  size: EchoChatSizing.inputHeight,
+                  radius: EchoChatSizing.inputRadius,
+                ),
+                icon: const Icon(Icons.emoji_emotions_outlined, size: 20),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               if (canSend)
                 FilledButton.icon(
                   onPressed: _submit,
-                  style: EchoChatSizing.rowButtonStyle(),
-                  icon: const Icon(Icons.send_rounded, size: 16),
+                  style: EchoChatSizing.rowButtonStyle(
+                    height: EchoChatSizing.inputHeight,
+                    radius: EchoChatSizing.inputRadius,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                  ),
+                  icon: const Icon(Icons.send_rounded, size: 17),
                   label: Text(l10n.send),
                 )
               else if (widget.platform == ChatPlatform.twitch)
                 FilledButton.tonalIcon(
                   onPressed: widget.onRequestSignIn,
-                  style: EchoChatSizing.rowButtonStyle(),
-                  icon: const Icon(Icons.login_rounded, size: 16),
+                  style: EchoChatSizing.rowButtonStyle(
+                    height: EchoChatSizing.inputHeight,
+                    radius: EchoChatSizing.inputRadius,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                  ),
+                  icon: const Icon(Icons.login_rounded, size: 17),
                   label: Text(l10n.signIn),
                 ),
             ],
@@ -450,16 +467,16 @@ class _ChannelPointsChip extends StatelessWidget {
           ? l10n.claimBonusTooltip
           : l10n.channelPointsTooltip,
       child: InkWell(
-        borderRadius: BorderRadius.circular(EchoChatSizing.controlRadius),
+        borderRadius: BorderRadius.circular(EchoChatSizing.inputRadius),
         onTap: points.hasBonusChest ? onClaimBonus : null,
         child: Container(
-          height: EchoChatSizing.controlHeight,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          height: EchoChatSizing.inputHeight,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: points.hasBonusChest
                 ? const Color(0xFF22C55E).withValues(alpha: 0.2)
                 : scheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(EchoChatSizing.controlRadius),
+            borderRadius: BorderRadius.circular(EchoChatSizing.inputRadius),
             border: Border.all(
               color: points.hasBonusChest
                   ? const Color(0xFF22C55E).withValues(alpha: 0.65)

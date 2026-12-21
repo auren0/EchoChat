@@ -55,7 +55,7 @@ class EchoChatTextField extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final ext = context.echoChatTheme;
 
-    const textStyle = TextStyle(fontSize: 13.5, height: 1.35);
+    const textStyle = TextStyle(fontSize: 13.5, height: 20.0 / 13.5);
     final hintStyle = textStyle.copyWith(
       color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
     );
@@ -83,10 +83,11 @@ class EchoChatTextField extends StatelessWidget {
       fillColor: ext.inputSurface,
       hintText: hintText,
       hintStyle: hintStyle,
+      hintMaxLines: 1,
       counterText: '',
       floatingLabelBehavior: FloatingLabelBehavior.never,
-      isDense: false,
-      isCollapsed: false,
+      isDense: true,
+      isCollapsed: true,
       alignLabelWithHint: !_isSingleLine,
       constraints: _isSingleLine
           ? const BoxConstraints(
@@ -97,8 +98,8 @@ class EchoChatTextField extends StatelessWidget {
       contentPadding: EdgeInsets.only(
         left: prefixIcon != null ? 0 : 14,
         right: suffixIcon != null ? 0 : 14,
-        top: 13,
-        bottom: 13,
+        top: 14,
+        bottom: 14,
       ),
       prefixIcon: prefixIcon == null
           ? null

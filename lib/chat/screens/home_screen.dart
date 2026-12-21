@@ -283,7 +283,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           // Floating Emote Picker popover with smooth open/close transition
                           Positioned(
                             right: 12,
-                            bottom: 62,
+                            bottom: 72,
                             child: AnimatedSwitcher(
                               duration: EchoChatMotion.normal,
                               reverseDuration: EchoChatMotion.fast,

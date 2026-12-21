@@ -115,10 +115,24 @@ void main() {
       ),
     );
 
+    final fieldRect = tester.getRect(find.byType(TextField));
     final emojiRect = tester.getRect(find.byType(IconButton));
     final sendRect = tester.getRect(find.widgetWithText(FilledButton, 'Send'));
-    expect(emojiRect.height, EchoChatSizing.controlHeight);
-    expect(sendRect.height, EchoChatSizing.controlHeight);
+    expect(fieldRect.height, EchoChatSizing.inputHeight);
+    expect(emojiRect.height, EchoChatSizing.inputHeight);
+    expect(sendRect.height, EchoChatSizing.inputHeight);
+    expect(fieldRect.center.dy, closeTo(emojiRect.center.dy, 0.5));
+    expect(emojiRect.center.dy, closeTo(sendRect.center.dy, 0.5));
+
+    // Growing to multi-line keeps buttons bottom-aligned.
+    await tester.enterText(find.byType(TextField), 'line1\nline2\nline3');
+    await tester.pump();
+    final grownFieldRect = tester.getRect(find.byType(TextField));
+    final grownSendRect = tester.getRect(
+      find.widgetWithText(FilledButton, 'Send'),
+    );
+    expect(grownFieldRect.height, greaterThan(EchoChatSizing.inputHeight));
+    expect(grownFieldRect.bottom, closeTo(grownSendRect.bottom, 0.5));
   });
 
   testWidgets('ChannelHeader renders live status, viewers, title and category', (
