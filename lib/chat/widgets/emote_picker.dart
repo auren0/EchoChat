@@ -1,4 +1,5 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/emote_engine/animated_emote_widget.dart';
@@ -43,14 +44,91 @@ enum _PickerTab { favorites, channel, personal, sevenTv, bttv, ffz, twitch }
 
 class _EmotePickerState extends State<EmotePicker> {
   final TextEditingController _searchCtrl = TextEditingController();
+  final ScrollController _chipScrollCtrl = ScrollController();
+  final Map<_PickerTab, GlobalKey> _chipKeys = <_PickerTab, GlobalKey>{
+    for (final tab in _PickerTab.values) tab: GlobalKey(),
+  };
   _PickerTab _tab = _PickerTab.channel;
   String _query = '';
   ChatEmote? _hovered;
+  bool _canScrollLeft = false;
+  bool _canScrollRight = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _chipScrollCtrl.addListener(_updateChipScrollHints);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _updateChipScrollHints();
+    });
+  }
 
   @override
   void dispose() {
+    _chipScrollCtrl
+      ..removeListener(_updateChipScrollHints)
+      ..dispose();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void _updateChipScrollHints() {
+    if (!_chipScrollCtrl.hasClients) return;
+    final pos = _chipScrollCtrl.position;
+    final left = pos.pixels > 1.0;
+    final right = pos.pixels < pos.maxScrollExtent - 1.0;
+    if (left != _canScrollLeft || right != _canScrollRight) {
+      setState(() {
+        _canScrollLeft = left;
+        _canScrollRight = right;
+      });
+    }
+  }
+
+  void _onChipWheel(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    if (!_chipScrollCtrl.hasClients) return;
+    final pos = _chipScrollCtrl.position;
+    if (pos.maxScrollExtent <= pos.minScrollExtent) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (e) {
+      if (!mounted || !_chipScrollCtrl.hasClients) return;
+      final scroll = e as PointerScrollEvent;
+      final delta = scroll.scrollDelta.dx.abs() > scroll.scrollDelta.dy.abs()
+          ? scroll.scrollDelta.dx
+          : scroll.scrollDelta.dy;
+      final next = (_chipScrollCtrl.offset + delta).clamp(
+        pos.minScrollExtent,
+        pos.maxScrollExtent,
+      );
+      _chipScrollCtrl.jumpTo(next);
+    });
+  }
+
+  void _scrollChipsBy(double delta) {
+    if (!_chipScrollCtrl.hasClients) return;
+    final pos = _chipScrollCtrl.position;
+    final target = (_chipScrollCtrl.offset + delta).clamp(
+      pos.minScrollExtent,
+      pos.maxScrollExtent,
+    );
+    // ignore: unawaited_futures
+    _chipScrollCtrl.animateTo(
+      target,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _scrollTabIntoView(_PickerTab tab) {
+    final ctx = _chipKeys[tab]?.currentContext;
+    if (ctx == null) return;
+    // ignore: unawaited_futures
+    Scrollable.ensureVisible(
+      ctx,
+      alignment: 0.5,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   List<ChatEmote> _filteredEmotes() {
@@ -151,21 +229,157 @@ class _EmotePickerState extends State<EmotePicker> {
                 ],
               ),
             ),
-            // Category chips
+            // Horizontally scrollable category chips (wheel + drag + edge fades/arrows)
             SizedBox(
-              height: 32,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                children: <Widget>[
-                  _tabChip(_PickerTab.favorites, l10n.pickerFav),
-                  _tabChip(_PickerTab.channel, l10n.pickerChannel),
-                  _tabChip(_PickerTab.personal, l10n.pickerPersonal),
-                  _tabChip(_PickerTab.sevenTv, '7TV'),
-                  _tabChip(_PickerTab.bttv, 'BTTV'),
-                  _tabChip(_PickerTab.ffz, 'FFZ'),
-                  _tabChip(_PickerTab.twitch, 'Twitch'),
-                ],
+              height: 34,
+              child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: (_) {
+                  _updateChipScrollHints();
+                  return false;
+                },
+                child: Listener(
+                  onPointerSignal: _onChipWheel,
+                  child: Stack(
+                    children: <Widget>[
+                      ScrollConfiguration(
+                        behavior: ScrollConfiguration.of(context).copyWith(
+                          scrollbars: false,
+                          dragDevices: const <PointerDeviceKind>{
+                            PointerDeviceKind.touch,
+                            PointerDeviceKind.mouse,
+                            PointerDeviceKind.trackpad,
+                            PointerDeviceKind.stylus,
+                            PointerDeviceKind.invertedStylus,
+                            PointerDeviceKind.unknown,
+                          },
+                        ),
+                        child: SingleChildScrollView(
+                          key: const ValueKey<String>('emote-chips-scroll'),
+                          controller: _chipScrollCtrl,
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: Row(
+                            children: <Widget>[
+                              _tabChip(_PickerTab.favorites, l10n.pickerFav),
+                              _tabChip(_PickerTab.channel, l10n.pickerChannel),
+                              _tabChip(_PickerTab.personal, l10n.pickerPersonal),
+                              _tabChip(_PickerTab.sevenTv, '7TV'),
+                              _tabChip(_PickerTab.bttv, 'BTTV'),
+                              _tabChip(_PickerTab.ffz, 'FFZ'),
+                              _tabChip(_PickerTab.twitch, 'Twitch'),
+                            ],
+                          ),
+                        ),
+                      ),
+                      // Left fade + arrow button
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        child: AnimatedOpacity(
+                          opacity: _canScrollLeft ? 1.0 : 0.0,
+                          duration: const Duration(milliseconds: 140),
+                          curve: Curves.easeOutCubic,
+                          child: SizedBox(
+                            width: 34,
+                            child: Stack(
+                              alignment: Alignment.centerLeft,
+                              children: <Widget>[
+                                IgnorePointer(
+                                  child: Container(
+                                    width: 34,
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: <Color>[
+                                          scheme.surfaceContainerHigh,
+                                          scheme.surfaceContainerHigh
+                                              .withValues(alpha: 0.85),
+                                          scheme.surfaceContainerHigh
+                                              .withValues(alpha: 0.0),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                IgnorePointer(
+                                  ignoring: !_canScrollLeft,
+                                  child: IconButton(
+                                    key: const ValueKey<String>(
+                                      'emote-chips-scroll-left',
+                                    ),
+                                    onPressed: () => _scrollChipsBy(-160),
+                                    style: EchoChatSizing.rowIconButtonStyle(
+                                      size: 26,
+                                      radius: 7,
+                                    ),
+                                    icon: const Icon(
+                                      FluentIcons.chevron_left_20_regular,
+                                      size: 16,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      // Right fade + arrow button
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        bottom: 0,
+                        child: AnimatedOpacity(
+                          opacity: _canScrollRight ? 1.0 : 0.0,
+                          duration: const Duration(milliseconds: 140),
+                          curve: Curves.easeOutCubic,
+                          child: SizedBox(
+                            width: 34,
+                            child: Stack(
+                              alignment: Alignment.centerRight,
+                              children: <Widget>[
+                                IgnorePointer(
+                                  child: Container(
+                                    width: 34,
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.centerRight,
+                                        end: Alignment.centerLeft,
+                                        colors: <Color>[
+                                          scheme.surfaceContainerHigh,
+                                          scheme.surfaceContainerHigh
+                                              .withValues(alpha: 0.85),
+                                          scheme.surfaceContainerHigh
+                                              .withValues(alpha: 0.0),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                IgnorePointer(
+                                  ignoring: !_canScrollRight,
+                                  child: IconButton(
+                                    key: const ValueKey<String>(
+                                      'emote-chips-scroll-right',
+                                    ),
+                                    onPressed: () => _scrollChipsBy(160),
+                                    style: EchoChatSizing.rowIconButtonStyle(
+                                      size: 26,
+                                      radius: 7,
+                                    ),
+                                    icon: const Icon(
+                                      FluentIcons.chevron_right_20_regular,
+                                      size: 16,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 6),
@@ -298,6 +512,7 @@ class _EmotePickerState extends State<EmotePicker> {
   Widget _tabChip(_PickerTab tab, String label) {
     final selected = _query.isEmpty && _tab == tab;
     return Padding(
+      key: _chipKeys[tab],
       padding: const EdgeInsets.only(right: 6),
       child: ChoiceChip(
         label: Text(label, style: const TextStyle(fontSize: 11.5)),
@@ -309,6 +524,9 @@ class _EmotePickerState extends State<EmotePicker> {
           setState(() {
             _query = '';
             _tab = tab;
+          });
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _scrollTabIntoView(tab);
           });
         },
       ),
