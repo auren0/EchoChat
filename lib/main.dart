@@ -2,8 +2,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'chat/spike/spike_benchmark_screen.dart';
 
-void main() {
+void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ProviderScope(child: RippleApp()));
+  String? profileBenchOut;
+  for (var i = 0; i < args.length; i++) {
+    if (args[i] == '--profile-bench' && i + 1 < args.length) {
+      profileBenchOut = args[i + 1];
+    }
+  }
+  final isSpike = args.contains('--spike') || profileBenchOut != null;
+  runApp(
+    ProviderScope(
+      child: RippleApp(
+        home: isSpike
+            ? SpikeBenchmarkScreen(profileBenchOutputPath: profileBenchOut)
+            : null,
+      ),
+    ),
+  );
 }

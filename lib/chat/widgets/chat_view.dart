@@ -1,0 +1,325 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/emote_engine/emote_cache.dart';
+import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../theme/ripple_theme.dart';
+import '../models/chat_message.dart';
+import '../state/message_buffer.dart';
+import 'chat_message_row.dart';
+
+/// High-performance chat list supporting 5000+ messages, 100+ msg/s,
+/// pause-on-hover, scroll-up pause, and a floating "New messages" pill.
+class ChatView extends StatefulWidget {
+  const ChatView({
+    super.key,
+    required this.buffer,
+    required this.emoteCache,
+    required this.emoteClock,
+    this.fontSize = 13.5,
+    this.showTimestamps = true,
+    this.alternatingRows = true,
+    this.pauseOnHover = true,
+    this.showModButtons = false,
+    this.modButtons = const <ModActionButton>[],
+    this.onUserTap,
+    this.onLinkTap,
+    this.onModAction,
+    this.onReplyTap,
+  });
+
+  final MessageBuffer buffer;
+  final EmoteCache emoteCache;
+  final SharedEmoteClock emoteClock;
+  final double fontSize;
+  final bool showTimestamps;
+  final bool alternatingRows;
+  final bool pauseOnHover;
+  final bool showModButtons;
+  final List<ModActionButton> modButtons;
+  final UserTapCallback? onUserTap;
+  final LinkTapCallback? onLinkTap;
+  final ModActionCallback? onModAction;
+  final ReplyTapCallback? onReplyTap;
+
+  @override
+  State<ChatView> createState() => _ChatViewState();
+}
+
+class _ChatViewState extends State<ChatView> {
+  final ScrollController _scrollController = ScrollController();
+  bool _hovered = false;
+  bool _scrolledUp = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void didUpdateWidget(ChatView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.buffer, widget.buffer)) {
+      oldWidget.buffer.setPaused(false);
+      _hovered = false;
+      _scrolledUp = false;
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+    }
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final up = _scrollController.offset > 24.0;
+    if (up != _scrolledUp) {
+      setState(() => _scrolledUp = up);
+      _syncPaused();
+    }
+  }
+
+  void _syncPaused() {
+    final shouldPause = _scrolledUp || (widget.pauseOnHover && _hovered);
+    widget.buffer.setPaused(shouldPause);
+  }
+
+  void _resumeToBottom() {
+    _hovered = false;
+    _scrolledUp = false;
+    widget.buffer.setPaused(false);
+    if (_scrollController.hasClients && _scrollController.offset > 0) {
+      // ignore: unawaited_futures
+      _scrollController.animateTo(
+        0,
+        duration: context.rippleTheme.motionFast,
+        curve: context.rippleTheme.motionCurve,
+      );
+    }
+    setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ripple = context.rippleTheme;
+
+    return MouseRegion(
+      onEnter: (_) {
+        if (!widget.pauseOnHover) return;
+        _hovered = true;
+        _syncPaused();
+        setState(() {});
+      },
+      onExit: (_) {
+        if (!_hovered) return;
+        _hovered = false;
+        _syncPaused();
+        setState(() {});
+      },
+      child: Stack(
+        children: <Widget>[
+          ListenableBuilder(
+            listenable: widget.buffer,
+            builder: (context, _) {
+              final count = widget.buffer.visibleLength;
+              if (count == 0) {
+                return Center(
+                  child: Text(
+                    'Waiting for messages…',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                );
+              }
+              final cursor = widget.buffer.visibleCursor;
+              return Scrollbar(
+                controller: _scrollController,
+                child: ListView.builder(
+                  controller: _scrollController,
+                  reverse: true,
+                  // Tight cacheExtent keeps off-screen emotes detached.
+                  scrollCacheExtent: const ScrollCacheExtent.pixels(120),
+                  addAutomaticKeepAlives: false,
+                  addSemanticIndexes: false,
+                  itemCount: count,
+                  findChildIndexCallback: (Key key) {
+                    if (key is ValueKey<int>) {
+                      final idx = cursor - 1 - key.value;
+                      if (idx >= 0 && idx < count) return idx;
+                    }
+                    return null;
+                  },
+                  itemBuilder: (context, index) {
+                    final absIdx = cursor - 1 - index;
+                    final msg = widget.buffer.messageAtReverseIndex(index);
+                    if (msg == null) return const SizedBox.shrink();
+                    return RepaintBoundary(
+                      key: ValueKey<int>(absIdx),
+                      child: _MemoizedChatRow(
+                        message: msg,
+                        rowIndex: absIdx & 1,
+                        emoteCache: widget.emoteCache,
+                        emoteClock: widget.emoteClock,
+                        fontSize: widget.fontSize,
+                        showTimestamps: widget.showTimestamps,
+                        alternatingRows: widget.alternatingRows,
+                        showModButtons: widget.showModButtons,
+                        modButtons: widget.modButtons,
+                        onUserTap: widget.onUserTap,
+                        onLinkTap: widget.onLinkTap,
+                        onModAction: widget.onModAction,
+                        onReplyTap: widget.onReplyTap,
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+          // Pause / unread floating pill
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 12,
+            child: ValueListenableBuilder<int>(
+              valueListenable: widget.buffer.unreadCount,
+              builder: (context, unread, _) {
+                final isPaused = widget.buffer.isPaused;
+                final show = isPaused && (unread > 0 || _scrolledUp || _hovered);
+                return IgnorePointer(
+                  ignoring: !show,
+                  child: AnimatedOpacity(
+                    opacity: show ? 1.0 : 0.0,
+                    duration: ripple.motionFast,
+                    curve: ripple.motionCurve,
+                    child: Center(
+                      child: FilledButton.tonalIcon(
+                        onPressed: _resumeToBottom,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: scheme.primaryContainer.withValues(
+                            alpha: 0.94,
+                          ),
+                          foregroundColor: scheme.onPrimaryContainer,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          elevation: 3,
+                        ),
+                        icon: Icon(
+                          unread > 0
+                              ? Icons.arrow_downward_rounded
+                              : Icons.pause_circle_outline_rounded,
+                          size: 16,
+                        ),
+                        label: Text(
+                          unread > 0
+                              ? '$unread new message${unread == 1 ? '' : 's'}'
+                              : _scrolledUp
+                              ? 'Scroll to bottom'
+                              : 'Chat paused on hover',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Short-circuits widget/RenderParagraph rebuilds for unchanged visible rows
+/// when new messages append at 100+ msg/s. Animated emotes inside still tick
+/// directly at the RenderObject paint layer via [SharedEmoteClock].
+class _MemoizedChatRow extends StatefulWidget {
+  const _MemoizedChatRow({
+    required this.message,
+    required this.rowIndex,
+    required this.emoteCache,
+    required this.emoteClock,
+    required this.fontSize,
+    required this.showTimestamps,
+    required this.alternatingRows,
+    required this.showModButtons,
+    required this.modButtons,
+    this.onUserTap,
+    this.onLinkTap,
+    this.onModAction,
+    this.onReplyTap,
+  });
+
+  final ChatMessage message;
+  final int rowIndex;
+  final EmoteCache emoteCache;
+  final SharedEmoteClock emoteClock;
+  final double fontSize;
+  final bool showTimestamps;
+  final bool alternatingRows;
+  final bool showModButtons;
+  final List<ModActionButton> modButtons;
+  final UserTapCallback? onUserTap;
+  final LinkTapCallback? onLinkTap;
+  final ModActionCallback? onModAction;
+  final ReplyTapCallback? onReplyTap;
+
+  @override
+  State<_MemoizedChatRow> createState() => _MemoizedChatRowState();
+}
+
+class _MemoizedChatRowState extends State<_MemoizedChatRow> {
+  Widget? _cached;
+  ThemeData? _lastTheme;
+
+  @override
+  void didUpdateWidget(_MemoizedChatRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.message, widget.message) ||
+        oldWidget.rowIndex != widget.rowIndex ||
+        oldWidget.fontSize != widget.fontSize ||
+        oldWidget.showTimestamps != widget.showTimestamps ||
+        oldWidget.alternatingRows != widget.alternatingRows ||
+        oldWidget.showModButtons != widget.showModButtons ||
+        !identical(oldWidget.modButtons, widget.modButtons)) {
+      _cached = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (!identical(theme, _lastTheme)) {
+      _lastTheme = theme;
+      _cached = null;
+    }
+    return _cached ??= ChatMessageRow(
+      message: widget.message,
+      rowIndex: widget.rowIndex,
+      emoteCache: widget.emoteCache,
+      emoteClock: widget.emoteClock,
+      fontSize: widget.fontSize,
+      showTimestamps: widget.showTimestamps,
+      alternatingRows: widget.alternatingRows,
+      showModButtons: widget.showModButtons,
+      modButtons: widget.modButtons,
+      onUserTap: widget.onUserTap,
+      onLinkTap: widget.onLinkTap,
+      onModAction: widget.onModAction,
+      onReplyTap: widget.onReplyTap,
+    );
+  }
+}

@@ -1,0 +1,201 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../models/chat_message.dart';
+
+/// High-throughput bounded ring buffer for a single chat channel.
+///
+/// - O(1) append and O(1) reverse-indexed lookup for [ListView.builder].
+/// - Coalesces bursts (100+ msg/s) into at most one UI notification per frame
+///   (~16ms), eliminating rebuild storms.
+/// - Supports pause-on-hover / scroll-up by freezing the visible tail index
+///   while silently buffering new messages and tracking [unreadCount].
+class MessageBuffer extends ChangeNotifier {
+  MessageBuffer({
+    this.capacity = 6000,
+    this.flushInterval = const Duration(milliseconds: 16),
+  }) : _ring = List<ChatMessage?>.filled(capacity, null);
+
+  final int capacity;
+  final Duration flushInterval;
+
+  final List<ChatMessage?> _ring;
+  int _totalAdded = 0; // Monotonically increasing write cursor.
+
+  final List<ChatMessage> _pending = <ChatMessage>[];
+  Timer? _flushTimer;
+
+  bool _paused = false;
+  int _frozenTotalAdded = 0;
+
+  final ValueNotifier<int> unreadCount = ValueNotifier<int>(0);
+  bool _disposed = false;
+
+  bool get isPaused => _paused;
+  int get totalAdded => _totalAdded;
+
+  /// Number of messages currently exposed to the chat list.
+  int get visibleLength {
+    final cursor = _paused ? _frozenTotalAdded : _totalAdded;
+    final oldestAvailable = _totalAdded > capacity ? _totalAdded - capacity : 0;
+    if (cursor <= oldestAvailable) return 0;
+    return cursor - oldestAvailable;
+  }
+
+  /// Total messages currently retained in memory (including buffered while paused).
+  int get storedLength => _totalAdded < capacity ? _totalAdded : capacity;
+
+  /// Returns the current cursor (exclusive upper bound of visible absolute indices).
+  int get visibleCursor => _paused ? _frozenTotalAdded : _totalAdded;
+
+  /// Returns the message at [reverseIndex] where 0 is the newest visible message.
+  ChatMessage? messageAtReverseIndex(int reverseIndex) {
+    final cursor = _paused ? _frozenTotalAdded : _totalAdded;
+    final absoluteIndex = cursor - 1 - reverseIndex;
+    final oldestAvailable = _totalAdded > capacity ? _totalAdded - capacity : 0;
+    if (absoluteIndex < oldestAvailable || absoluteIndex >= _totalAdded) {
+      return null;
+    }
+    return _ring[absoluteIndex % capacity];
+  }
+
+  /// Returns recent messages authored by [username] (case-insensitive), newest first.
+  List<ChatMessage> messagesByUser(String username, {int limit = 100}) {
+    final lower = username.toLowerCase();
+    final out = <ChatMessage>[];
+    final oldest = _totalAdded > capacity ? _totalAdded - capacity : 0;
+    for (var idx = _totalAdded - 1; idx >= oldest && out.length < limit; idx--) {
+      final msg = _ring[idx % capacity];
+      if (msg != null && msg.username.toLowerCase() == lower) {
+        out.add(msg);
+      }
+    }
+    return out;
+  }
+
+  /// Immediately inserts a batch of messages (e.g. initial history / spike preload).
+  void addAllImmediate(Iterable<ChatMessage> messages) {
+    var added = 0;
+    for (final m in messages) {
+      _ring[_totalAdded % capacity] = m;
+      _totalAdded++;
+      added++;
+    }
+    if (added == 0 || _disposed) return;
+    if (_paused) {
+      unreadCount.value += added;
+    } else {
+      notifyListeners();
+    }
+  }
+
+  /// Enqueues a single message for frame-coalesced insertion.
+  void enqueue(ChatMessage message) {
+    if (_disposed) return;
+    _pending.add(message);
+    _scheduleFlush();
+  }
+
+  /// Enqueues multiple messages for frame-coalesced insertion.
+  void enqueueAll(Iterable<ChatMessage> messages) {
+    if (_disposed) return;
+    _pending.addAll(messages);
+    if (_pending.isNotEmpty) _scheduleFlush();
+  }
+
+  void _scheduleFlush() {
+    if (_flushTimer != null) return;
+    _flushTimer = Timer(flushInterval, _flush);
+  }
+
+  void _flush() {
+    _flushTimer = null;
+    if (_disposed || _pending.isEmpty) return;
+
+    final count = _pending.length;
+    for (var i = 0; i < count; i++) {
+      _ring[_totalAdded % capacity] = _pending[i];
+      _totalAdded++;
+    }
+    _pending.clear();
+
+    if (_paused) {
+      // Keep frozen window within the ring buffer if huge bursts wrap around.
+      final oldestAvailable = _totalAdded > capacity
+          ? _totalAdded - capacity
+          : 0;
+      if (_frozenTotalAdded < oldestAvailable) {
+        _frozenTotalAdded = oldestAvailable;
+      }
+      unreadCount.value = _totalAdded - _frozenTotalAdded;
+    } else {
+      notifyListeners();
+    }
+  }
+
+  void setPaused(bool paused) {
+    if (_paused == paused || _disposed) return;
+    _paused = paused;
+    if (paused) {
+      _frozenTotalAdded = _totalAdded;
+      unreadCount.value = 0;
+    } else {
+      _flush();
+      unreadCount.value = 0;
+      notifyListeners();
+    }
+  }
+
+  /// Marks a single message ID as deleted (Twitch CLEARMSG).
+  void markDeletedById(String messageId) {
+    final oldest = _totalAdded > capacity ? _totalAdded - capacity : 0;
+    var changed = false;
+    for (var idx = _totalAdded - 1; idx >= oldest; idx--) {
+      final slot = idx % capacity;
+      final msg = _ring[slot];
+      if (msg != null && msg.id == messageId && !msg.isDeleted) {
+        _ring[slot] = msg.copyWith(isDeleted: true);
+        changed = true;
+        break;
+      }
+    }
+    if (changed && !_disposed) notifyListeners();
+  }
+
+  /// Marks messages by a user as deleted (Twitch CLEARCHAT timeout/ban).
+  void markDeletedByUser(String username) {
+    final lower = username.toLowerCase();
+    final oldest = _totalAdded > capacity ? _totalAdded - capacity : 0;
+    var changed = false;
+    for (var idx = _totalAdded - 1; idx >= oldest; idx--) {
+      final slot = idx % capacity;
+      final msg = _ring[slot];
+      if (msg != null &&
+          msg.username.toLowerCase() == lower &&
+          !msg.isDeleted) {
+        _ring[slot] = msg.copyWith(isDeleted: true);
+        changed = true;
+      }
+    }
+    if (changed && !_disposed) notifyListeners();
+  }
+
+  void clearAll() {
+    _pending.clear();
+    _ring.fillRange(0, capacity, null);
+    _totalAdded = 0;
+    _frozenTotalAdded = 0;
+    unreadCount.value = 0;
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _flushTimer?.cancel();
+    _flushTimer = null;
+    unreadCount.dispose();
+    super.dispose();
+  }
+}

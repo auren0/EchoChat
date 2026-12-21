@@ -1,0 +1,510 @@
+import 'package:flutter/gestures.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/emote_engine/animated_emote_widget.dart';
+import '../../core/emote_engine/decoded_emote.dart';
+import '../../core/emote_engine/emote_cache.dart';
+import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../theme/ripple_theme.dart';
+import '../models/chat_message.dart';
+import '../models/emote.dart';
+
+/// Quick moderation action button configuration shown on message rows when enabled.
+@immutable
+class ModActionButton {
+  const ModActionButton({
+    required this.label,
+    required this.icon,
+    required this.type,
+    this.durationSeconds,
+  });
+
+  final String label;
+  final IconData icon;
+  final ModActionType type;
+  final int? durationSeconds;
+}
+
+enum ModActionType { delete, timeout, ban }
+
+typedef UserTapCallback = void Function(ChatMessage message);
+typedef LinkTapCallback = void Function(String url);
+typedef ModActionCallback =
+    void Function(ChatMessage message, ModActionButton action);
+typedef ReplyTapCallback = void Function(ChatMessage message);
+
+/// High-performance single chat message row.
+///
+/// Wrapped in a [RepaintBoundary] in [ChatView] so animated emotes inside one
+/// row repaint only that row (never the whole viewport).
+class ChatMessageRow extends StatelessWidget {
+  const ChatMessageRow({
+    super.key,
+    required this.message,
+    required this.rowIndex,
+    required this.emoteCache,
+    required this.emoteClock,
+    this.fontSize = 13.5,
+    this.showTimestamps = true,
+    this.alternatingRows = true,
+    this.showModButtons = false,
+    this.modButtons = const <ModActionButton>[],
+    this.onUserTap,
+    this.onLinkTap,
+    this.onModAction,
+    this.onReplyTap,
+  });
+
+  final ChatMessage message;
+  final int rowIndex;
+  final EmoteCache emoteCache;
+  final SharedEmoteClock emoteClock;
+  final double fontSize;
+  final bool showTimestamps;
+  final bool alternatingRows;
+  final bool showModButtons;
+  final List<ModActionButton> modButtons;
+  final UserTapCallback? onUserTap;
+  final LinkTapCallback? onLinkTap;
+  final ModActionCallback? onModAction;
+  final ReplyTapCallback? onReplyTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ripple = context.rippleTheme;
+    final scheme = theme.colorScheme;
+
+    Color bg = Colors.transparent;
+    if (message.isDeleted) {
+      bg = ripple.chatDeletedTint;
+    } else if (message.isMention || message.isHighlight) {
+      bg = ripple.chatMentionTint;
+    } else if (alternatingRows && rowIndex.isOdd) {
+      bg = ripple.chatRowAlt;
+    }
+
+    if (message.isSystem) {
+      return Container(
+        color: bg,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Text(
+          message.rawText,
+          style: TextStyle(
+            fontSize: fontSize - 1,
+            fontStyle: FontStyle.italic,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+
+    final emoteHeight = (fontSize * 1.95).clamp(22.0, 34.0);
+    final badgeHeight = (fontSize * 1.25).clamp(15.0, 22.0);
+    final baseTextColor = message.isDeleted
+        ? scheme.onSurface.withValues(alpha: 0.42)
+        : scheme.onSurface;
+    final baseStyle = TextStyle(
+      fontSize: fontSize,
+      height: 1.38,
+      color: baseTextColor,
+      decoration: message.isDeleted ? TextDecoration.lineThrough : null,
+      fontStyle: message.isAction ? FontStyle.italic : FontStyle.normal,
+    );
+
+    final spans = <InlineSpan>[];
+
+    // 1. Optional timestamp
+    if (showTimestamps) {
+      final ts = message.timestamp;
+      final hh = ts.hour.toString().padLeft(2, '0');
+      final mm = ts.minute.toString().padLeft(2, '0');
+      spans.add(
+        TextSpan(
+          text: '$hh:$mm ',
+          style: TextStyle(
+            fontSize: fontSize - 2,
+            color: ripple.chatTimestampColor,
+            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+          ),
+        ),
+      );
+    }
+
+    // 2. Inline mod quick-action buttons
+    if (showModButtons && modButtons.isNotEmpty) {
+      for (final btn in modButtons) {
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 3),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(4),
+                onTap: () => onModAction?.call(message, btn),
+                child: Tooltip(
+                  message: btn.label,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 3,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest.withValues(
+                        alpha: 0.7,
+                      ),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Icon(
+                      btn.icon,
+                      size: fontSize - 1,
+                      color: btn.type == ModActionType.ban
+                          ? scheme.error
+                          : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+      spans.add(const TextSpan(text: ' '));
+    }
+
+    // 3. Badges
+    for (final badge in message.badges) {
+      final cachedBadge = emoteCache.getSync(badge.cacheKey);
+      spans.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: cachedBadge != null
+                ? AnimatedEmoteWidget(
+                    emote: cachedBadge,
+                    clock: emoteClock,
+                    height: badgeHeight,
+                  )
+                : CachedEmoteWidget(
+                    url: badge.url,
+                    cacheKey: badge.cacheKey,
+                    fallbackCode: '',
+                    cache: emoteCache,
+                    clock: emoteClock,
+                    height: badgeHeight,
+                  ),
+          ),
+        ),
+      );
+    }
+
+    // 4. Username (with optional 7TV paint gradient)
+    final nameColor = _ensureReadableColor(
+      message.userColor ?? _deterministicUserColor(message.username),
+      theme.brightness,
+    );
+    final paint = message.paint;
+    if (paint != null && paint.colors.isNotEmpty) {
+      spans.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.baseline,
+          baseline: TextBaseline.alphabetic,
+          child: GestureDetector(
+            onTap: onUserTap == null ? null : () => onUserTap!(message),
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: _PaintedUsername(
+                name: message.displayName,
+                paint: paint,
+                fontSize: fontSize,
+              ),
+            ),
+          ),
+        ),
+      );
+    } else {
+      spans.add(
+        TextSpan(
+          text: message.displayName,
+          style: TextStyle(
+            fontSize: fontSize,
+            fontWeight: FontWeight.w700,
+            color: nameColor,
+          ),
+          recognizer: onUserTap == null
+              ? null
+              : (TapGestureRecognizer()..onTap = () => onUserTap!(message)),
+        ),
+      );
+    }
+
+    spans.add(
+      TextSpan(
+        text: message.isAction ? ' ' : ': ',
+        style: TextStyle(
+          fontSize: fontSize,
+          color: baseTextColor.withValues(alpha: 0.78),
+        ),
+      ),
+    );
+
+    // 5. Message segments (words + inline emotes + mentions + links)
+    final actionTextColor = message.isAction ? nameColor : baseTextColor;
+    for (final seg in message.segments) {
+      switch (seg) {
+        case TextSegment(:final text):
+          spans.add(
+            TextSpan(
+              text: text,
+              style: baseStyle.copyWith(color: actionTextColor),
+            ),
+          );
+        case MentionSegment(:final text, :final isSelf):
+          spans.add(
+            TextSpan(
+              text: text,
+              style: baseStyle.copyWith(
+                fontWeight: FontWeight.w600,
+                color: isSelf ? scheme.primary : scheme.secondary,
+              ),
+            ),
+          );
+        case LinkSegment(:final url):
+          spans.add(
+            TextSpan(
+              text: url,
+              style: baseStyle.copyWith(
+                color: scheme.primary,
+                decoration: TextDecoration.underline,
+              ),
+              recognizer: onLinkTap == null
+                  ? null
+                  : (TapGestureRecognizer()..onTap = () => onLinkTap!(url)),
+            ),
+          );
+        case EmoteSegment(:final emote, :final overlays, :final effects):
+          spans.add(
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                child: _buildInlineEmote(
+                  emote: emote,
+                  overlays: overlays,
+                  effects: effects,
+                  height: emoteHeight,
+                ),
+              ),
+            ),
+          );
+      }
+    }
+
+    Widget content = Text.rich(TextSpan(children: spans));
+
+    // Optional reply header or first-message / sub notice banner
+    if (message.reply != null ||
+        message.systemNotice != null ||
+        message.isFirstMessage) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (message.systemNotice != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                message.systemNotice!,
+                style: TextStyle(
+                  fontSize: fontSize - 2,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.primary,
+                ),
+              ),
+            ),
+          if (message.isFirstMessage)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    Icons.auto_awesome_rounded,
+                    size: fontSize - 1,
+                    color: scheme.tertiary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'First time chatter',
+                    style: TextStyle(
+                      fontSize: fontSize - 2,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.tertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (message.reply != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.reply_rounded,
+                    size: fontSize - 1,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      'Replying to @${message.reply!.parentDisplayName}: ${message.reply!.parentMsgBody}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: fontSize - 2,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          content,
+        ],
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bg,
+        border: message.isFirstMessage
+            ? Border(left: BorderSide(color: scheme.tertiary, width: 3))
+            : message.isHighlight
+            ? Border(left: BorderSide(color: scheme.primary, width: 3))
+            : null,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+      child: onReplyTap == null
+          ? content
+          : GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onSecondaryTap: () => onReplyTap!(message),
+              child: content,
+            ),
+    );
+  }
+
+  Widget _buildInlineEmote({
+    required ChatEmote emote,
+    required List<ChatEmote> overlays,
+    required EmoteEffects effects,
+    required double height,
+  }) {
+    final cachedPrimary = emoteCache.getSync(emote.cacheKey);
+    if (cachedPrimary != null) {
+      if (overlays.isEmpty) {
+        return AnimatedEmoteWidget(
+          emote: cachedPrimary,
+          clock: emoteClock,
+          height: height,
+          effects: effects,
+        );
+      }
+      final cachedOverlays = <DecodedEmote>[];
+      var allCached = true;
+      for (final o in overlays) {
+        final hit = emoteCache.getSync(o.cacheKey);
+        if (hit == null) {
+          allCached = false;
+          break;
+        }
+        cachedOverlays.add(hit);
+      }
+      if (allCached) {
+        return AnimatedEmoteWidget(
+          emote: cachedPrimary,
+          clock: emoteClock,
+          height: height,
+          overlays: cachedOverlays,
+          effects: effects,
+        );
+      }
+    }
+
+    final overlaySpecs = overlays.isEmpty
+        ? const <({String key, String url})>[]
+        : overlays
+              .map((o) => (key: o.cacheKey, url: o.url))
+              .toList(growable: false);
+    return CachedEmoteWidget(
+      url: emote.url,
+      cacheKey: emote.cacheKey,
+      fallbackCode: emote.code,
+      cache: emoteCache,
+      clock: emoteClock,
+      height: height,
+      overlaySpecs: overlaySpecs,
+      effects: effects,
+    );
+  }
+
+  static Color _deterministicUserColor(String username) {
+    const palette = <Color>[
+      Color(0xFFFF5E7E),
+      Color(0xFF4CC9F0),
+      Color(0xFF80ED99),
+      Color(0xFFFFB703),
+      Color(0xFFC77DFF),
+      Color(0xFFFF7F50),
+      Color(0xFF2EC4B6),
+      Color(0xFF90BE6D),
+    ];
+    var hash = 0;
+    for (var i = 0; i < username.length; i++) {
+      hash = (hash * 31 + username.codeUnitAt(i)) & 0x7FFFFFFF;
+    }
+    return palette[hash % palette.length];
+  }
+
+  static Color _ensureReadableColor(Color color, Brightness brightness) {
+    final hsl = HSLColor.fromColor(color);
+    if (brightness == Brightness.dark && hsl.lightness < 0.56) {
+      return hsl.withLightness(0.66).toColor();
+    }
+    if (brightness == Brightness.light && hsl.lightness > 0.45) {
+      return hsl.withLightness(0.38).toColor();
+    }
+    return color;
+  }
+}
+
+class _PaintedUsername extends StatelessWidget {
+  const _PaintedUsername({
+    required this.name,
+    required this.paint,
+    required this.fontSize,
+  });
+
+  final String name;
+  final SevenTvPaint paint;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      blendMode: BlendMode.srcIn,
+      shaderCallback: paint.createShader,
+      child: Text(
+        name,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+          shadows: paint.shadows,
+        ),
+      ),
+    );
+  }
+}
