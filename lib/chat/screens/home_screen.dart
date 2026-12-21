@@ -14,7 +14,9 @@ import '../widgets/chat_input_bar.dart';
 import '../widgets/chat_message_row.dart';
 import '../widgets/chat_view.dart';
 import '../widgets/emote_picker.dart';
+import '../widgets/poll_prediction_banner.dart';
 import '../widgets/settings_dialog.dart';
+import '../widgets/user_card_dialog.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -27,10 +29,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final TextEditingController _inputCtrl = TextEditingController();
   bool _showEmotePicker = false;
 
-  // Hooks populated in Phase 2 (UserCard & Poll/Prediction banner).
-  Widget? Function(ChannelTabSession tab)? pollBannerBuilder;
-  void Function(BuildContext context, ChatMessage message, ChannelTabSession tab)?
-  userCardOpener;
+  void _openUserCard(ChatMessage message, ChannelTabSession tab) {
+    // ignore: unawaited_futures
+    showDialog<void>(
+      context: context,
+      builder: (_) => UserCardDialog(message: message, tab: tab),
+    );
+  }
 
   @override
   void dispose() {
@@ -218,11 +223,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   showModButtons: settings.showModButtons,
                                   modButtons: modButtons,
                                   onUserTap: (msg) =>
-                                      userCardOpener?.call(
-                                        context,
-                                        msg,
-                                        activeTab,
-                                      ),
+                                      _openUserCard(msg, activeTab),
                                   onLinkTap: _openLink,
                                   onModAction: (msg, btn) =>
                                       _handleModAction(msg, btn, activeTab),
@@ -231,9 +232,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       .setReplyingTo(msg),
                                 ),
                               ),
-                              if (pollBannerBuilder?.call(activeTab)
-                                  case final Widget banner)
-                                banner,
+                              PollPredictionBanner(
+                                poll: activeTab.activePoll,
+                                prediction: activeTab.activePrediction,
+                              ),
                               ListenableBuilder(
                                 listenable: registry,
                                 builder: (context, _) {

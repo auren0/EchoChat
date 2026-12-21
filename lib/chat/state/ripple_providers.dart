@@ -14,8 +14,10 @@ import '../irc/twitch_irc_client.dart';
 import '../models/badge.dart';
 import '../models/chat_message.dart';
 import '../services/emote_registry.dart';
+import '../services/kick_chat_service.dart';
 import '../services/message_tokenizer.dart';
 import '../services/twitch_auth_service.dart';
+import '../services/twitch_eventsub_client.dart';
 import '../services/twitch_helix_service.dart';
 import 'message_buffer.dart';
 
@@ -100,6 +102,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
             username: account.login,
           );
       unawaited(
+        ref.read(chatSessionProvider.notifier).configureEventSubAccount(account),
+      );
+      unawaited(
         ref
             .read(emoteRegistryProvider)
             .loadPersonalForUser(
@@ -172,6 +177,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
           username: account.login,
         );
     unawaited(
+      ref.read(chatSessionProvider.notifier).configureEventSubAccount(account),
+    );
+    unawaited(
       ref
           .read(emoteRegistryProvider)
           .loadPersonalForUser(
@@ -185,6 +193,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
   Future<void> signOut() async {
     _update(state.copyWith(clearAccount: true));
     await ref.read(twitchIrcClientProvider).configureAuth();
+    unawaited(
+      ref.read(chatSessionProvider.notifier).configureEventSubAccount(null),
+    );
   }
 }
 
@@ -270,12 +281,10 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
   StreamSubscription<ConnectionStatus>? _statusSub;
   StreamSubscription<EmoteSetChangeEvent>? _emoteChangeSub;
   Timer? _pollRefreshTimer;
+  KickChatService? _kickService;
+  TwitchEventSubClient? _eventSub;
   final Set<ChannelTabSession> _ownedTabs = <ChannelTabSession>{};
   int _localIdSeq = 0;
-
-  // Hook for Phase 2 Kick service to attach channels cleanly.
-  void Function(String channel)? onJoinKickChannel;
-  void Function(String channel)? onLeaveKickChannel;
 
   @override
   ChatSessionState build() {
@@ -286,6 +295,51 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     _statusSub?.cancel();
     _emoteChangeSub?.cancel();
     _pollRefreshTimer?.cancel();
+
+    _kickService = KickChatService(
+      emoteRegistry: registry,
+      onMessage: ingestExternalMessage,
+      onSystemNotice: (channel, text) => postSystemNotice(
+        platform: ChatPlatform.kick,
+        channel: channel,
+        text: text,
+      ),
+      onDeleteMessage: (channel, msgId) {
+        _findTab(ChatPlatform.kick, channel)?.buffer.markDeletedById(msgId);
+      },
+      onUserBanned: (channel, user) {
+        final tab = _findTab(ChatPlatform.kick, channel);
+        tab?.buffer.markDeletedByUser(user);
+        postSystemNotice(
+          platform: ChatPlatform.kick,
+          channel: channel,
+          text: '$user was banned.',
+        );
+      },
+    );
+
+    _eventSub = TwitchEventSubClient(
+      onPollUpdate: (broadcasterId, poll) {
+        for (final tab in state.tabs) {
+          if (tab.platform == ChatPlatform.twitch &&
+              (tab.roomId == broadcasterId ||
+                  registry.roomIdForChannel(tab.channel) == broadcasterId)) {
+            tab.activePoll = poll;
+            state = state.copyWith(revision: state.revision + 1);
+          }
+        }
+      },
+      onPredictionUpdate: (broadcasterId, prediction) {
+        for (final tab in state.tabs) {
+          if (tab.platform == ChatPlatform.twitch &&
+              (tab.roomId == broadcasterId ||
+                  registry.roomIdForChannel(tab.channel) == broadcasterId)) {
+            tab.activePrediction = prediction;
+            state = state.copyWith(revision: state.revision + 1);
+          }
+        }
+      },
+    );
 
     _ircSub = irc.messages.listen(_handleTwitchIrcMessage);
     _statusSub = irc.statusStream.listen((status) {
@@ -308,6 +362,10 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       _statusSub?.cancel();
       _emoteChangeSub?.cancel();
       _pollRefreshTimer?.cancel();
+      // ignore: unawaited_futures
+      _kickService?.dispose();
+      // ignore: unawaited_futures
+      _eventSub?.dispose();
       for (final tab in _ownedTabs) {
         tab.buffer.dispose();
       }
@@ -315,6 +373,10 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     });
 
     return ChatSessionState(twitchStatus: irc.status);
+  }
+
+  Future<void> configureEventSubAccount(AuthAccount? account) async {
+    await _eventSub?.configureAccount(account);
   }
 
   void restoreTabs(List<SavedChannelTab> saved) {
@@ -358,12 +420,22 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
 
     if (platform == ChatPlatform.twitch) {
       ref.read(twitchIrcClientProvider).joinChannel(channel);
-      // ignore: unawaited_futures
-      ref.read(emoteRegistryProvider).loadTwitchChannel(channel);
+      unawaited(
+        ref.read(emoteRegistryProvider).loadTwitchChannel(channel).then((_) {
+          final roomId = ref
+              .read(emoteRegistryProvider)
+              .roomIdForChannel(channel);
+          if (roomId != null && roomId.isNotEmpty) {
+            session.roomId ??= roomId;
+            _eventSub?.watchBroadcaster(roomId);
+          }
+        }),
+      );
       // ignore: unawaited_futures
       refreshActiveChannelPolls();
     } else {
-      onJoinKickChannel?.call(channel);
+      // ignore: unawaited_futures
+      _kickService?.joinChannel(channel);
     }
 
     if (persist) _persistTabs();
@@ -375,7 +447,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     if (removed.platform == ChatPlatform.twitch) {
       ref.read(twitchIrcClientProvider).partChannel(removed.channel);
     } else {
-      onLeaveKickChannel?.call(removed.channel);
+      _kickService?.leaveChannel(removed.channel);
     }
     _ownedTabs.remove(removed);
     removed.buffer.dispose();
@@ -567,6 +639,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
         final roomId = irc.tags['room-id'];
         if (roomId != null && roomId.isNotEmpty && tab.roomId != roomId) {
           tab.roomId = roomId;
+          _eventSub?.watchBroadcaster(roomId);
           // ignore: unawaited_futures
           registry.loadTwitchChannel(ch, roomId: roomId);
         }

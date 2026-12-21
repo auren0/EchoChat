@@ -110,15 +110,11 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     }
   }
 
-  void _addCustomTimeoutButton(AppSettings settings) {
-    final next = <PersistedModButton>[
-      ...settings.modButtons,
-      const PersistedModButton(
-        label: '1h',
-        type: ModActionType.timeout,
-        durationSeconds: 3600,
-      ),
-    ];
+  void _addPresetModButton(
+    AppSettings settings,
+    PersistedModButton preset,
+  ) {
+    final next = <PersistedModButton>[...settings.modButtons, preset];
     ref.read(settingsProvider.notifier).setModButtons(next);
   }
 
@@ -408,11 +404,34 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                                   }
                                 : null,
                           ),
-                        ActionChip(
-                          avatar: const Icon(Icons.add_rounded, size: 16),
-                          label: const Text('+ 1h'),
-                          onPressed: () => _addCustomTimeoutButton(settings),
-                        ),
+                        for (final preset in const <PersistedModButton>[
+                          PersistedModButton(
+                            label: '10s',
+                            type: ModActionType.timeout,
+                            durationSeconds: 10,
+                          ),
+                          PersistedModButton(
+                            label: '5m',
+                            type: ModActionType.timeout,
+                            durationSeconds: 300,
+                          ),
+                          PersistedModButton(
+                            label: '1h',
+                            type: ModActionType.timeout,
+                            durationSeconds: 3600,
+                          ),
+                          PersistedModButton(
+                            label: '24h',
+                            type: ModActionType.timeout,
+                            durationSeconds: 86400,
+                          ),
+                        ])
+                          ActionChip(
+                            avatar: const Icon(Icons.add_rounded, size: 15),
+                            label: Text('+ ${preset.label}'),
+                            onPressed: () =>
+                                _addPresetModButton(settings, preset),
+                          ),
                       ],
                     ),
                   ],
