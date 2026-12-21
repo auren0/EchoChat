@@ -35,8 +35,6 @@ EchoChat — это нативный десктопный чат-клиент н
 
 ## Скриншоты
 
-> Сейчас показаны заглушки; список требуемых скриншотов находится в [docs/screenshots/README.md](docs/screenshots/README.md).
-
 | Основной чат (Тёмная тема) | OLED-тема |
 | :---: | :---: |
 | ![Основной чат](docs/screenshots/01-chat.png) | ![OLED-тема](docs/screenshots/02-oled-theme.png) |

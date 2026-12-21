@@ -35,8 +35,6 @@ EchoChat is a native desktop chat client built with Flutter for **Windows** and 
 
 ## Screenshots
 
-> Placeholder images are currently shown; see [docs/screenshots/README.md](docs/screenshots/README.md) for capture guidelines.
-
 | Main Chat (Dark) | OLED Theme |
 | :---: | :---: |
 | ![Main Chat Dark](docs/screenshots/01-chat.png) | ![OLED Theme](docs/screenshots/02-oled-theme.png) |
