@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../app.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
 import '../spike/spike_benchmark_screen.dart';
@@ -190,12 +189,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 onCloseTab: (i) =>
                     ref.read(chatSessionProvider.notifier).closeTab(i),
                 onAddChannel: _openAddChannel,
-                onToggleTheme: () {
-                  final next = ref.read(themeModeProvider) == ThemeMode.dark
-                      ? ThemeMode.light
-                      : ThemeMode.dark;
-                  ref.read(settingsProvider.notifier).setThemeMode(next);
-                },
                 onOpenSettings: _openSettings,
                 onOpenBenchmark: _openBenchmark,
               ),

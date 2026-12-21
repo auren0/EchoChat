@@ -15,7 +15,6 @@ class ChannelTabBar extends StatelessWidget {
     required this.onSelectTab,
     required this.onCloseTab,
     required this.onAddChannel,
-    required this.onToggleTheme,
     required this.onOpenSettings,
     required this.onOpenBenchmark,
   });
@@ -27,7 +26,6 @@ class ChannelTabBar extends StatelessWidget {
   final ValueChanged<int> onSelectTab;
   final ValueChanged<int> onCloseTab;
   final VoidCallback onAddChannel;
-  final VoidCallback onToggleTheme;
   final VoidCallback onOpenSettings;
   final VoidCallback onOpenBenchmark;
 
@@ -35,7 +33,6 @@ class ChannelTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final ripple = context.rippleTheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       height: 44,
@@ -50,38 +47,17 @@ class ChannelTabBar extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          // Brand mark
+          // Brand title (text only)
           Padding(
-            padding: const EdgeInsets.only(right: 8, left: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: <Color>[scheme.primary, scheme.tertiary],
-                    ),
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                  child: const Icon(
-                    Icons.waves_rounded,
-                    size: 15,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Text(
-                  'Ripple',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
-                    color: scheme.onSurface,
-                  ),
-                ),
-              ],
+            padding: const EdgeInsets.only(right: 10, left: 6),
+            child: Text(
+              'Ripple',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+                color: scheme.onSurface,
+              ),
             ),
           ),
           // Channel tabs
@@ -221,14 +197,7 @@ class ChannelTabBar extends StatelessWidget {
             tooltip: 'Phase 0 Benchmark (5500 msgs @ 100 msg/s)',
             icon: const Icon(Icons.speed_rounded, size: 18),
           ),
-          IconButton(
-            onPressed: onToggleTheme,
-            tooltip: isDark ? 'Switch to light theme' : 'Switch to dark theme',
-            icon: Icon(
-              isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-              size: 18,
-            ),
-          ),
+          const SizedBox(width: 2),
           IconButton(
             onPressed: onOpenSettings,
             tooltip: 'Settings & Account',
