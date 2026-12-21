@@ -100,5 +100,9 @@
   "pinnedByLabel": "Закріпив {user}",
   "collapsePinnedTooltip": "Згорнути закріплене повідомлення",
   "expandPinnedTooltip": "Розгорнути закріплене повідомлення",
-  "dismissPinnedTooltip": "Приховати закріплене повідомлення"
+  "dismissPinnedTooltip": "Приховати закріплене повідомлення",
+  "quickSwitcherTooltip": "Перемкнути канал (Ctrl+K)",
+  "quickSwitcherHint": "Перейти до відкритого каналу або приєднатись…",
+  "quickSwitcherEmpty": "Немає відкритих каналів",
+  "quickSwitcherJoinChannel": "Приєднатися до #{channel}"
 }

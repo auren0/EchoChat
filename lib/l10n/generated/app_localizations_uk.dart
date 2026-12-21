@@ -349,4 +349,19 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get dismissPinnedTooltip => 'Приховати закріплене повідомлення';
+
+  @override
+  String get quickSwitcherTooltip => 'Перемкнути канал (Ctrl+K)';
+
+  @override
+  String get quickSwitcherHint =>
+      'Перейти до відкритого каналу або приєднатись…';
+
+  @override
+  String get quickSwitcherEmpty => 'Немає відкритих каналів';
+
+  @override
+  String quickSwitcherJoinChannel(String channel) {
+    return 'Приєднатися до #$channel';
+  }
 }

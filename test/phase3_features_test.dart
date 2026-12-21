@@ -1,14 +1,19 @@
 import 'dart:convert';
 
+import 'package:echochat/chat/irc/twitch_irc_client.dart';
 import 'package:echochat/chat/models/chat_message.dart';
 import 'package:echochat/chat/services/emote_registry.dart';
 import 'package:echochat/chat/services/kick_chat_service.dart';
 import 'package:echochat/chat/services/twitch_helix_service.dart';
+import 'package:echochat/chat/state/echochat_providers.dart';
+import 'package:echochat/chat/widgets/channel_tab_bar.dart';
 import 'package:echochat/chat/widgets/pinned_message_bar.dart';
+import 'package:echochat/chat/widgets/quick_switcher_dialog.dart';
 import 'package:echochat/core/emote_engine/emote_cache.dart';
 import 'package:echochat/core/emote_engine/shared_emote_clock.dart';
 import 'package:echochat/l10n/l10n.dart';
 import 'package:echochat/theme/echochat_theme.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -165,6 +170,117 @@ void main() {
       await tester.tap(find.byIcon(Icons.close_rounded));
       await tester.pump();
       expect(dismissed, isTrue);
+    });
+  });
+
+  group('Task 2: Tabs, Switching & Quick Switcher', () {
+    test('fuzzyMatchScore ranks exact > prefix > subsequence and rejects misses', () {
+      final exact = fuzzyMatchScore('forsen', 'forsen')!;
+      final prefix = fuzzyMatchScore('for', 'forsen')!;
+      final subseq = fuzzyMatchScore('fsn', 'forsen')!;
+      expect(exact, greaterThan(prefix));
+      expect(prefix, greaterThan(subseq));
+      expect(fuzzyMatchScore('xyz', 'forsen'), isNull);
+    });
+
+    testWidgets('QuickSwitcherDialog filters open tabs and returns chosen index', (
+      tester,
+    ) async {
+      final tabs = <ChannelTabSession>[
+        ChannelTabSession(platform: ChatPlatform.twitch, channel: 'forsen'),
+        ChannelTabSession(platform: ChatPlatform.twitch, channel: 'caedrel')
+          ..unreadMentions = 3,
+        ChannelTabSession(platform: ChatPlatform.kick, channel: 'xqc'),
+      ];
+      addTearDown(() {
+        for (final t in tabs) {
+          t.buffer.dispose();
+        }
+      });
+
+      QuickSwitcherResult? result;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: EchoChatTheme.build(brightness: Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async {
+                  result = await showDialog<QuickSwitcherResult>(
+                    context: context,
+                    builder: (_) =>
+                        QuickSwitcherDialog(tabs: tabs, activeIndex: 0),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'cdl');
+      await tester.pump();
+      expect(find.text('caedrel'), findsOneWidget);
+      expect(find.text('forsen'), findsNothing);
+
+      // CLAUDE.md ListTile check
+      for (final tile in tester.widgetList<ListTile>(find.byType(ListTile))) {
+        expect(tile.contentPadding, isNot(EdgeInsets.zero));
+        expect(tile.shape, isA<RoundedRectangleBorder>());
+      }
+
+      await tester.tap(find.text('caedrel'));
+      await tester.pumpAndSettle();
+      expect(result?.tabIndex, 1);
+    });
+
+    testWidgets('ChannelTabBar closes tab on middle-click', (tester) async {
+      final tabs = <ChannelTabSession>[
+        ChannelTabSession(platform: ChatPlatform.twitch, channel: 'forsen'),
+        ChannelTabSession(platform: ChatPlatform.twitch, channel: 'caedrel'),
+      ];
+      addTearDown(() {
+        for (final t in tabs) {
+          t.buffer.dispose();
+        }
+      });
+
+      int? closedIdx;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: EchoChatTheme.build(brightness: Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ChannelTabBar(
+              tabs: tabs,
+              activeIndex: 0,
+              twitchStatus: ConnectionStatus.connected,
+              loggedInUser: 'tester',
+              onSelectTab: (_) {},
+              onCloseTab: (i) => closedIdx = i,
+              onAddChannel: () {},
+              onOpenSettings: () {},
+              onOpenBenchmark: () {},
+            ),
+          ),
+        ),
+      );
+
+      final center = tester.getCenter(find.text('caedrel'));
+      final gesture = await tester.startGesture(
+        center,
+        buttons: kMiddleMouseButton,
+      );
+      await gesture.up();
+      await tester.pump();
+      expect(closedIdx, 1);
     });
   });
 }

@@ -129,7 +129,12 @@ class SettingsNotifier extends Notifier<AppSettings> {
     }
 
     if (loaded.savedTabs.isNotEmpty) {
-      ref.read(chatSessionProvider.notifier).restoreTabs(loaded.savedTabs);
+      ref
+          .read(chatSessionProvider.notifier)
+          .restoreTabs(
+            loaded.savedTabs,
+            activeIndex: loaded.savedActiveTabIndex,
+          );
     }
   }
 
@@ -217,8 +222,13 @@ class SettingsNotifier extends Notifier<AppSettings> {
     _update(state.copyWith(favoriteEmotes: next));
   }
 
-  void saveOpenTabs(List<SavedChannelTab> tabs) {
-    _update(state.copyWith(savedTabs: tabs));
+  void saveOpenTabs(List<SavedChannelTab> tabs, {int? activeIndex}) {
+    _update(
+      state.copyWith(
+        savedTabs: tabs,
+        savedActiveTabIndex: activeIndex ?? state.savedActiveTabIndex,
+      ),
+    );
   }
 
   Future<void> setAccount(AuthAccount account) async {
@@ -462,10 +472,16 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     await _eventSub?.configureAccount(account);
   }
 
-  void restoreTabs(List<SavedChannelTab> saved) {
+  void restoreTabs(List<SavedChannelTab> saved, {int activeIndex = 0}) {
     if (state.tabs.isNotEmpty) return;
     for (final s in saved) {
       openChannel(s.channel, platform: s.platform, persist: false);
+    }
+    if (state.tabs.isNotEmpty) {
+      final target = activeIndex.clamp(0, state.tabs.length - 1);
+      if (target != state.activeIndex) {
+        selectTab(target, persist: false);
+      }
     }
   }
 
@@ -552,7 +568,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     _persistTabs();
   }
 
-  void selectTab(int index) {
+  void selectTab(int index, {bool persist = true}) {
     if (index < 0 || index >= state.tabs.length) return;
     final tab = state.tabs[index];
     tab.unreadMessages = 0;
@@ -562,10 +578,54 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       clearReply: true,
       revision: state.revision + 1,
     );
+    if (persist) _persistTabs();
     // ignore: unawaited_futures
     refreshActiveChannelPolls();
     if (tab.platform == ChatPlatform.twitch) {
       unawaited(_refreshChannelHeader(tab));
+    }
+  }
+
+  void reorderTabs(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= state.tabs.length) return;
+    final target = newIndex.clamp(0, state.tabs.length - 1);
+    if (oldIndex == target) return;
+
+    final activeTab = state.activeTab;
+    final nextTabs = List<ChannelTabSession>.of(state.tabs);
+    final moved = nextTabs.removeAt(oldIndex);
+    nextTabs.insert(target, moved);
+    final nextActive = activeTab != null
+        ? nextTabs.indexOf(activeTab).clamp(0, nextTabs.length - 1)
+        : state.activeIndex.clamp(0, nextTabs.length - 1);
+    state = state.copyWith(
+      tabs: nextTabs,
+      activeIndex: nextActive,
+      revision: state.revision + 1,
+    );
+    _persistTabs();
+  }
+
+  void selectNextTab() {
+    if (state.tabs.length < 2) return;
+    selectTab((state.activeIndex + 1) % state.tabs.length);
+  }
+
+  void selectPreviousTab() {
+    if (state.tabs.length < 2) return;
+    selectTab((state.activeIndex - 1 + state.tabs.length) % state.tabs.length);
+  }
+
+  /// Selects a 1-based tab shortcut (Ctrl+1..8 exact tab, Ctrl+9 = last tab).
+  void selectTabByNumber(int number) {
+    if (state.tabs.isEmpty || number < 1) return;
+    if (number == 9) {
+      selectTab(state.tabs.length - 1);
+      return;
+    }
+    final idx = number - 1;
+    if (idx < state.tabs.length) {
+      selectTab(idx);
     }
   }
 
@@ -631,7 +691,9 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     final saved = state.tabs
         .map((t) => SavedChannelTab(platform: t.platform, channel: t.channel))
         .toList(growable: false);
-    ref.read(settingsProvider.notifier).saveOpenTabs(saved);
+    ref
+        .read(settingsProvider.notifier)
+        .saveOpenTabs(saved, activeIndex: state.activeIndex);
   }
 
   /// Sends a message in the active tab (Twitch OAuth required).

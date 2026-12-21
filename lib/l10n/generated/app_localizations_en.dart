@@ -346,4 +346,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dismissPinnedTooltip => 'Dismiss pinned message';
+
+  @override
+  String get quickSwitcherTooltip => 'Switch channel (Ctrl+K)';
+
+  @override
+  String get quickSwitcherHint => 'Switch to open channel or join…';
+
+  @override
+  String get quickSwitcherEmpty => 'No open channels';
+
+  @override
+  String quickSwitcherJoinChannel(String channel) {
+    return 'Join #$channel';
+  }
 }

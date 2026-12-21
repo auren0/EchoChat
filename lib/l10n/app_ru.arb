@@ -100,5 +100,9 @@
   "pinnedByLabel": "Закрепил {user}",
   "collapsePinnedTooltip": "Свернуть закреплённое сообщение",
   "expandPinnedTooltip": "Развернуть закреплённое сообщение",
-  "dismissPinnedTooltip": "Скрыть закреплённое сообщение"
+  "dismissPinnedTooltip": "Скрыть закреплённое сообщение",
+  "quickSwitcherTooltip": "Переключить канал (Ctrl+K)",
+  "quickSwitcherHint": "Перейти на открытый канал или открыть новый…",
+  "quickSwitcherEmpty": "Нет открытых каналов",
+  "quickSwitcherJoinChannel": "Открыть #{channel}"
 }

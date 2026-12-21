@@ -146,5 +146,14 @@
   },
   "collapsePinnedTooltip": "Collapse pinned message",
   "expandPinnedTooltip": "Expand pinned message",
-  "dismissPinnedTooltip": "Dismiss pinned message"
+  "dismissPinnedTooltip": "Dismiss pinned message",
+  "quickSwitcherTooltip": "Switch channel (Ctrl+K)",
+  "quickSwitcherHint": "Switch to open channel or join…",
+  "quickSwitcherEmpty": "No open channels",
+  "quickSwitcherJoinChannel": "Join #{channel}",
+  "@quickSwitcherJoinChannel": {
+    "placeholders": {
+      "channel": { "type": "String" }
+    }
+  }
 }

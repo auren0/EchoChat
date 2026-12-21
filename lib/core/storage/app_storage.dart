@@ -159,6 +159,7 @@ class AppSettings {
     this.modButtons = defaultModButtons,
     this.favoriteEmotes = const <String>[],
     this.savedTabs = const <SavedChannelTab>[],
+    this.savedActiveTabIndex = 0,
     this.account,
   });
 
@@ -192,6 +193,7 @@ class AppSettings {
   final List<PersistedModButton> modButtons;
   final List<String> favoriteEmotes;
   final List<SavedChannelTab> savedTabs;
+  final int savedActiveTabIndex;
   final AuthAccount? account;
 
   ThemeMode get themeMode => themeChoice.themeMode;
@@ -212,6 +214,7 @@ class AppSettings {
     List<PersistedModButton>? modButtons,
     List<String>? favoriteEmotes,
     List<SavedChannelTab>? savedTabs,
+    int? savedActiveTabIndex,
     AuthAccount? account,
     bool clearAccount = false,
   }) {
@@ -229,6 +232,7 @@ class AppSettings {
       modButtons: modButtons ?? this.modButtons,
       favoriteEmotes: favoriteEmotes ?? this.favoriteEmotes,
       savedTabs: savedTabs ?? this.savedTabs,
+      savedActiveTabIndex: savedActiveTabIndex ?? this.savedActiveTabIndex,
       account: clearAccount ? null : (account ?? this.account),
     );
   }
@@ -248,6 +252,7 @@ class AppSettings {
     'modButtons': modButtons.map((b) => b.toJson()).toList(),
     'favoriteEmotes': favoriteEmotes,
     'savedTabs': savedTabs.map((t) => t.toJson()).toList(),
+    'savedActiveTabIndex': savedActiveTabIndex,
     'account': account?.toJson(),
   };
 
@@ -293,6 +298,7 @@ class AppSettings {
           : defaultModButtons,
       favoriteEmotes: favs,
       savedTabs: parsedTabs,
+      savedActiveTabIndex: (json['savedActiveTabIndex'] as num?)?.toInt() ?? 0,
       account: AuthAccount.fromJson(json['account']),
     );
   }

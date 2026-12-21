@@ -704,6 +704,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dismiss pinned message'**
   String get dismissPinnedTooltip;
+
+  /// No description provided for @quickSwitcherTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch channel (Ctrl+K)'**
+  String get quickSwitcherTooltip;
+
+  /// No description provided for @quickSwitcherHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to open channel or join…'**
+  String get quickSwitcherHint;
+
+  /// No description provided for @quickSwitcherEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No open channels'**
+  String get quickSwitcherEmpty;
+
+  /// No description provided for @quickSwitcherJoinChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Join #{channel}'**
+  String quickSwitcherJoinChannel(String channel);
 }
 
 class _AppLocalizationsDelegate

@@ -348,4 +348,19 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dismissPinnedTooltip => 'Скрыть закреплённое сообщение';
+
+  @override
+  String get quickSwitcherTooltip => 'Переключить канал (Ctrl+K)';
+
+  @override
+  String get quickSwitcherHint =>
+      'Перейти на открытый канал или открыть новый…';
+
+  @override
+  String get quickSwitcherEmpty => 'Нет открытых каналов';
+
+  @override
+  String quickSwitcherJoinChannel(String channel) {
+    return 'Открыть #$channel';
+  }
 }

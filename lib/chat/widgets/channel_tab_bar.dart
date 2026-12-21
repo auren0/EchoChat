@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
@@ -18,6 +19,8 @@ class ChannelTabBar extends StatelessWidget {
     required this.onAddChannel,
     required this.onOpenSettings,
     required this.onOpenBenchmark,
+    this.onReorderTabs,
+    this.onOpenQuickSwitcher,
   });
 
   final List<ChannelTabSession> tabs;
@@ -29,6 +32,8 @@ class ChannelTabBar extends StatelessWidget {
   final VoidCallback onAddChannel;
   final VoidCallback onOpenSettings;
   final VoidCallback onOpenBenchmark;
+  final void Function(int oldIndex, int newIndex)? onReorderTabs;
+  final VoidCallback? onOpenQuickSwitcher;
 
   @override
   Widget build(BuildContext context) {
@@ -62,136 +67,188 @@ class ChannelTabBar extends StatelessWidget {
               ),
             ),
           ),
-          // Channel tabs
+          // Draggable channel tabs + Add Channel button
           Expanded(
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: tabs.length + 1,
-              separatorBuilder: (_, _) => const SizedBox(width: 4),
-              itemBuilder: (context, index) {
-                if (index == tabs.length) {
-                  return Center(
-                    child: IconButton(
-                      onPressed: onAddChannel,
-                      tooltip: l10n.joinChannelTooltip,
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      style: EchoChatSizing.rowIconButtonStyle(
-                        size: EchoChatSizing.compactHeight,
-                        radius: EchoChatSizing.compactRadius,
-                      ),
-                    ),
-                  );
-                }
-                final tab = tabs[index];
-                final active = index == activeIndex;
-                final accent = tab.platform == ChatPlatform.kick
-                    ? ripple.kickAccent
-                    : ripple.twitchAccent;
+            child: Row(
+              children: <Widget>[
+                Flexible(
+                  child: ReorderableListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    shrinkWrap: true,
+                    buildDefaultDragHandles: false,
+                    onReorderItem: (oldIndex, newIndex) =>
+                        onReorderTabs?.call(oldIndex, newIndex),
+                    proxyDecorator: (child, index, animation) {
+                      return Material(
+                        color: Colors.transparent,
+                        elevation: 4,
+                        borderRadius: BorderRadius.circular(
+                          EchoChatSizing.compactRadius,
+                        ),
+                        child: child,
+                      );
+                    },
+                    itemCount: tabs.length,
+                    itemBuilder: (context, index) {
+                      final tab = tabs[index];
+                      final active = index == activeIndex;
+                      final accent = tab.platform == ChatPlatform.kick
+                          ? ripple.kickAccent
+                          : ripple.twitchAccent;
 
-                return Center(
-                  child: AnimatedContainer(
-                    duration: ripple.motionFast,
-                    curve: ripple.motionCurve,
-                    height: EchoChatSizing.compactHeight,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? scheme.secondaryContainer.withValues(alpha: 0.9)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(
-                        EchoChatSizing.compactRadius,
-                      ),
-                      border: Border.all(
-                        color: active
-                            ? scheme.primary.withValues(alpha: 0.35)
-                            : Colors.transparent,
-                      ),
-                    ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(
-                        EchoChatSizing.compactRadius,
-                      ),
-                      onTap: () => onSelectTab(index),
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 7, right: 4),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            _TabChannelAvatar(
-                              avatarUrl: tab.streamInfo?.avatarUrl,
-                              fallbackLetter: tab.channel[0].toUpperCase(),
-                              accent: accent,
-                              isLive: tab.streamInfo?.isLive ?? false,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              tab.streamInfo?.displayName.isNotEmpty == true
-                                  ? tab.streamInfo!.displayName
-                                  : tab.channel,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: active
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: active
-                                    ? scheme.onSecondaryContainer
-                                    : scheme.onSurfaceVariant,
-                              ),
-                            ),
-                            if (!active && tab.unreadMentions > 0) ...<Widget>[
-                              const SizedBox(width: 5),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 5,
-                                  vertical: 1,
-                                ),
+                      return ReorderableDragStartListener(
+                        key: ValueKey<String>('tab-${tab.id}'),
+                        index: index,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: Center(
+                            child: Listener(
+                              onPointerDown: (event) {
+                                if (event.buttons == kMiddleMouseButton) {
+                                  onCloseTab(index);
+                                }
+                              },
+                              child: AnimatedContainer(
+                                duration: ripple.motionFast,
+                                curve: ripple.motionCurve,
+                                height: EchoChatSizing.compactHeight,
                                 decoration: BoxDecoration(
-                                  color: scheme.error,
-                                  borderRadius: BorderRadius.circular(8),
+                                  color: active
+                                      ? scheme.secondaryContainer.withValues(
+                                          alpha: 0.9,
+                                        )
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(
+                                    EchoChatSizing.compactRadius,
+                                  ),
+                                  border: Border.all(
+                                    color: active
+                                        ? scheme.primary.withValues(alpha: 0.35)
+                                        : Colors.transparent,
+                                  ),
                                 ),
-                                child: Text(
-                                  '${tab.unreadMentions}',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: scheme.onError,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                    EchoChatSizing.compactRadius,
+                                  ),
+                                  onTap: () => onSelectTab(index),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(
+                                      left: 7,
+                                      right: 4,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: <Widget>[
+                                        _TabChannelAvatar(
+                                          avatarUrl: tab.streamInfo?.avatarUrl,
+                                          fallbackLetter: tab.channel[0]
+                                              .toUpperCase(),
+                                          accent: accent,
+                                          isLive:
+                                              tab.streamInfo?.isLive ?? false,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          tab.streamInfo?.displayName
+                                                      .isNotEmpty ==
+                                                  true
+                                              ? tab.streamInfo!.displayName
+                                              : tab.channel,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: active
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: active
+                                                ? scheme.onSecondaryContainer
+                                                : scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                        if (!active &&
+                                            tab.unreadMentions > 0) ...<Widget>[
+                                          const SizedBox(width: 5),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 5,
+                                              vertical: 1,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: scheme.error,
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              '${tab.unreadMentions}',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w700,
+                                                color: scheme.onError,
+                                              ),
+                                            ),
+                                          ),
+                                        ] else if (!active &&
+                                            tab.unreadMessages > 0) ...<Widget>[
+                                          const SizedBox(width: 5),
+                                          Container(
+                                            width: 6,
+                                            height: 6,
+                                            decoration: BoxDecoration(
+                                              color: scheme.primary,
+                                              shape: BoxShape.circle,
+                                            ),
+                                          ),
+                                        ],
+                                        const SizedBox(width: 4),
+                                        InkWell(
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
+                                          onTap: () => onCloseTab(index),
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(3),
+                                            child: Icon(
+                                              Icons.close_rounded,
+                                              size: 13,
+                                              color: scheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ] else if (!active &&
-                                tab.unreadMessages > 0) ...<Widget>[
-                              const SizedBox(width: 5),
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: scheme.primary,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ],
-                            const SizedBox(width: 4),
-                            InkWell(
-                              borderRadius: BorderRadius.circular(6),
-                              onTap: () => onCloseTab(index),
-                              child: Padding(
-                                padding: const EdgeInsets.all(3),
-                                child: Icon(
-                                  Icons.close_rounded,
-                                  size: 13,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
+                      );
+                    },
+                  ),
+                ),
+                Center(
+                  child: IconButton(
+                    onPressed: onAddChannel,
+                    tooltip: l10n.joinChannelTooltip,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    style: EchoChatSizing.rowIconButtonStyle(
+                      size: EchoChatSizing.compactHeight,
+                      radius: EchoChatSizing.compactRadius,
                     ),
                   ),
-                );
-              },
+                ),
+              ],
             ),
           ),
           // Status & actions
+          if (onOpenQuickSwitcher != null && tabs.isNotEmpty) ...<Widget>[
+            IconButton(
+              onPressed: onOpenQuickSwitcher,
+              tooltip: l10n.quickSwitcherTooltip,
+              icon: const Icon(Icons.search_rounded, size: 17),
+            ),
+            const SizedBox(width: 4),
+          ],
           _ConnectionChip(status: twitchStatus, user: loggedInUser),
           const SizedBox(width: 4),
           IconButton(

@@ -352,4 +352,19 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get dismissPinnedTooltip => 'Paslėpti prisegtą žinutę';
+
+  @override
+  String get quickSwitcherTooltip => 'Perjungti kanalą (Ctrl+K)';
+
+  @override
+  String get quickSwitcherHint =>
+      'Perjungti atidarytą kanalą arba prisijungti…';
+
+  @override
+  String get quickSwitcherEmpty => 'Nėra atidarytų kanalų';
+
+  @override
+  String quickSwitcherJoinChannel(String channel) {
+    return 'Prisijungti prie #$channel';
+  }
 }

@@ -18,6 +18,7 @@ import '../widgets/chat_view.dart';
 import '../widgets/emote_picker.dart';
 import '../widgets/pinned_message_bar.dart';
 import '../widgets/poll_prediction_banner.dart';
+import '../widgets/quick_switcher_dialog.dart';
 import '../widgets/settings_dialog.dart';
 import '../widgets/user_card_dialog.dart';
 
@@ -62,6 +63,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       context: context,
       builder: (_) => const SettingsDialog(),
     );
+  }
+
+  Future<void> _openQuickSwitcher() async {
+    final session = ref.read(chatSessionProvider);
+    final res = await EchoChatMotion.showAnimatedDialog<QuickSwitcherResult>(
+      context: context,
+      builder: (_) => QuickSwitcherDialog(
+        tabs: session.tabs,
+        activeIndex: session.activeIndex,
+      ),
+    );
+    if (res == null || !mounted) return;
+    if (res.tabIndex != null) {
+      setState(() => _showEmotePicker = false);
+      ref.read(chatSessionProvider.notifier).selectTab(res.tabIndex!);
+    } else if (res.joinChannel != null && res.joinChannel!.isNotEmpty) {
+      ref.read(chatSessionProvider.notifier).openChannel(
+            res.joinChannel!,
+            platform: res.joinPlatform ?? ChatPlatform.twitch,
+          );
+    }
   }
 
   void _openBenchmark() {
@@ -171,6 +193,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 .closeTab(session.activeIndex);
           }
         },
+        const SingleActivator(LogicalKeyboardKey.tab, control: true): () =>
+            ref.read(chatSessionProvider.notifier).selectNextTab(),
+        const SingleActivator(
+          LogicalKeyboardKey.tab,
+          control: true,
+          shift: true,
+        ): () => ref.read(chatSessionProvider.notifier).selectPreviousTab(),
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+            _openQuickSwitcher,
+        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
+            ref.read(chatSessionProvider.notifier).selectTabByNumber(1),
+        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
+            ref.read(chatSessionProvider.notifier).selectTabByNumber(2),
+        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
+            ref.read(chatSessionProvider.notifier).selectTabByNumber(3),
+        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
+            ref.read(chatSessionProvider.notifier).selectTabByNumber(4),
+        const SingleActivator(LogicalKeyboardKey.digit5, control: true): () =>
+            ref.read(chatSessionProvider.notifier).selectTabByNumber(5),
+        const SingleActivator(LogicalKeyboardKey.digit6, control: true): () =>
+            ref.read(chatSessionProvider.notifier).selectTabByNumber(6),
+        const SingleActivator(LogicalKeyboardKey.digit7, control: true): () =>
+            ref.read(chatSessionProvider.notifier).selectTabByNumber(7),
+        const SingleActivator(LogicalKeyboardKey.digit8, control: true): () =>
+            ref.read(chatSessionProvider.notifier).selectTabByNumber(8),
+        const SingleActivator(LogicalKeyboardKey.digit9, control: true): () =>
+            ref.read(chatSessionProvider.notifier).selectTabByNumber(9),
         const SingleActivator(LogicalKeyboardKey.escape): () {
           if (_showEmotePicker) setState(() => _showEmotePicker = false);
         },
@@ -191,6 +240,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 },
                 onCloseTab: (i) =>
                     ref.read(chatSessionProvider.notifier).closeTab(i),
+                onReorderTabs: (oldIndex, newIndex) => ref
+                    .read(chatSessionProvider.notifier)
+                    .reorderTabs(oldIndex, newIndex),
+                onOpenQuickSwitcher: _openQuickSwitcher,
                 onAddChannel: _openAddChannel,
                 onOpenSettings: _openSettings,
                 onOpenBenchmark: _openBenchmark,

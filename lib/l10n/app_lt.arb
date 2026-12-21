@@ -100,5 +100,9 @@
   "pinnedByLabel": "Prisegė {user}",
   "collapsePinnedTooltip": "Suskleisti prisegtą žinutę",
   "expandPinnedTooltip": "Išskleisti prisegtą žinutę",
-  "dismissPinnedTooltip": "Paslėpti prisegtą žinutę"
+  "dismissPinnedTooltip": "Paslėpti prisegtą žinutę",
+  "quickSwitcherTooltip": "Perjungti kanalą (Ctrl+K)",
+  "quickSwitcherHint": "Perjungti atidarytą kanalą arba prisijungti…",
+  "quickSwitcherEmpty": "Nėra atidarytų kanalų",
+  "quickSwitcherJoinChannel": "Prisijungti prie #{channel}"
 }
