@@ -10,6 +10,7 @@ import '../models/chat_message.dart';
 import '../models/emote.dart';
 import 'emote_registry.dart';
 import 'message_tokenizer.dart';
+import 'twitch_helix_service.dart';
 
 /// Kick live chat service using Kick's Pusher WebSocket protocol.
 ///
@@ -26,6 +27,7 @@ class KickChatService {
     required this.onSystemNotice,
     required this.onDeleteMessage,
     required this.onUserBanned,
+    this.onChannelInfo,
     http.Client? httpClient,
   }) : _http = httpClient ?? http.Client();
 
@@ -38,6 +40,7 @@ class KickChatService {
   final void Function(String channel, String text) onSystemNotice;
   final void Function(String channel, String messageId) onDeleteMessage;
   final void Function(String channel, String username) onUserBanned;
+  final void Function(String channel, ChannelStreamInfo info)? onChannelInfo;
   final http.Client _http;
 
   WebSocket? _ws;
@@ -116,6 +119,32 @@ class KickChatService {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
         final chatroom = data['chatroom'] as Map<String, dynamic>?;
         final id = (chatroom?['id'] as num?)?.toInt();
+
+        // Emit Kick channel header info (avatar, live status, title, viewers).
+        if (onChannelInfo != null) {
+          final user = data['user'] as Map<String, dynamic>?;
+          final livestream = data['livestream'] as Map<String, dynamic>?;
+          final categories = livestream?['categories'] as List<dynamic>?;
+          final firstCat = categories != null && categories.isNotEmpty
+              ? categories.first as Map<String, dynamic>?
+              : null;
+          onChannelInfo!(
+            slug,
+            ChannelStreamInfo(
+              login: slug,
+              displayName: user?['username']?.toString() ?? slug,
+              avatarUrl: user?['profile_pic']?.toString(),
+              isLive: livestream != null && livestream['is_live'] == true,
+              viewerCount: (livestream?['viewer_count'] as num?)?.toInt() ?? 0,
+              startedAt: DateTime.tryParse(
+                livestream?['start_time']?.toString() ?? '',
+              ),
+              title: livestream?['session_title']?.toString() ?? '',
+              categoryName: firstCat?['name']?.toString() ?? '',
+              fetchedAt: DateTime.now(),
+            ),
+          );
+        }
 
         // Register channel-specific Kick emotes if present.
         final rawEmotes = data['emotes'] as List<dynamic>?;

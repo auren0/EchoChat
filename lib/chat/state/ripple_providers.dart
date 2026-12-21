@@ -271,6 +271,8 @@ class ChannelTabSession {
   String? roomId;
   int unreadMessages = 0;
   int unreadMentions = 0;
+  ChannelStreamInfo? streamInfo;
+  ChannelPointsState? channelPoints;
   ChannelPoll? activePoll;
   ChannelPrediction? activePrediction;
   final LinkedHashSet<String> recentUsers = LinkedHashSet<String>();
@@ -333,6 +335,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
   StreamSubscription<ConnectionStatus>? _statusSub;
   StreamSubscription<EmoteSetChangeEvent>? _emoteChangeSub;
   Timer? _pollRefreshTimer;
+  Timer? _channelInfoTimer;
   KickChatService? _kickService;
   TwitchEventSubClient? _eventSub;
   final Set<ChannelTabSession> _ownedTabs = <ChannelTabSession>{};
@@ -347,6 +350,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     _statusSub?.cancel();
     _emoteChangeSub?.cancel();
     _pollRefreshTimer?.cancel();
+    _channelInfoTimer?.cancel();
 
     _kickService = KickChatService(
       emoteRegistry: registry,
@@ -367,6 +371,13 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
           channel: channel,
           text: '$user was banned.',
         );
+      },
+      onChannelInfo: (channel, info) {
+        final tab = _findTab(ChatPlatform.kick, channel);
+        if (tab != null && !info.sameContentAs(tab.streamInfo)) {
+          tab.streamInfo = info;
+          state = state.copyWith(revision: state.revision + 1);
+        }
       },
     );
 
@@ -405,6 +416,12 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       (_) => refreshActiveChannelPolls(),
     );
 
+    // Periodically refresh channel stream headers & avatars (Helix cached).
+    _channelInfoTimer = Timer.periodic(
+      const Duration(seconds: 45),
+      (_) => refreshAllChannelHeaders(),
+    );
+
     // Preload global emotes & badges immediately on startup.
     // ignore: unawaited_futures
     registry.ensureGlobalsLoaded();
@@ -414,6 +431,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       _statusSub?.cancel();
       _emoteChangeSub?.cancel();
       _pollRefreshTimer?.cancel();
+      _channelInfoTimer?.cancel();
       // ignore: unawaited_futures
       _kickService?.dispose();
       // ignore: unawaited_futures
@@ -472,6 +490,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
 
     if (platform == ChatPlatform.twitch) {
       ref.read(twitchIrcClientProvider).joinChannel(channel);
+      unawaited(_refreshChannelHeader(session));
       unawaited(
         ref.read(emoteRegistryProvider).loadTwitchChannel(channel).then((_) {
           final roomId = ref
@@ -528,6 +547,60 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     );
     // ignore: unawaited_futures
     refreshActiveChannelPolls();
+    if (tab.platform == ChatPlatform.twitch) {
+      unawaited(_refreshChannelHeader(tab));
+    }
+  }
+
+  Future<void> refreshAllChannelHeaders({bool force = false}) async {
+    for (final tab in state.tabs) {
+      if (tab.platform == ChatPlatform.twitch) {
+        unawaited(_refreshChannelHeader(tab, forceRefresh: force));
+      }
+    }
+  }
+
+  Future<void> _refreshChannelHeader(
+    ChannelTabSession tab, {
+    bool forceRefresh = false,
+  }) async {
+    if (!ref.mounted || tab.platform != ChatPlatform.twitch) return;
+    final account = ref.read(settingsProvider).account;
+    final helix = ref.read(twitchHelixServiceProvider);
+    final info = await helix.fetchChannelStreamInfo(
+      login: tab.channel,
+      broadcasterId: tab.roomId,
+      account: account,
+      forceRefresh: forceRefresh,
+    );
+    if (!ref.mounted || !_ownedTabs.contains(tab)) return;
+    var changed = false;
+    if (info != null && !info.sameContentAs(tab.streamInfo)) {
+      tab.streamInfo = info;
+      if (info.broadcasterId != null && info.broadcasterId!.isNotEmpty) {
+        tab.roomId ??= info.broadcasterId;
+      }
+      changed = true;
+    }
+    if (account != null &&
+        RippleFeatureFlags.enableExperimentalGqlChannelPoints) {
+      final pts = await helix.fetchExperimentalChannelPoints(
+        channelLogin: tab.channel,
+        account: account,
+      );
+      if (!ref.mounted || !_ownedTabs.contains(tab)) return;
+      if (pts?.balance != tab.channelPoints?.balance ||
+          pts?.availableClaimId != tab.channelPoints?.availableClaimId) {
+        tab.channelPoints = pts;
+        changed = true;
+      }
+    } else if (tab.channelPoints != null) {
+      tab.channelPoints = null;
+      changed = true;
+    }
+    if (changed) {
+      state = state.copyWith(revision: state.revision + 1);
+    }
   }
 
   void setReplyingTo(ChatMessage? message) {

@@ -9,6 +9,7 @@ import '../models/emote.dart';
 import '../spike/spike_benchmark_screen.dart';
 import '../state/ripple_providers.dart';
 import '../widgets/add_channel_dialog.dart';
+import '../widgets/channel_header.dart';
 import '../widgets/channel_tab_bar.dart';
 import '../widgets/chat_input_bar.dart';
 import '../widgets/chat_message_row.dart';
@@ -205,6 +206,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         children: <Widget>[
                           Column(
                             children: <Widget>[
+                              ChannelHeader(
+                                channel: activeTab.channel,
+                                platform: activeTab.platform,
+                                info: activeTab.streamInfo,
+                                onOpenStream: () {
+                                  final url =
+                                      activeTab.platform == ChatPlatform.kick
+                                      ? 'https://kick.com/${activeTab.channel}'
+                                      : 'https://twitch.tv/${activeTab.channel}';
+                                  // ignore: unawaited_futures
+                                  _openLink(url);
+                                },
+                              ),
                               Expanded(
                                 child: ChatView(
                                   key: ValueKey<String>(activeTab.id),
@@ -245,6 +259,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     emoteCache: emoteCache,
                                     emoteClock: emoteClock,
                                     replyingTo: session.replyingTo,
+                                    channelPoints: activeTab.channelPoints,
                                     onCancelReply: () => ref
                                         .read(chatSessionProvider.notifier)
                                         .setReplyingTo(null),

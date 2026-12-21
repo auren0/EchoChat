@@ -112,21 +112,21 @@ class ChannelTabBar extends StatelessWidget {
                       ),
                       onTap: () => onSelectTab(index),
                       child: Padding(
-                        padding: const EdgeInsets.only(left: 10, right: 4),
+                        padding: const EdgeInsets.only(left: 7, right: 4),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                color: accent,
-                                shape: BoxShape.circle,
-                              ),
+                            _TabChannelAvatar(
+                              avatarUrl: tab.streamInfo?.avatarUrl,
+                              fallbackLetter: tab.channel[0].toUpperCase(),
+                              accent: accent,
+                              isLive: tab.streamInfo?.isLive ?? false,
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              tab.channel,
+                              tab.streamInfo?.displayName.isNotEmpty == true
+                                  ? tab.streamInfo!.displayName
+                                  : tab.channel,
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: active
@@ -256,6 +256,62 @@ class _ConnectionChip extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _TabChannelAvatar extends StatelessWidget {
+  const _TabChannelAvatar({
+    required this.avatarUrl,
+    required this.fallbackLetter,
+    required this.accent,
+    required this.isLive,
+  });
+
+  final String? avatarUrl;
+  final String fallbackLetter;
+  final Color accent;
+  final bool isLive;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasAvatar = avatarUrl != null && avatarUrl!.isNotEmpty;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        CircleAvatar(
+          radius: 9,
+          backgroundColor: accent.withValues(alpha: 0.2),
+          backgroundImage: hasAvatar ? NetworkImage(avatarUrl!) : null,
+          child: hasAvatar
+              ? null
+              : Text(
+                  fallbackLetter,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+        ),
+        if (isLive)
+          Positioned(
+            right: -1,
+            bottom: -1,
+            child: Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFF3B30),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.surface,
+                  width: 1,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

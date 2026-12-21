@@ -8,6 +8,7 @@ import '../../l10n/l10n.dart';
 import '../../theme/ripple_theme.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
+import '../services/twitch_helix_service.dart';
 
 class _AutocompleteItem {
   const _AutocompleteItem.emote(this.emote) : username = null;
@@ -36,6 +37,8 @@ class ChatInputBar extends StatefulWidget {
     required this.onRequestSignIn,
     this.replyingTo,
     this.onCancelReply,
+    this.channelPoints,
+    this.onClaimBonusPoints,
     this.controller,
   });
 
@@ -51,6 +54,8 @@ class ChatInputBar extends StatefulWidget {
   final VoidCallback onRequestSignIn;
   final ChatMessage? replyingTo;
   final VoidCallback? onCancelReply;
+  final ChannelPointsState? channelPoints;
+  final VoidCallback? onClaimBonusPoints;
   final TextEditingController? controller;
 
   @override
@@ -334,6 +339,13 @@ class _ChatInputBarState extends State<ChatInputBar> {
           // Input row — uniform height, shape, and radius across field & buttons
           Row(
             children: <Widget>[
+              if (widget.channelPoints != null) ...<Widget>[
+                _ChannelPointsChip(
+                  points: widget.channelPoints!,
+                  onClaimBonus: widget.onClaimBonusPoints,
+                ),
+                const SizedBox(width: 6),
+              ],
               Expanded(
                 child: SizedBox(
                   height: RippleSizing.controlHeight,
@@ -387,6 +399,69 @@ class _ChatInputBarState extends State<ChatInputBar> {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ChannelPointsChip extends StatelessWidget {
+  const _ChannelPointsChip({required this.points, this.onClaimBonus});
+
+  final ChannelPointsState points;
+  final VoidCallback? onClaimBonus;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
+    final formatted = points.balance >= 1000
+        ? '${(points.balance / 1000).toStringAsFixed(1)}k'
+        : '${points.balance}';
+    return Tooltip(
+      message: points.hasBonusChest
+          ? l10n.claimBonusTooltip
+          : l10n.channelPointsTooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(RippleSizing.controlRadius),
+        onTap: points.hasBonusChest ? onClaimBonus : null,
+        child: Container(
+          height: RippleSizing.controlHeight,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: points.hasBonusChest
+                ? const Color(0xFF22C55E).withValues(alpha: 0.2)
+                : scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(RippleSizing.controlRadius),
+            border: Border.all(
+              color: points.hasBonusChest
+                  ? const Color(0xFF22C55E).withValues(alpha: 0.65)
+                  : scheme.outlineVariant.withValues(alpha: 0.4),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                points.hasBonusChest
+                    ? Icons.card_giftcard_rounded
+                    : Icons.toll_rounded,
+                size: 16,
+                color: points.hasBonusChest
+                    ? const Color(0xFF22C55E)
+                    : scheme.primary,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                formatted,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

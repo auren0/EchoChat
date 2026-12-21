@@ -6,6 +6,74 @@ import 'package:http/http.dart' as http;
 import '../../core/storage/app_storage.dart';
 
 @immutable
+class ChannelStreamInfo {
+  const ChannelStreamInfo({
+    required this.login,
+    required this.displayName,
+    this.broadcasterId,
+    this.avatarUrl,
+    this.isLive = false,
+    this.viewerCount = 0,
+    this.startedAt,
+    this.title = '',
+    this.categoryName = '',
+    required this.fetchedAt,
+  });
+
+  final String login;
+  final String displayName;
+  final String? broadcasterId;
+  final String? avatarUrl;
+  final bool isLive;
+  final int viewerCount;
+  final DateTime? startedAt;
+  final String title;
+  final String categoryName;
+  final DateTime fetchedAt;
+
+  Duration? get uptime =>
+      isLive && startedAt != null ? DateTime.now().difference(startedAt!) : null;
+
+  bool sameContentAs(ChannelStreamInfo? other) {
+    if (other == null) return false;
+    return login == other.login &&
+        displayName == other.displayName &&
+        broadcasterId == other.broadcasterId &&
+        avatarUrl == other.avatarUrl &&
+        isLive == other.isLive &&
+        viewerCount == other.viewerCount &&
+        startedAt == other.startedAt &&
+        title == other.title &&
+        categoryName == other.categoryName;
+  }
+}
+
+/// Optional viewer channel points snapshot (gated behind feature flag).
+@immutable
+class ChannelPointsState {
+  const ChannelPointsState({
+    required this.balance,
+    this.availableClaimId,
+    this.pointsName,
+  });
+
+  final int balance;
+  final String? availableClaimId;
+  final String? pointsName;
+
+  bool get hasBonusChest =>
+      availableClaimId != null && availableClaimId!.isNotEmpty;
+}
+
+/// Feature flags for experimental/unofficial capabilities.
+abstract final class RippleFeatureFlags {
+  /// Disabled by default: official Helix does not expose viewer channel points,
+  /// and Twitch GQL (`ChannelPointsContext`) rejects 3rd-party OAuth tokens and
+  /// Client-IDs with HTTP 400 / empty data.
+  static const bool enableExperimentalGqlChannelPoints = false;
+}
+
+@immutable
 class TwitchUserProfile {
   const TwitchUserProfile({
     required this.id,
@@ -112,6 +180,258 @@ class TwitchHelixService {
     : _http = httpClient ?? http.Client();
 
   final http.Client _http;
+  final Map<String, ChannelStreamInfo> _streamInfoCache =
+      <String, ChannelStreamInfo>{};
+  static const Duration _cacheTtl = Duration(seconds: 30);
+
+  ChannelStreamInfo? getCachedStreamInfo(String login) =>
+      _streamInfoCache[login.trim().toLowerCase()];
+
+  /// Fetches channel avatar, live status, uptime, viewer count, stream title,
+  /// and category via Helix (`Get Users`, `Get Streams`, `Get Channels`) when
+  /// signed in, with public GQL fallback when anonymous. Results are cached.
+  Future<ChannelStreamInfo?> fetchChannelStreamInfo({
+    required String login,
+    String? broadcasterId,
+    AuthAccount? account,
+    bool forceRefresh = false,
+  }) async {
+    final lower = login.trim().toLowerCase();
+    if (lower.isEmpty) return null;
+
+    final cached = _streamInfoCache[lower];
+    if (!forceRefresh &&
+        cached != null &&
+        DateTime.now().difference(cached.fetchedAt) < _cacheTtl) {
+      return cached;
+    }
+
+    ChannelStreamInfo? info;
+    if (account != null && account.clientId.isNotEmpty) {
+      info = await _fetchStreamInfoHelix(
+        lower: lower,
+        broadcasterId: broadcasterId ?? cached?.broadcasterId,
+        account: account,
+      );
+    }
+    info ??= await _fetchStreamInfoPublicGql(lower);
+
+    if (info != null) {
+      _streamInfoCache[lower] = info;
+    }
+    return info ?? cached;
+  }
+
+  Future<ChannelStreamInfo?> _fetchStreamInfoHelix({
+    required String lower,
+    required String? broadcasterId,
+    required AuthAccount account,
+  }) async {
+    try {
+      final headers = _headers(account);
+      final futures = await Future.wait<http.Response>(<Future<http.Response>>[
+        _http
+            .get(
+              Uri.parse('https://api.twitch.tv/helix/users?login=$lower'),
+              headers: headers,
+            )
+            .timeout(const Duration(seconds: 8)),
+        _http
+            .get(
+              Uri.parse(
+                'https://api.twitch.tv/helix/streams?user_login=$lower',
+              ),
+              headers: headers,
+            )
+            .timeout(const Duration(seconds: 8)),
+      ]);
+
+      final userResp = futures[0];
+      final streamResp = futures[1];
+      if (userResp.statusCode != 200 && streamResp.statusCode != 200) {
+        return null;
+      }
+
+      String? resolvedId = broadcasterId;
+      String displayName = lower;
+      String? avatarUrl;
+
+      if (userResp.statusCode == 200) {
+        final users =
+            (jsonDecode(userResp.body) as Map<String, dynamic>)['data']
+                as List<dynamic>?;
+        if (users != null && users.isNotEmpty && users.first is Map) {
+          final u = users.first as Map<String, dynamic>;
+          resolvedId = u['id']?.toString() ?? resolvedId;
+          displayName = u['display_name']?.toString() ?? displayName;
+          avatarUrl = u['profile_image_url']?.toString();
+        }
+      }
+
+      var isLive = false;
+      var viewerCount = 0;
+      DateTime? startedAt;
+      var title = '';
+      var categoryName = '';
+
+      if (streamResp.statusCode == 200) {
+        final streams =
+            (jsonDecode(streamResp.body) as Map<String, dynamic>)['data']
+                as List<dynamic>?;
+        if (streams != null && streams.isNotEmpty && streams.first is Map) {
+          final s = streams.first as Map<String, dynamic>;
+          isLive = (s['type']?.toString() ?? 'live') == 'live';
+          viewerCount = (s['viewer_count'] as num?)?.toInt() ?? 0;
+          startedAt = DateTime.tryParse(s['started_at']?.toString() ?? '');
+          title = s['title']?.toString() ?? '';
+          categoryName = s['game_name']?.toString() ?? '';
+          resolvedId ??= s['user_id']?.toString();
+          final sName = s['user_name']?.toString();
+          if (sName != null && sName.isNotEmpty) displayName = sName;
+        }
+      }
+
+      // If offline or missing title/category, query Helix Get Channels.
+      if ((!isLive || title.isEmpty) &&
+          resolvedId != null &&
+          resolvedId.isNotEmpty) {
+        final chResp = await _http
+            .get(
+              Uri.parse(
+                'https://api.twitch.tv/helix/channels?broadcaster_id=$resolvedId',
+              ),
+              headers: headers,
+            )
+            .timeout(const Duration(seconds: 8));
+        if (chResp.statusCode == 200) {
+          final channels =
+              (jsonDecode(chResp.body) as Map<String, dynamic>)['data']
+                  as List<dynamic>?;
+          if (channels != null &&
+              channels.isNotEmpty &&
+              channels.first is Map) {
+            final c = channels.first as Map<String, dynamic>;
+            if (title.isEmpty) title = c['title']?.toString() ?? '';
+            if (categoryName.isEmpty) {
+              categoryName = c['game_name']?.toString() ?? '';
+            }
+          }
+        }
+      }
+
+      return ChannelStreamInfo(
+        login: lower,
+        displayName: displayName,
+        broadcasterId: resolvedId,
+        avatarUrl: avatarUrl,
+        isLive: isLive,
+        viewerCount: viewerCount,
+        startedAt: startedAt,
+        title: title,
+        categoryName: categoryName,
+        fetchedAt: DateTime.now(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<ChannelStreamInfo?> _fetchStreamInfoPublicGql(String lower) async {
+    try {
+      final resp = await _http
+          .post(
+            Uri.parse('https://gql.twitch.tv/gql'),
+            headers: const <String, String>{
+              'Client-Id': 'kimne78kx3ncx6brgo4mv6wki5h1ko',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode(<String, Object?>{
+              'query':
+                  r'query($login:String!){user(login:$login){id login displayName profileImageURL(width:70) stream{viewersCount createdAt game{name}} broadcastSettings{title game{name}}}}',
+              'variables': <String, Object?>{'login': lower},
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode != 200) return null;
+      final root = jsonDecode(resp.body) as Map<String, dynamic>;
+      final user =
+          (root['data'] as Map<String, dynamic>?)?['user']
+              as Map<String, dynamic>?;
+      if (user == null) return null;
+
+      final stream = user['stream'] as Map<String, dynamic>?;
+      final broadcast = user['broadcastSettings'] as Map<String, dynamic>?;
+      final streamGame =
+          (stream?['game'] as Map<String, dynamic>?)?['name']?.toString();
+      final broadcastGame =
+          (broadcast?['game'] as Map<String, dynamic>?)?['name']?.toString();
+
+      return ChannelStreamInfo(
+        login: lower,
+        displayName: user['displayName']?.toString() ?? lower,
+        broadcasterId: user['id']?.toString(),
+        avatarUrl: user['profileImageURL']?.toString(),
+        isLive: stream != null,
+        viewerCount: (stream?['viewersCount'] as num?)?.toInt() ?? 0,
+        startedAt: DateTime.tryParse(stream?['createdAt']?.toString() ?? ''),
+        title: broadcast?['title']?.toString() ?? '',
+        categoryName: streamGame ?? broadcastGame ?? '',
+        fetchedAt: DateTime.now(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Experimental GQL channel points lookup behind
+  /// [RippleFeatureFlags.enableExperimentalGqlChannelPoints].
+  /// Returns `null` when disabled or rejected by Twitch GQL so the UI hides
+  /// the points chip gracefully.
+  Future<ChannelPointsState?> fetchExperimentalChannelPoints({
+    required String channelLogin,
+    required AuthAccount account,
+  }) async {
+    if (!RippleFeatureFlags.enableExperimentalGqlChannelPoints) return null;
+    try {
+      final resp = await _http
+          .post(
+            Uri.parse('https://gql.twitch.tv/gql'),
+            headers: <String, String>{
+              'Client-Id': account.clientId,
+              'Authorization': 'OAuth ${account.accessToken}',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode(<String, Object?>{
+              'operationName': 'ChannelPointsContext',
+              'variables': <String, Object?>{'channelLogin': channelLogin},
+              'extensions': const <String, Object?>{
+                'persistedQuery': <String, Object?>{
+                  'version': 1,
+                  'sha256Hash':
+                      '1530a003a7d374b0380b79db0be0534f30ff46e61cffa2bc0e2468a909fbc024',
+                },
+              },
+            }),
+          )
+          .timeout(const Duration(seconds: 6));
+      if (resp.statusCode != 200) return null;
+      final root = jsonDecode(resp.body) as Map<String, dynamic>;
+      final data = root['data'] as Map<String, dynamic>?;
+      final community = data?['community'] as Map<String, dynamic>?;
+      final channel = community?['channel'] as Map<String, dynamic>?;
+      final self = channel?['self'] as Map<String, dynamic>?;
+      final points = self?['communityPoints'] as Map<String, dynamic>?;
+      final balance = (points?['balance'] as num?)?.toInt();
+      if (balance == null) return null;
+      final claim = points?['availableClaim'] as Map<String, dynamic>?;
+      return ChannelPointsState(
+        balance: balance,
+        availableClaimId: claim?['id']?.toString(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 
   Map<String, String> _headers(AuthAccount account) => <String, String>{
     'Authorization': 'Bearer ${account.accessToken}',
