@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/emote_engine/animated_emote_widget.dart';
+import '../../theme/ripple_theme.dart';
 import '../models/chat_message.dart';
 import '../services/twitch_helix_service.dart';
 import '../state/ripple_providers.dart';
@@ -321,12 +322,19 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                                     type: btn.type,
                                     durationSeconds: btn.durationSeconds,
                                   ),
-                            style: btn.type == ModActionType.ban
-                                ? FilledButton.styleFrom(
-                                    backgroundColor: scheme.errorContainer,
-                                    foregroundColor: scheme.onErrorContainer,
-                                  )
-                                : null,
+                            style: RippleSizing.rowButtonStyle(
+                              height: RippleSizing.compactHeight,
+                              radius: RippleSizing.compactRadius,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              backgroundColor: btn.type == ModActionType.ban
+                                  ? scheme.errorContainer
+                                  : null,
+                              foregroundColor: btn.type == ModActionType.ban
+                                  ? scheme.onErrorContainer
+                                  : null,
+                            ),
                             icon: Icon(btn.toButton().icon, size: 15),
                             label: Text(btn.label),
                           ),

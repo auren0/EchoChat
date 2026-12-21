@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/emote_engine/decoded_emote.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../theme/ripple_theme.dart';
 import '../irc/irc_parser.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
@@ -277,6 +278,10 @@ class _SpikeBenchmarkScreenState extends State<SpikeBenchmarkScreen> {
         actions: <Widget>[
           FilledButton.tonalIcon(
             onPressed: _ready ? () => _toggleStream(!_streaming) : null,
+            style: RippleSizing.rowButtonStyle(
+              height: RippleSizing.compactHeight,
+              radius: RippleSizing.compactRadius,
+            ),
             icon: Icon(_streaming ? Icons.pause_rounded : Icons.play_arrow_rounded),
             label: Text(_streaming ? 'Pause 100 msg/s' : 'Start 100 msg/s'),
           ),

@@ -326,25 +326,33 @@ class _ChatInputBarState extends State<ChatInputBar> {
                 ],
               ),
             ),
-          // Input row
+          // Input row — uniform height, shape, and radius across field & buttons
           Row(
             children: <Widget>[
               Expanded(
-                child: Focus(
-                  onKeyEvent: _handleKey,
-                  child: TextField(
-                    controller: _ctrl,
-                    focusNode: _focusNode,
-                    enabled: canSend,
-                    maxLength: 500,
-                    onSubmitted: (_) => _submit(),
-                    decoration: InputDecoration(
-                      counterText: '',
-                      hintText: widget.platform == ChatPlatform.kick
-                          ? 'Kick chat (read-only)'
-                          : canSend
-                          ? 'Send a message to #${widget.channelName}… (Tab for emotes/@user)'
-                          : 'Read-only — sign in to Twitch to chat in #${widget.channelName}',
+                child: SizedBox(
+                  height: RippleSizing.controlHeight,
+                  child: Focus(
+                    onKeyEvent: _handleKey,
+                    child: TextField(
+                      controller: _ctrl,
+                      focusNode: _focusNode,
+                      enabled: canSend,
+                      maxLength: 500,
+                      onSubmitted: (_) => _submit(),
+                      style: const TextStyle(fontSize: 13.5),
+                      decoration: InputDecoration(
+                        counterText: '',
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 9,
+                        ),
+                        hintText: widget.platform == ChatPlatform.kick
+                            ? 'Kick chat (read-only)'
+                            : canSend
+                            ? 'Send a message to #${widget.channelName}… (Tab for emotes/@user)'
+                            : 'Read-only — sign in to Twitch to chat in #${widget.channelName}',
+                      ),
                     ),
                   ),
                 ),
@@ -353,18 +361,21 @@ class _ChatInputBarState extends State<ChatInputBar> {
               IconButton.filledTonal(
                 onPressed: widget.onToggleEmotePicker,
                 tooltip: 'Emote Picker',
+                style: RippleSizing.rowIconButtonStyle(),
                 icon: const Icon(Icons.emoji_emotions_outlined, size: 19),
               ),
               const SizedBox(width: 6),
               if (canSend)
                 FilledButton.icon(
                   onPressed: _submit,
+                  style: RippleSizing.rowButtonStyle(),
                   icon: const Icon(Icons.send_rounded, size: 16),
                   label: const Text('Send'),
                 )
               else if (widget.platform == ChatPlatform.twitch)
                 FilledButton.tonalIcon(
                   onPressed: widget.onRequestSignIn,
+                  style: RippleSizing.rowButtonStyle(),
                   icon: const Icon(Icons.login_rounded, size: 16),
                   label: const Text('Sign in'),
                 ),

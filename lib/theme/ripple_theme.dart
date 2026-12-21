@@ -115,6 +115,80 @@ class RippleThemeData extends ThemeExtension<RippleThemeData> {
   }
 }
 
+/// Shared control heights, corner radii, and button shapes so every button and
+/// icon button in a row shares identical geometry.
+abstract final class RippleSizing {
+  static const double controlHeight = 38.0;
+  static const double controlRadius = 11.0;
+
+  static const double compactHeight = 32.0;
+  static const double compactRadius = 9.0;
+
+  static const double tileRadius = 12.0;
+  static const double cardRadius = 16.0;
+
+  static const EdgeInsets tilePadding = EdgeInsets.symmetric(
+    horizontal: 14,
+    vertical: 4,
+  );
+
+  static RoundedRectangleBorder controlShape([double radius = controlRadius]) =>
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
+
+  static RoundedRectangleBorder compactShape() =>
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(compactRadius));
+
+  static RoundedRectangleBorder tileShape() =>
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(tileRadius));
+
+  static ButtonStyle rowButtonStyle({
+    double height = controlHeight,
+    double radius = controlRadius,
+    EdgeInsetsGeometry padding = const EdgeInsets.symmetric(horizontal: 14),
+    Color? backgroundColor,
+    Color? foregroundColor,
+  }) {
+    return ButtonStyle(
+      minimumSize: WidgetStatePropertyAll<Size>(Size(0, height)),
+      maximumSize: WidgetStatePropertyAll<Size>(Size(double.infinity, height)),
+      fixedSize: WidgetStatePropertyAll<Size>(Size.fromHeight(height)),
+      padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(padding),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.standard,
+      shape: WidgetStatePropertyAll<OutlinedBorder>(controlShape(radius)),
+      backgroundColor: backgroundColor == null
+          ? null
+          : WidgetStatePropertyAll<Color>(backgroundColor),
+      foregroundColor: foregroundColor == null
+          ? null
+          : WidgetStatePropertyAll<Color>(foregroundColor),
+    );
+  }
+
+  static ButtonStyle rowIconButtonStyle({
+    double size = controlHeight,
+    double radius = controlRadius,
+    Color? backgroundColor,
+    Color? foregroundColor,
+  }) {
+    return ButtonStyle(
+      minimumSize: WidgetStatePropertyAll<Size>(Size.square(size)),
+      maximumSize: WidgetStatePropertyAll<Size>(Size.square(size)),
+      fixedSize: WidgetStatePropertyAll<Size>(Size.square(size)),
+      padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(EdgeInsets.zero),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.standard,
+      shape: WidgetStatePropertyAll<OutlinedBorder>(controlShape(radius)),
+      backgroundColor: backgroundColor == null
+          ? null
+          : WidgetStatePropertyAll<Color>(backgroundColor),
+      foregroundColor: foregroundColor == null
+          ? null
+          : WidgetStatePropertyAll<Color>(foregroundColor),
+    );
+  }
+}
+
 class RippleTheme {
   static const Color defaultSeed = Color(0xFF7C5CFF);
 
@@ -140,8 +214,27 @@ class RippleTheme {
         elevation: 0,
         color: scheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(RippleSizing.cardRadius),
           side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        shape: RippleSizing.tileShape(),
+        contentPadding: RippleSizing.tilePadding,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: RippleSizing.rowButtonStyle(),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: RippleSizing.rowButtonStyle(),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: RippleSizing.rowButtonStyle(),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: RippleSizing.rowIconButtonStyle(
+          size: RippleSizing.compactHeight,
+          radius: RippleSizing.compactRadius,
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -157,19 +250,19 @@ class RippleTheme {
           vertical: 10,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(RippleSizing.controlRadius),
           borderSide: BorderSide(
             color: scheme.outlineVariant.withValues(alpha: 0.4),
           ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(RippleSizing.controlRadius),
           borderSide: BorderSide(
             color: scheme.outlineVariant.withValues(alpha: 0.35),
           ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(RippleSizing.controlRadius),
           borderSide: BorderSide(color: scheme.primary, width: 1.5),
         ),
       ),

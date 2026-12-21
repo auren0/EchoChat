@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../theme/ripple_theme.dart';
 import '../models/emote.dart';
 
 /// Material 3 Emote Picker popover with tabs (Favorites, Channel, Personal,
@@ -122,19 +123,57 @@ class _EmotePickerState extends State<EmotePicker> {
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: TextField(
-                      controller: _searchCtrl,
-                      autofocus: true,
-                      onChanged: (v) => setState(() => _query = v.trim()),
-                      decoration: const InputDecoration(
-                        hintText: 'Search emotes…',
-                        prefixIcon: Icon(Icons.search_rounded, size: 18),
+                    child: SizedBox(
+                      height: RippleSizing.compactHeight,
+                      child: TextField(
+                        controller: _searchCtrl,
+                        autofocus: true,
+                        onChanged: (v) => setState(() => _query = v.trim()),
+                        style: const TextStyle(fontSize: 13),
+                        decoration: InputDecoration(
+                          hintText: 'Search emotes…',
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          prefixIcon: const Icon(Icons.search_rounded, size: 17),
+                          prefixIconConstraints: const BoxConstraints(
+                            minWidth: 32,
+                            minHeight: RippleSizing.compactHeight,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(
+                              RippleSizing.compactRadius,
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(
+                              RippleSizing.compactRadius,
+                            ),
+                            borderSide: BorderSide(
+                              color: scheme.outlineVariant.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(
+                              RippleSizing.compactRadius,
+                            ),
+                            borderSide: BorderSide(
+                              color: scheme.primary,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 6),
                   IconButton(
                     onPressed: widget.onClose,
+                    style: RippleSizing.rowIconButtonStyle(
+                      size: RippleSizing.compactHeight,
+                      radius: RippleSizing.compactRadius,
+                    ),
                     icon: const Icon(Icons.close_rounded, size: 18),
                   ),
                 ],

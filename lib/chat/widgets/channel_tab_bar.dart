@@ -97,9 +97,9 @@ class ChannelTabBar extends StatelessWidget {
                       onPressed: onAddChannel,
                       tooltip: 'Join channel (Ctrl+T)',
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(30, 30),
-                        padding: EdgeInsets.zero,
+                      style: RippleSizing.rowIconButtonStyle(
+                        size: RippleSizing.compactHeight,
+                        radius: RippleSizing.compactRadius,
                       ),
                     ),
                   );
@@ -114,12 +114,14 @@ class ChannelTabBar extends StatelessWidget {
                   child: AnimatedContainer(
                     duration: ripple.motionFast,
                     curve: ripple.motionCurve,
-                    height: 32,
+                    height: RippleSizing.compactHeight,
                     decoration: BoxDecoration(
                       color: active
                           ? scheme.secondaryContainer.withValues(alpha: 0.9)
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(
+                        RippleSizing.compactRadius,
+                      ),
                       border: Border.all(
                         color: active
                             ? scheme.primary.withValues(alpha: 0.35)
@@ -127,7 +129,9 @@ class ChannelTabBar extends StatelessWidget {
                       ),
                     ),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(
+                        RippleSizing.compactRadius,
+                      ),
                       onTap: () => onSelectTab(index),
                       child: Padding(
                         padding: const EdgeInsets.only(left: 10, right: 4),
@@ -255,10 +259,11 @@ class _ConnectionChip extends StatelessWidget {
       ConnectionStatus.disconnected => (scheme.outline, 'Offline'),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      height: RippleSizing.compactHeight,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(RippleSizing.compactRadius),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/storage/app_storage.dart';
+import '../../theme/ripple_theme.dart';
 import '../state/ripple_providers.dart';
 import 'chat_message_row.dart';
 
@@ -360,25 +361,29 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                   // 3. Chat & Moderation
                   _sectionHeader(context, 'Chat & Moderation'),
                   SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
+                    shape: RippleSizing.tileShape(),
+                    contentPadding: RippleSizing.tilePadding,
                     title: const Text('Show timestamps'),
                     value: settings.showTimestamps,
                     onChanged: notifier.setShowTimestamps,
                   ),
                   SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
+                    shape: RippleSizing.tileShape(),
+                    contentPadding: RippleSizing.tilePadding,
                     title: const Text('Alternating row shading'),
                     value: settings.alternatingRows,
                     onChanged: notifier.setAlternatingRows,
                   ),
                   SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
+                    shape: RippleSizing.tileShape(),
+                    contentPadding: RippleSizing.tilePadding,
                     title: const Text('Pause chat on mouse hover'),
                     value: settings.pauseOnHover,
                     onChanged: notifier.setPauseOnHover,
                   ),
                   SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
+                    shape: RippleSizing.tileShape(),
+                    contentPadding: RippleSizing.tilePadding,
                     title: const Text('Show inline moderation buttons'),
                     subtitle: const Text(
                       'Quick delete / timeout / ban buttons next to each message',
