@@ -1,4 +1,5 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,8 @@ import '../models/chat_message.dart';
 import '../state/message_buffer.dart';
 import 'chat_message_row.dart';
 import 'chat_selection.dart';
+
+enum _ChatContextAction { copy, reply, selectAll }
 
 /// High-performance chat list supporting 5000+ messages, 100+ msg/s,
 /// pause-on-hover, scroll-up pause, and a floating "New messages" pill.
@@ -77,16 +80,16 @@ class _ChatViewState extends State<ChatView> {
   final FocusNode _selectionFocusNode = FocusNode(
     debugLabel: 'ChatViewSelection',
   );
-  final ChatListSelectionDelegate _selectionDelegate =
-      ChatListSelectionDelegate();
   final Object _selectionTapGroupId = Object();
   bool _hovered = false;
   bool _scrolledUp = false;
   bool _hasSelection = false;
+  bool _contextMenuOpen = false;
   String _selectedText = '';
   bool _pillEverShown = false;
   int _highestSeenAbsIdx = -1;
   ChatMessage? _rightClickedMessage;
+  Offset? _secondaryDownPosition;
 
   @override
   void initState() {
@@ -102,7 +105,9 @@ class _ChatViewState extends State<ChatView> {
       oldWidget.buffer.setPaused(false);
       _hovered = false;
       _scrolledUp = false;
+      _contextMenuOpen = false;
       _rightClickedMessage = null;
+      _secondaryDownPosition = null;
       _clearSelection();
       _highestSeenAbsIdx = widget.buffer.visibleCursor - 1;
       if (_scrollController.hasClients) {
@@ -147,7 +152,10 @@ class _ChatViewState extends State<ChatView> {
 
   void _syncPaused() {
     final shouldPause =
-        _scrolledUp || _hasSelection || (widget.pauseOnHover && _hovered);
+        _scrolledUp ||
+        _hasSelection ||
+        _contextMenuOpen ||
+        (widget.pauseOnHover && _hovered);
     widget.buffer.setPaused(shouldPause);
   }
 
@@ -170,116 +178,169 @@ class _ChatViewState extends State<ChatView> {
     if (mounted) setState(() {});
   }
 
-  Widget _buildSelectionContextMenu(
+  Widget _emptyContextMenu(
     BuildContext context,
     SelectableRegionState selectableRegionState,
-  ) {
+  ) => const SizedBox.shrink();
+
+  Future<void> _showChatContextMenu(
+    Offset globalPosition,
+    ChatMessage? targetMsg,
+  ) async {
+    if (_contextMenuOpen || !mounted) return;
     final l10n = context.l10n;
-    final items = <ContextMenuButtonItem>[];
-    final targetMsg = _rightClickedMessage;
+    final scheme = Theme.of(context).colorScheme;
+    final ripple = context.echoChatTheme;
+    final overlay =
+        Overlay.maybeOf(context)?.context.findRenderObject() as RenderBox?;
+    if (overlay == null) return;
 
-    if (_hasSelection) {
-      items.add(
-        ContextMenuButtonItem(
-          label: l10n.copyLabel,
-          type: ContextMenuButtonType.copy,
-          onPressed: () {
-            final text = _selectedText;
-            if (text.isNotEmpty) {
-              Clipboard.setData(ClipboardData(text: text));
-            }
-            selectableRegionState.hideToolbar();
-          },
-        ),
-      );
-    } else if (targetMsg != null) {
-      items.add(
-        ContextMenuButtonItem(
-          label: l10n.copyLabel,
-          type: ContextMenuButtonType.copy,
-          onPressed: () {
-            selectableRegionState.hideToolbar();
-            if (widget.onCopyMessage != null) {
-              widget.onCopyMessage!(targetMsg);
-            } else {
-              Clipboard.setData(
-                ClipboardData(
-                  text: '${targetMsg.displayName}: ${targetMsg.rawText}',
+    final hasSelection = _hasSelection;
+    final selectedText = _selectedText;
+    final canCopy = hasSelection || targetMsg != null;
+    final canReply = targetMsg != null && widget.onReplyTap != null;
+    final canSelectAll = widget.buffer.visibleLength > 0;
+
+    final items = <PopupMenuEntry<_ChatContextAction>>[
+      if (canCopy)
+        PopupMenuItem<_ChatContextAction>(
+          value: _ChatContextAction.copy,
+          height: 36,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                FluentIcons.copy_20_regular,
+                size: 16,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                l10n.copyLabel,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: scheme.onSurface,
                 ),
-              );
-            }
-          },
+              ),
+            ],
+          ),
         ),
-      );
-    }
-
-    if (targetMsg != null && widget.onReplyTap != null) {
-      items.add(
-        ContextMenuButtonItem(
-          label: l10n.replyTooltip,
-          onPressed: () {
-            selectableRegionState.hideToolbar();
-            widget.onReplyTap!(targetMsg);
-          },
+      if (canReply)
+        PopupMenuItem<_ChatContextAction>(
+          value: _ChatContextAction.reply,
+          height: 36,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                FluentIcons.arrow_reply_20_regular,
+                size: 16,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                l10n.replyTooltip,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: scheme.onSurface,
+                ),
+              ),
+            ],
+          ),
         ),
-      );
-    }
+      if (canSelectAll)
+        PopupMenuItem<_ChatContextAction>(
+          value: _ChatContextAction.selectAll,
+          height: 36,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                FluentIcons.select_all_on_20_regular,
+                size: 16,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                MaterialLocalizations.of(context).selectAllButtonLabel,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: scheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+        ),
+    ];
+    if (items.isEmpty) return;
 
-    for (final item in selectableRegionState.contextMenuButtonItems) {
-      if (item.type == ContextMenuButtonType.selectAll) {
-        items.add(item);
+    _selectionAreaKey.currentState?.selectableRegion.hideToolbar();
+
+    _contextMenuOpen = true;
+    _syncPaused();
+
+    _ChatContextAction? selected;
+    try {
+      selected = await showMenu<_ChatContextAction>(
+        context: context,
+        position: RelativeRect.fromRect(
+          Rect.fromLTWH(globalPosition.dx, globalPosition.dy, 1, 1),
+          Offset.zero & overlay.size,
+        ),
+        color: scheme.surfaceContainerHigh,
+        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.35),
+          ),
+        ),
+        popUpAnimationStyle: AnimationStyle(
+          duration: ripple.motionFast,
+          reverseDuration: ripple.motionFast,
+        ),
+        items: items,
+      );
+    } finally {
+      if (mounted && selected == _ChatContextAction.selectAll) {
+        _selectionFocusNode.requestFocus();
+        _selectionAreaKey.currentState?.selectableRegion.selectAll(
+          SelectionChangedCause.toolbar,
+        );
+      }
+      _contextMenuOpen = false;
+      if (mounted) {
+        _syncPaused();
+        setState(() {});
       }
     }
 
-    if (items.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return TapRegion(
-      groupId: _selectionTapGroupId,
-      child: DesktopTextSelectionToolbar(
-        anchor: selectableRegionState.contextMenuAnchors.primaryAnchor,
-        children: <Widget>[
-          for (final item in items)
-            InkWell(
-              onTap: item.onPressed,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 9,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Icon(
-                      item.type == ContextMenuButtonType.copy
-                          ? FluentIcons.copy_20_regular
-                          : item.type == ContextMenuButtonType.selectAll
-                          ? FluentIcons.select_all_on_20_regular
-                          : FluentIcons.arrow_reply_20_regular,
-                      size: 16,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      item.label ??
-                          AdaptiveTextSelectionToolbar.getButtonLabel(
-                            context,
-                            item,
-                          ),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
+    if (!mounted || selected == null) return;
+    switch (selected) {
+      case _ChatContextAction.copy:
+        if (hasSelection && selectedText.isNotEmpty) {
+          await Clipboard.setData(ClipboardData(text: selectedText));
+        } else if (targetMsg != null) {
+          if (widget.onCopyMessage != null) {
+            widget.onCopyMessage!(targetMsg);
+          } else {
+            await Clipboard.setData(
+              ClipboardData(
+                text: '${targetMsg.displayName}: ${targetMsg.rawText}',
               ),
-            ),
-        ],
-      ),
-    );
+            );
+          }
+        }
+      case _ChatContextAction.reply:
+        if (targetMsg != null) {
+          widget.onReplyTap?.call(targetMsg);
+        }
+      case _ChatContextAction.selectAll:
+        break;
+    }
   }
 
   void _resumeToBottom() {
@@ -311,7 +372,6 @@ class _ChatViewState extends State<ChatView> {
       ..removeListener(_onScroll)
       ..dispose();
     _selectionFocusNode.dispose();
-    _selectionDelegate.dispose();
     super.dispose();
   }
 
@@ -347,13 +407,40 @@ class _ChatViewState extends State<ChatView> {
                 : const <ShortcutActivator, VoidCallback>{},
             child: TapRegion(
               groupId: _selectionTapGroupId,
-              onTapOutside: (_) => _clearSelection(),
-              child: SelectionArea(
-                key: _selectionAreaKey,
-                focusNode: _selectionFocusNode,
-                onSelectionChanged: _onSelectionChanged,
-                contextMenuBuilder: _buildSelectionContextMenu,
-                child: ListenableBuilder(
+              onTapOutside: (_) {
+                if (!_contextMenuOpen) _clearSelection();
+              },
+              child: Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (event) {
+                  if (event.buttons == kSecondaryMouseButton) {
+                    _secondaryDownPosition = event.position;
+                  } else {
+                    _secondaryDownPosition = null;
+                    _rightClickedMessage = null;
+                  }
+                },
+                onPointerUp: (event) {
+                  final downPos = _secondaryDownPosition;
+                  final targetMsg = _rightClickedMessage;
+                  _secondaryDownPosition = null;
+                  _rightClickedMessage = null;
+                  if (downPos != null &&
+                      (event.position - downPos).distance <= kTouchSlop) {
+                    // ignore: unawaited_futures
+                    _showChatContextMenu(event.position, targetMsg);
+                  }
+                },
+                onPointerCancel: (_) {
+                  _secondaryDownPosition = null;
+                  _rightClickedMessage = null;
+                },
+                child: SelectionArea(
+                  key: _selectionAreaKey,
+                  focusNode: _selectionFocusNode,
+                  onSelectionChanged: _onSelectionChanged,
+                  contextMenuBuilder: _emptyContextMenu,
+                  child: ListenableBuilder(
                   listenable: widget.buffer,
                   builder: (context, _) {
                     final count = widget.buffer.visibleLength;
@@ -368,7 +455,7 @@ class _ChatViewState extends State<ChatView> {
                     final cursor = widget.buffer.visibleCursor;
                     final burst = widget.buffer.isHighVelocityBurst;
                     final selectionEnabled =
-                        !burst || _hovered || _hasSelection;
+                        !burst || _hovered || _hasSelection || _contextMenuOpen;
                     final animateThreshold = _highestSeenAbsIdx;
                     if (cursor - 1 > _highestSeenAbsIdx) {
                       _highestSeenAbsIdx = cursor - 1;
@@ -452,12 +539,10 @@ class _ChatViewState extends State<ChatView> {
                       ),
                     );
                     return selectionEnabled
-                        ? SelectionContainer(
-                            delegate: _selectionDelegate,
-                            child: listView,
-                          )
+                        ? _ChatSelectionContainer(child: listView)
                         : SelectionContainer.disabled(child: listView);
                   },
+                ),
                 ),
               ),
             ),
@@ -538,6 +623,31 @@ class _ChatViewState extends State<ChatView> {
         ],
       ),
     );
+  }
+}
+
+class _ChatSelectionContainer extends StatefulWidget {
+  const _ChatSelectionContainer({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ChatSelectionContainer> createState() =>
+      _ChatSelectionContainerState();
+}
+
+class _ChatSelectionContainerState extends State<_ChatSelectionContainer> {
+  final ChatListSelectionDelegate _delegate = ChatListSelectionDelegate();
+
+  @override
+  void dispose() {
+    _delegate.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SelectionContainer(delegate: _delegate, child: widget.child);
   }
 }
 

@@ -175,10 +175,12 @@ void main() {
       );
       await tester.pump();
       await rightClick.up();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Copy'), findsOneWidget);
       await tester.tap(find.text('Copy'));
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
       expect(clipboardText, 'Alice: hello Kappa world\nBob: nice PogChamp play');
 
       // Pressing Esc clears selection and resumes chat scrolling.
@@ -322,6 +324,183 @@ void main() {
       await mouse.moveTo(const Offset(5, 5));
       await tester.pump(const Duration(milliseconds: 100));
       expect(toolbarFinder, findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Right-click context menu pauses chat and stays open across incoming messages and mouse moves until item tap or Esc',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final cache = EmoteCache();
+      final clock = SharedEmoteClock();
+      final buffer = MessageBuffer(
+        flushInterval: const Duration(milliseconds: 5),
+      );
+      addTearDown(() {
+        buffer.dispose();
+        cache.dispose();
+        clock.dispose();
+      });
+
+      buffer.addAllImmediate(<ChatMessage>[
+        ChatMessage(
+          id: 'm1',
+          platform: ChatPlatform.twitch,
+          channel: 'forsen',
+          userId: '1',
+          username: 'alice',
+          displayName: 'Alice',
+          rawText: 'hello world',
+          segments: const <MessageSegment>[TextSegment('hello world')],
+          timestamp: DateTime(2026, 12, 21, 12, 30),
+        ),
+        ChatMessage(
+          id: 'm2',
+          platform: ChatPlatform.twitch,
+          channel: 'forsen',
+          userId: '2',
+          username: 'bob',
+          displayName: 'Bob',
+          rawText: 'second message',
+          segments: const <MessageSegment>[TextSegment('second message')],
+          timestamp: DateTime(2026, 12, 21, 12, 31),
+        ),
+      ]);
+
+      ChatMessage? repliedMsg;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: EchoChatTheme.build(brightness: Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Column(
+              children: <Widget>[
+                const SizedBox(
+                  key: ValueKey<String>('outside-top'),
+                  height: 60,
+                  width: double.infinity,
+                ),
+                Expanded(
+                  child: ChatView(
+                    buffer: buffer,
+                    emoteCache: cache,
+                    emoteClock: clock,
+                    showTimestamps: false,
+                    onReplyTap: (m) => repliedMsg = m,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final rowRect = tester.getRect(find.byType(ChatMessageRow).first);
+      final targetPoint = Offset(rowRect.left + 80, rowRect.center.dy);
+
+      // Hover over the row, then right-click to open the context menu.
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: targetPoint);
+      await tester.pump();
+
+      final rightClick = await tester.startGesture(
+        targetPoint,
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pump();
+      await rightClick.up();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Copy'), findsOneWidget);
+      expect(find.text('Reply'), findsOneWidget);
+      expect(find.text('Select all'), findsOneWidget);
+      expect(buffer.isPaused, isTrue);
+      final visibleBefore = buffer.visibleLength;
+
+      // Move mouse away from the row (outside ChatView) and stream new messages.
+      await mouse.moveTo(const Offset(10, 10));
+      await tester.pump();
+      for (var i = 0; i < 30; i++) {
+        buffer.enqueue(
+          ChatMessage(
+            id: 'incoming_$i',
+            platform: ChatPlatform.twitch,
+            channel: 'forsen',
+            userId: 'u$i',
+            username: 'user$i',
+            displayName: 'User$i',
+            rawText: 'incoming message $i',
+            segments: <MessageSegment>[TextSegment('incoming message $i')],
+            timestamp: DateTime(2026, 12, 21, 12, 32),
+          ),
+        );
+      }
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Menu must stay open and chat must remain paused with no row disposal.
+      expect(find.text('Copy'), findsOneWidget);
+      expect(find.text('Reply'), findsOneWidget);
+      expect(find.text('Select all'), findsOneWidget);
+      expect(buffer.isPaused, isTrue);
+      expect(buffer.visibleLength, visibleBefore);
+
+      // Tapping Reply invokes the callback, closes the menu, and resumes chat.
+      await tester.tap(find.text('Reply'));
+      await tester.pumpAndSettle();
+
+      expect(repliedMsg, isNotNull);
+      expect(find.text('Reply'), findsNothing);
+      expect(buffer.isPaused, isFalse);
+      expect(buffer.visibleLength, greaterThan(visibleBefore));
+
+      // Open menu again, move mouse away + add messages, then dismiss with Esc.
+      final rowRect2 = tester.getRect(find.byType(ChatMessageRow).first);
+      final targetPoint2 = Offset(rowRect2.left + 80, rowRect2.center.dy);
+      await mouse.moveTo(targetPoint2);
+      await tester.pump();
+      final rightClick2 = await tester.startGesture(
+        targetPoint2,
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pump();
+      await rightClick2.up();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Copy'), findsOneWidget);
+      expect(buffer.isPaused, isTrue);
+
+      await mouse.moveTo(const Offset(10, 10));
+      buffer.enqueue(
+        ChatMessage(
+          id: 'incoming_after_esc_open',
+          platform: ChatPlatform.twitch,
+          channel: 'forsen',
+          userId: 'u999',
+          username: 'user999',
+          displayName: 'User999',
+          rawText: 'queued while menu open',
+          segments: const <MessageSegment>[
+            TextSegment('queued while menu open'),
+          ],
+          timestamp: DateTime(2026, 12, 21, 12, 33),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Copy'), findsOneWidget);
+      expect(buffer.isPaused, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Copy'), findsNothing);
+      expect(buffer.isPaused, isFalse);
     },
   );
 }
