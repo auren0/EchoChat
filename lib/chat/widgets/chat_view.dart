@@ -1,4 +1,6 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/emote_engine/emote_cache.dart';
@@ -10,6 +12,7 @@ import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
 import '../state/message_buffer.dart';
 import 'chat_message_row.dart';
+import 'chat_selection.dart';
 
 /// High-performance chat list supporting 5000+ messages, 100+ msg/s,
 /// pause-on-hover, scroll-up pause, and a floating "New messages" pill.
@@ -69,10 +72,21 @@ class ChatView extends StatefulWidget {
 
 class _ChatViewState extends State<ChatView> {
   final ScrollController _scrollController = ScrollController();
+  final GlobalKey<SelectionAreaState> _selectionAreaKey =
+      GlobalKey<SelectionAreaState>();
+  final FocusNode _selectionFocusNode = FocusNode(
+    debugLabel: 'ChatViewSelection',
+  );
+  final ChatListSelectionDelegate _selectionDelegate =
+      ChatListSelectionDelegate();
+  final Object _selectionTapGroupId = Object();
   bool _hovered = false;
   bool _scrolledUp = false;
+  bool _hasSelection = false;
+  String _selectedText = '';
   bool _pillEverShown = false;
   int _highestSeenAbsIdx = -1;
+  ChatMessage? _rightClickedMessage;
 
   @override
   void initState() {
@@ -88,6 +102,8 @@ class _ChatViewState extends State<ChatView> {
       oldWidget.buffer.setPaused(false);
       _hovered = false;
       _scrolledUp = false;
+      _rightClickedMessage = null;
+      _clearSelection();
       _highestSeenAbsIdx = widget.buffer.visibleCursor - 1;
       if (_scrollController.hasClients) {
         _scrollController.jumpTo(0);
@@ -130,13 +146,149 @@ class _ChatViewState extends State<ChatView> {
   }
 
   void _syncPaused() {
-    final shouldPause = _scrolledUp || (widget.pauseOnHover && _hovered);
+    final shouldPause =
+        _scrolledUp || _hasSelection || (widget.pauseOnHover && _hovered);
     widget.buffer.setPaused(shouldPause);
+  }
+
+  void _onSelectionChanged(SelectedContent? content) {
+    final text = content?.plainText ?? '';
+    _selectedText = text;
+    final has = text.isNotEmpty;
+    if (has == _hasSelection) return;
+    _hasSelection = has;
+    _syncPaused();
+    if (mounted) setState(() {});
+  }
+
+  void _clearSelection() {
+    if (!_hasSelection) return;
+    _selectionAreaKey.currentState?.selectableRegion.clearSelection();
+    _hasSelection = false;
+    _selectedText = '';
+    _syncPaused();
+    if (mounted) setState(() {});
+  }
+
+  Widget _buildSelectionContextMenu(
+    BuildContext context,
+    SelectableRegionState selectableRegionState,
+  ) {
+    final l10n = context.l10n;
+    final items = <ContextMenuButtonItem>[];
+    final targetMsg = _rightClickedMessage;
+
+    if (_hasSelection) {
+      items.add(
+        ContextMenuButtonItem(
+          label: l10n.copyLabel,
+          type: ContextMenuButtonType.copy,
+          onPressed: () {
+            final text = _selectedText;
+            if (text.isNotEmpty) {
+              Clipboard.setData(ClipboardData(text: text));
+            }
+            selectableRegionState.hideToolbar();
+          },
+        ),
+      );
+    } else if (targetMsg != null) {
+      items.add(
+        ContextMenuButtonItem(
+          label: l10n.copyLabel,
+          type: ContextMenuButtonType.copy,
+          onPressed: () {
+            selectableRegionState.hideToolbar();
+            if (widget.onCopyMessage != null) {
+              widget.onCopyMessage!(targetMsg);
+            } else {
+              Clipboard.setData(
+                ClipboardData(
+                  text: '${targetMsg.displayName}: ${targetMsg.rawText}',
+                ),
+              );
+            }
+          },
+        ),
+      );
+    }
+
+    if (targetMsg != null && widget.onReplyTap != null) {
+      items.add(
+        ContextMenuButtonItem(
+          label: l10n.replyTooltip,
+          onPressed: () {
+            selectableRegionState.hideToolbar();
+            widget.onReplyTap!(targetMsg);
+          },
+        ),
+      );
+    }
+
+    for (final item in selectableRegionState.contextMenuButtonItems) {
+      if (item.type == ContextMenuButtonType.selectAll) {
+        items.add(item);
+      }
+    }
+
+    if (items.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return TapRegion(
+      groupId: _selectionTapGroupId,
+      child: DesktopTextSelectionToolbar(
+        anchor: selectableRegionState.contextMenuAnchors.primaryAnchor,
+        children: <Widget>[
+          for (final item in items)
+            InkWell(
+              onTap: item.onPressed,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 9,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      item.type == ContextMenuButtonType.copy
+                          ? FluentIcons.copy_20_regular
+                          : item.type == ContextMenuButtonType.selectAll
+                          ? FluentIcons.select_all_on_20_regular
+                          : FluentIcons.arrow_reply_20_regular,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      item.label ??
+                          AdaptiveTextSelectionToolbar.getButtonLabel(
+                            context,
+                            item,
+                          ),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   void _resumeToBottom() {
     _hovered = false;
     _scrolledUp = false;
+    if (_hasSelection) {
+      _selectionAreaKey.currentState?.selectableRegion.clearSelection();
+      _hasSelection = false;
+    }
     widget.buffer.setPaused(false);
     if (_scrollController.hasClients && _scrollController.offset > 0) {
       // Clamp very long jumps so the smooth ease-to-bottom stays crisp.
@@ -158,6 +310,8 @@ class _ChatViewState extends State<ChatView> {
     _scrollController
       ..removeListener(_onScroll)
       ..dispose();
+    _selectionFocusNode.dispose();
+    _selectionDelegate.dispose();
     super.dispose();
   }
 
@@ -183,90 +337,121 @@ class _ChatViewState extends State<ChatView> {
       child: Stack(
         children: <Widget>[
           RepaintBoundary(
-            child: ListenableBuilder(
-              listenable: widget.buffer,
-              builder: (context, _) {
-                final count = widget.buffer.visibleLength;
-                if (count == 0) {
-                  return Center(
-                    child: Text(
-                      l10n.waitingForMessages,
-                      style: TextStyle(color: scheme.onSurfaceVariant),
-                    ),
-                  );
-                }
-                final cursor = widget.buffer.visibleCursor;
-                final burst = widget.buffer.isHighVelocityBurst;
-                final animateThreshold = _highestSeenAbsIdx;
-                if (cursor - 1 > _highestSeenAbsIdx) {
-                  _highestSeenAbsIdx = cursor - 1;
-                }
-                return SmoothWheelScrollWrapper(
-                  controller: _scrollController,
-                  reverse: true,
-                  child: Scrollbar(
-                    controller: _scrollController,
-                    child: ListView.builder(
-                      controller: _scrollController,
-                      reverse: true,
-                      // Tight cacheExtent keeps off-screen emotes detached.
-                      scrollCacheExtent: const ScrollCacheExtent.pixels(120),
-                      addAutomaticKeepAlives: false,
-                      addRepaintBoundaries: false,
-                      addSemanticIndexes: false,
-                      itemCount: count,
-                      findChildIndexCallback: (Key key) {
-                        if (key is ValueKey<int>) {
-                          final idx = cursor - 1 - key.value;
-                          if (idx >= 0 && idx < count) return idx;
+            child: CallbackShortcuts(
+              bindings: _hasSelection
+                  ? <ShortcutActivator, VoidCallback>{
+                      const SingleActivator(LogicalKeyboardKey.escape):
+                          _clearSelection,
+                    }
+                  : const <ShortcutActivator, VoidCallback>{},
+              child: TapRegion(
+                groupId: _selectionTapGroupId,
+                onTapOutside: (_) => _clearSelection(),
+                child: SelectionArea(
+                  key: _selectionAreaKey,
+                  focusNode: _selectionFocusNode,
+                  onSelectionChanged: _onSelectionChanged,
+                  contextMenuBuilder: _buildSelectionContextMenu,
+                  child: SelectionContainer(
+                    delegate: _selectionDelegate,
+                    child: ListenableBuilder(
+                      listenable: widget.buffer,
+                      builder: (context, _) {
+                        final count = widget.buffer.visibleLength;
+                        if (count == 0) {
+                          return Center(
+                            child: Text(
+                              l10n.waitingForMessages,
+                              style: TextStyle(color: scheme.onSurfaceVariant),
+                            ),
+                          );
                         }
-                        return null;
-                      },
-                      itemBuilder: (context, index) {
-                        final absIdx = cursor - 1 - index;
-                        final msg = widget.buffer.messageAtReverseIndex(index);
-                        if (msg == null) return const SizedBox.shrink();
-                        final shouldAnimateIn = !burst &&
-                            index < 4 &&
-                            absIdx > animateThreshold &&
-                            absIdx >= widget.buffer.preloadWatermark;
-                        final isSearchFocused =
-                            widget.highlightedMessageId != null &&
-                            msg.id == widget.highlightedMessageId;
-                        final row = _MemoizedChatRow(
-                          message: msg,
-                          rowIndex: absIdx & 1,
-                          emoteCache: widget.emoteCache,
-                          emoteClock: widget.emoteClock,
-                          fontSize: widget.fontSize,
-                          emoteScale: widget.emoteScale,
-                          showTimestamps: widget.showTimestamps,
-                          timestampFormat: widget.timestampFormat,
-                          alternatingRows: widget.alternatingRows,
-                          showBadges: widget.showBadges,
-                          showReplyThreads: widget.showReplyThreads,
-                          showModButtons: widget.showModButtons,
-                          modButtons: widget.modButtons,
-                          deletedMessageMode: widget.deletedMessageMode,
-                          clearedChatMessageMode: widget.clearedChatMessageMode,
-                          isSearchFocused: isSearchFocused,
-                          onUserTap: widget.onUserTap,
-                          onLinkTap: widget.onLinkTap,
-                          onModAction: widget.onModAction,
-                          onReplyTap: widget.onReplyTap,
-                          onCopyMessage: widget.onCopyMessage,
-                        );
-                        return KeyedSubtree(
-                          key: ValueKey<int>(absIdx),
-                          child: shouldAnimateIn
-                              ? _MessageEntrance(child: row)
-                              : row,
+                        final cursor = widget.buffer.visibleCursor;
+                        final burst = widget.buffer.isHighVelocityBurst;
+                        final animateThreshold = _highestSeenAbsIdx;
+                        if (cursor - 1 > _highestSeenAbsIdx) {
+                          _highestSeenAbsIdx = cursor - 1;
+                        }
+                        return SmoothWheelScrollWrapper(
+                          controller: _scrollController,
+                          reverse: true,
+                          child: Scrollbar(
+                            controller: _scrollController,
+                            child: ListView.builder(
+                              controller: _scrollController,
+                              reverse: true,
+                              // Tight cacheExtent keeps off-screen emotes detached.
+                              scrollCacheExtent: const ScrollCacheExtent.pixels(
+                                120,
+                              ),
+                              addAutomaticKeepAlives: false,
+                              addRepaintBoundaries: false,
+                              addSemanticIndexes: false,
+                              itemCount: count,
+                              findChildIndexCallback: (Key key) {
+                                if (key is ValueKey<int>) {
+                                  final idx = cursor - 1 - key.value;
+                                  if (idx >= 0 && idx < count) return idx;
+                                }
+                                return null;
+                              },
+                              itemBuilder: (context, index) {
+                                final absIdx = cursor - 1 - index;
+                                final msg = widget.buffer.messageAtReverseIndex(
+                                  index,
+                                );
+                                if (msg == null) {
+                                  return const SizedBox.shrink();
+                                }
+                                final shouldAnimateIn =
+                                    !burst &&
+                                    index < 4 &&
+                                    absIdx > animateThreshold &&
+                                    absIdx >= widget.buffer.preloadWatermark;
+                                final isSearchFocused =
+                                    widget.highlightedMessageId != null &&
+                                    msg.id == widget.highlightedMessageId;
+                                final row = _MemoizedChatRow(
+                                  message: msg,
+                                  rowIndex: absIdx & 1,
+                                  emoteCache: widget.emoteCache,
+                                  emoteClock: widget.emoteClock,
+                                  fontSize: widget.fontSize,
+                                  emoteScale: widget.emoteScale,
+                                  showTimestamps: widget.showTimestamps,
+                                  timestampFormat: widget.timestampFormat,
+                                  alternatingRows: widget.alternatingRows,
+                                  showBadges: widget.showBadges,
+                                  showReplyThreads: widget.showReplyThreads,
+                                  showModButtons: widget.showModButtons,
+                                  modButtons: widget.modButtons,
+                                  deletedMessageMode: widget.deletedMessageMode,
+                                  clearedChatMessageMode:
+                                      widget.clearedChatMessageMode,
+                                  isSearchFocused: isSearchFocused,
+                                  onUserTap: widget.onUserTap,
+                                  onLinkTap: widget.onLinkTap,
+                                  onModAction: widget.onModAction,
+                                  onReplyTap: widget.onReplyTap,
+                                  onCopyMessage: widget.onCopyMessage,
+                                  onSecondaryMessagePointerDown: (m) =>
+                                      _rightClickedMessage = m,
+                                );
+                                return KeyedSubtree(
+                                  key: ValueKey<int>(absIdx),
+                                  child: shouldAnimateIn
+                                      ? _MessageEntrance(child: row)
+                                      : row,
+                                );
+                              },
+                            ),
+                          ),
                         );
                       },
                     ),
                   ),
-                );
-              },
+                ),
+              ),
             ),
           ),
           // Pause / unread floating pill with slide + scale + fade
@@ -278,7 +463,11 @@ class _ChatViewState extends State<ChatView> {
               valueListenable: widget.buffer.unreadCount,
               builder: (context, unread, _) {
                 final isPaused = widget.buffer.isPaused;
-                final show = isPaused && (unread > 0 || _scrolledUp || _hovered);
+                final show =
+                    isPaused &&
+                    (unread > 0 ||
+                        _scrolledUp ||
+                        (widget.pauseOnHover && _hovered));
                 if (show) _pillEverShown = true;
                 if (!show && !_pillEverShown) {
                   return const SizedBox.shrink();
@@ -370,6 +559,7 @@ class _MemoizedChatRow extends StatefulWidget {
     this.onModAction,
     this.onReplyTap,
     this.onCopyMessage,
+    this.onSecondaryMessagePointerDown,
   });
 
   final ChatMessage message;
@@ -393,6 +583,7 @@ class _MemoizedChatRow extends StatefulWidget {
   final ModActionCallback? onModAction;
   final ReplyTapCallback? onReplyTap;
   final CopyMessageCallback? onCopyMessage;
+  final ValueChanged<ChatMessage>? onSecondaryMessagePointerDown;
 
   @override
   State<_MemoizedChatRow> createState() => _MemoizedChatRowState();
@@ -452,6 +643,7 @@ class _MemoizedChatRowState extends State<_MemoizedChatRow> {
       onModAction: widget.onModAction,
       onReplyTap: widget.onReplyTap,
       onCopyMessage: widget.onCopyMessage,
+      onSecondaryMessagePointerDown: widget.onSecondaryMessagePointerDown,
     );
   }
 }

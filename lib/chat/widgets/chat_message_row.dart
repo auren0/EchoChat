@@ -13,6 +13,7 @@ import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
 import '../models/moderation.dart';
+import 'chat_selection.dart';
 
 /// Quick moderation action button configuration shown on message rows when enabled.
 @immutable
@@ -67,6 +68,7 @@ class ChatMessageRow extends StatelessWidget {
     this.onModAction,
     this.onReplyTap,
     this.onCopyMessage,
+    this.onSecondaryMessagePointerDown,
   });
 
   final ChatMessage message;
@@ -90,6 +92,7 @@ class ChatMessageRow extends StatelessWidget {
   final ModActionCallback? onModAction;
   final ReplyTapCallback? onReplyTap;
   final CopyMessageCallback? onCopyMessage;
+  final ValueChanged<ChatMessage>? onSecondaryMessagePointerDown;
 
   @override
   Widget build(BuildContext context) {
@@ -128,12 +131,14 @@ class ChatMessageRow extends StatelessWidget {
       return Container(
         color: bg,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        child: Text(
-          message.rawText,
-          style: TextStyle(
-            fontSize: fontSize - 1,
-            fontStyle: FontStyle.italic,
-            color: scheme.onSurfaceVariant,
+        child: ChatMessageSelectionRow(
+          child: Text(
+            message.rawText,
+            style: TextStyle(
+              fontSize: fontSize - 1,
+              fontStyle: FontStyle.italic,
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ),
       );
@@ -184,30 +189,32 @@ class ChatMessageRow extends StatelessWidget {
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
-            child: Padding(
-              padding: const EdgeInsets.only(right: 3),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(4),
-                onTap: () => onModAction?.call(message, btn),
-                child: Tooltip(
-                  message: btn.label,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 3,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest.withValues(
-                        alpha: 0.7,
+            child: SelectionContainer.disabled(
+              child: Padding(
+                padding: const EdgeInsets.only(right: 3),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(4),
+                  onTap: () => onModAction?.call(message, btn),
+                  child: Tooltip(
+                    message: btn.label,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 3,
+                        vertical: 1,
                       ),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Icon(
-                      btn.icon,
-                      size: fontSize - 1,
-                      color: btn.type == ModActionType.ban
-                          ? scheme.error
-                          : scheme.onSurfaceVariant,
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest.withValues(
+                          alpha: 0.7,
+                        ),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Icon(
+                        btn.icon,
+                        size: fontSize - 1,
+                        color: btn.type == ModActionType.ban
+                            ? scheme.error
+                            : scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),
@@ -226,22 +233,24 @@ class ChatMessageRow extends StatelessWidget {
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
-            child: Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: cachedBadge != null
-                  ? AnimatedEmoteWidget(
-                      emote: cachedBadge,
-                      clock: emoteClock,
-                      height: badgeHeight,
-                    )
-                  : CachedEmoteWidget(
-                      url: badge.url,
-                      cacheKey: badge.cacheKey,
-                      fallbackCode: '',
-                      cache: emoteCache,
-                      clock: emoteClock,
-                      height: badgeHeight,
-                    ),
+            child: SelectionContainer.disabled(
+              child: Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: cachedBadge != null
+                    ? AnimatedEmoteWidget(
+                        emote: cachedBadge,
+                        clock: emoteClock,
+                        height: badgeHeight,
+                      )
+                    : CachedEmoteWidget(
+                        url: badge.url,
+                        cacheKey: badge.cacheKey,
+                        fallbackCode: '',
+                        cache: emoteCache,
+                        clock: emoteClock,
+                        height: badgeHeight,
+                      ),
+              ),
             ),
           ),
         );
@@ -335,16 +344,22 @@ class ChatMessageRow extends StatelessWidget {
             ),
           );
         case EmoteSegment(:final emote, :final overlays, :final effects):
+          final copyName = overlays.isEmpty
+              ? emote.code
+              : '${emote.code} ${overlays.map((o) => o.code).join(' ')}';
           spans.add(
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                child: _buildInlineEmote(
-                  emote: emote,
-                  overlays: overlays,
-                  effects: effects,
-                  height: emoteHeight,
+              child: SelectableEmote(
+                copyText: copyName,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                  child: _buildInlineEmote(
+                    emote: emote,
+                    overlays: overlays,
+                    effects: effects,
+                    height: emoteHeight,
+                  ),
                 ),
               ),
             ),
@@ -367,22 +382,27 @@ class ChatMessageRow extends StatelessWidget {
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 6),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(
-                  color: scheme.errorContainer.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(5),
-                ),
-                child: Text(
-                  labelText,
-                  style: TextStyle(
-                    fontFamily: EchoChatTheme.fontFamily,
-                    fontSize: (fontSize - 3.0).clamp(9.5, 12.0),
-                    fontWeight: FontWeight.w600,
-                    height: 1.2,
-                    color: scheme.onErrorContainer,
+            child: SelectionContainer.disabled(
+              child: Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.errorContainer.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(
+                    labelText,
+                    style: TextStyle(
+                      fontFamily: EchoChatTheme.fontFamily,
+                      fontSize: (fontSize - 3.0).clamp(9.5, 12.0),
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
+                      color: scheme.onErrorContainer,
+                    ),
                   ),
                 ),
               ),
@@ -392,7 +412,9 @@ class ChatMessageRow extends StatelessWidget {
       }
     }
 
-    Widget content = Text.rich(TextSpan(children: spans));
+    Widget content = ChatMessageSelectionRow(
+      child: Text.rich(TextSpan(children: spans)),
+    );
 
     // Optional reply header or first-message / sub notice banner
     final showReply = showReplyThreads && message.reply != null;
@@ -404,66 +426,72 @@ class ChatMessageRow extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           if (message.systemNotice != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Text(
-                message.systemNotice!,
-                style: TextStyle(
-                  fontSize: fontSize - 2,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.primary,
+            SelectionContainer.disabled(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  message.systemNotice!,
+                  style: TextStyle(
+                    fontSize: fontSize - 2,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.primary,
+                  ),
                 ),
               ),
             ),
           if (message.isFirstMessage)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Icon(
-                    FluentIcons.sparkle_20_filled,
-                    size: fontSize - 1,
-                    color: scheme.tertiary,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    context.l10n.firstTimeChatter,
-                    style: TextStyle(
-                      fontSize: fontSize - 2,
-                      fontWeight: FontWeight.w600,
+            SelectionContainer.disabled(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      FluentIcons.sparkle_20_filled,
+                      size: fontSize - 1,
                       color: scheme.tertiary,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 4),
+                    Text(
+                      context.l10n.firstTimeChatter,
+                      style: TextStyle(
+                        fontSize: fontSize - 2,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.tertiary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           if (showReply)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Row(
-                children: <Widget>[
-                  Icon(
-                    FluentIcons.arrow_reply_20_regular,
-                    size: fontSize - 1,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      context.l10n.replyingTo(
-                        message.reply!.parentDisplayName,
-                        message.reply!.parentMsgBody,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: fontSize - 2,
-                        color: scheme.onSurfaceVariant,
+            SelectionContainer.disabled(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      FluentIcons.arrow_reply_20_regular,
+                      size: fontSize - 1,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        context.l10n.replyingTo(
+                          message.reply!.parentDisplayName,
+                          message.reply!.parentMsgBody,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: fontSize - 2,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           content,
@@ -471,25 +499,31 @@ class ChatMessageRow extends StatelessWidget {
       );
     }
 
-    final rowBody = Container(
-      decoration: BoxDecoration(
-        color: bg,
-        border: message.isFirstMessage
-            ? Border(left: BorderSide(color: scheme.tertiary, width: 3))
-            : message.highlightColor != null
-            ? Border(left: BorderSide(color: message.highlightColor!, width: 3))
-            : message.isHighlight
-            ? Border(left: BorderSide(color: scheme.primary, width: 3))
-            : null,
+    final rowBody = Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: onSecondaryMessagePointerDown == null
+          ? null
+          : (event) {
+              if (event.buttons == kSecondaryMouseButton) {
+                onSecondaryMessagePointerDown!(message);
+              }
+            },
+      child: Container(
+        decoration: BoxDecoration(
+          color: bg,
+          border: message.isFirstMessage
+              ? Border(left: BorderSide(color: scheme.tertiary, width: 3))
+              : message.highlightColor != null
+              ? Border(
+                  left: BorderSide(color: message.highlightColor!, width: 3),
+                )
+              : message.isHighlight
+              ? Border(left: BorderSide(color: scheme.primary, width: 3))
+              : null,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: content,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: onReplyTap == null
-          ? content
-          : GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onSecondaryTap: () => onReplyTap!(message),
-              child: content,
-            ),
     );
 
     final hasHoverActions =
@@ -698,7 +732,8 @@ class _HoverableMessageRowState extends State<_HoverableMessageRow> {
           Positioned(
             right: 8,
             top: 2,
-            child: Material(
+            child: SelectionContainer.disabled(
+              child: Material(
               elevation: 2,
               color: scheme.surfaceContainerHigh.withValues(alpha: 0.96),
               borderRadius: BorderRadius.circular(9),
@@ -777,6 +812,7 @@ class _HoverableMessageRowState extends State<_HoverableMessageRow> {
                   ],
                 ),
               ),
+            ),
             ),
           ),
         ],

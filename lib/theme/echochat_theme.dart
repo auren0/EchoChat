@@ -285,7 +285,20 @@ class EchoChatTheme {
         style: EchoChatSizing.rowButtonStyle(),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: EchoChatSizing.rowButtonStyle(),
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll<Size>(
+            Size(0, EchoChatSizing.controlHeight),
+          ),
+          padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+            EdgeInsets.symmetric(horizontal: 14),
+          ),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+          shape: WidgetStatePropertyAll<OutlinedBorder>(
+            EchoChatSizing.controlShape(),
+          ),
+          splashFactory: InkRipple.splashFactory,
+        ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: EchoChatSizing.rowIconButtonStyle(
