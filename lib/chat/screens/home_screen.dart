@@ -372,6 +372,15 @@ class _EmptyWelcome extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.asset(
+                    'assets/icons/echochat.png',
+                    width: 60,
+                    height: 60,
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Text(
                   l10n.welcomeTitle,
                   style: const TextStyle(

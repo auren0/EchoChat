@@ -126,3 +126,15 @@ if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
   install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endif()
+
+# Install desktop entry and hicolor icons for Linux desktop integration.
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/io.github.auren0.echochat.desktop"
+  DESTINATION "${CMAKE_INSTALL_PREFIX}/share/applications"
+  COMPONENT Runtime)
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/icons/hicolor"
+  DESTINATION "${CMAKE_INSTALL_PREFIX}/share/icons"
+  COMPONENT Runtime)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/icons/hicolor/256x256/apps/io.github.auren0.echochat.png"
+  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
+  RENAME "echochat.png"
+  COMPONENT Runtime)
