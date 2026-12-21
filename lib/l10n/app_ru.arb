@@ -261,5 +261,7 @@
   "hotkeyReservedShortcut": "{shortcut} зарезервировано для редактирования текста и не может быть переназначено.",
   "hotkeyResetAction": "Сбросить сочетание",
   "hotkeyResetAll": "Сбросить все",
-  "hotkeyFixedShortcuts": "Встроенные сочетания"
+  "hotkeyFixedShortcuts": "Встроенные сочетания",
+  "closeEmotePickerOutside": "Закрывать выбор эмоутов при клике снаружи",
+  "closeEmotePickerOutsideDesc": "Автоматически закрывать окно эмоутов при клике в любом месте за его пределами"
 }

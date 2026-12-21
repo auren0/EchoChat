@@ -392,5 +392,7 @@
   },
   "hotkeyResetAction": "Reset shortcut",
   "hotkeyResetAll": "Reset all",
-  "hotkeyFixedShortcuts": "Built-in shortcuts"
+  "hotkeyFixedShortcuts": "Built-in shortcuts",
+  "closeEmotePickerOutside": "Close emote picker when clicking outside",
+  "closeEmotePickerOutsideDesc": "Automatically close the emote picker when you click anywhere outside it"
 }

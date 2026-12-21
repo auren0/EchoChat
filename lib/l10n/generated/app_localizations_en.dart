@@ -873,4 +873,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hotkeyFixedShortcuts => 'Built-in shortcuts';
+
+  @override
+  String get closeEmotePickerOutside =>
+      'Close emote picker when clicking outside';
+
+  @override
+  String get closeEmotePickerOutsideDesc =>
+      'Automatically close the emote picker when you click anywhere outside it';
 }

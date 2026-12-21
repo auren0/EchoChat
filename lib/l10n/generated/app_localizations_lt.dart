@@ -884,4 +884,12 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get hotkeyFixedShortcuts => 'Integruotos kombinacijos';
+
+  @override
+  String get closeEmotePickerOutside =>
+      'Uždaryti jaustukų pasirinkimą spustelėjus išorėje';
+
+  @override
+  String get closeEmotePickerOutsideDesc =>
+      'Automatiškai uždaryti jaustukų langą spustelėjus bet kur už jo ribų';
 }

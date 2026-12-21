@@ -43,6 +43,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final TextEditingController _inputCtrl = TextEditingController();
   final TextEditingController _searchCtrl = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+  final Object _emotePickerTapGroupId = Object();
   bool _showEmotePicker = false;
   bool _showSearch = false;
   late bool _showChatterList = widget.initialChatterListOpen;
@@ -650,6 +651,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     replyingTo: session.replyingTo,
                                     channelPoints: activeTab.channelPoints,
                                     hotkeys: hotkeys,
+                                    emotePickerTapGroupId:
+                                        _emotePickerTapGroupId,
                                     onCancelReply: () => ref
                                         .read(chatSessionProvider.notifier)
                                         .setReplyingTo(null),
@@ -699,23 +702,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       ),
                                       listenable: registry,
                                       builder: (context, _) {
-                                        return EmotePicker(
-                                          channelEmotes: registry.channelEmotes(
-                                            activeTab.channel,
-                                          ),
-                                          globalEmotes: registry.globalEmotes,
-                                          personalEmotes:
-                                              registry.selfPersonalEmotes,
-                                          favorites:
-                                              settings.favoriteEmotes.toSet(),
-                                          emoteCache: emoteCache,
-                                          emoteClock: emoteClock,
-                                          onSelectEmote: _insertEmote,
-                                          onToggleFavorite: (code) => ref
-                                              .read(settingsProvider.notifier)
-                                              .toggleFavoriteEmote(code),
-                                          onClose: () => setState(
-                                            () => _showEmotePicker = false,
+                                        return TapRegion(
+                                          groupId: _emotePickerTapGroupId,
+                                          onTapOutside:
+                                              settings
+                                                  .closeEmotePickerOnOutsideClick
+                                              ? (_) {
+                                                  if (_showEmotePicker) {
+                                                    setState(
+                                                      () => _showEmotePicker =
+                                                          false,
+                                                    );
+                                                  }
+                                                }
+                                              : null,
+                                          child: EmotePicker(
+                                            channelEmotes: registry
+                                                .channelEmotes(
+                                                  activeTab.channel,
+                                                ),
+                                            globalEmotes: registry.globalEmotes,
+                                            personalEmotes:
+                                                registry.selfPersonalEmotes,
+                                            favorites: settings.favoriteEmotes
+                                                .toSet(),
+                                            emoteCache: emoteCache,
+                                            emoteClock: emoteClock,
+                                            onSelectEmote: _insertEmote,
+                                            onToggleFavorite: (code) => ref
+                                                .read(settingsProvider.notifier)
+                                                .toggleFavoriteEmote(code),
+                                            onClose: () => setState(
+                                              () => _showEmotePicker = false,
+                                            ),
                                           ),
                                         );
                                       },

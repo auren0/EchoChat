@@ -236,6 +236,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setMentionSoundEnabled(bool v) =>
       _update(state.copyWith(mentionSoundEnabled: v));
 
+  void setCloseEmotePickerOnOutsideClick(bool v) =>
+      _update(state.copyWith(closeEmotePickerOnOutsideClick: v));
+
   void setShowModButtons(bool v) => _update(state.copyWith(showModButtons: v));
 
   void setDeletedMessageMode(DeletedMessageMode mode) =>

@@ -51,6 +51,7 @@ class ChatInputBar extends StatefulWidget {
     this.onClaimBonusPoints,
     this.controller,
     this.hotkeys = const HotkeyBindings(),
+    this.emotePickerTapGroupId,
   });
 
   final String channelName;
@@ -69,6 +70,7 @@ class ChatInputBar extends StatefulWidget {
   final VoidCallback? onClaimBonusPoints;
   final TextEditingController? controller;
   final HotkeyBindings hotkeys;
+  final Object? emotePickerTapGroupId;
 
   @override
   State<ChatInputBar> createState() => _ChatInputBarState();
@@ -556,17 +558,20 @@ class _ChatInputBarState extends State<ChatInputBar> {
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton.filledTonal(
-                onPressed: widget.onToggleEmotePicker,
-                tooltip: EchoChatHotkeys.formatTooltip(
-                  l10n.emotePickerTooltip,
-                  widget.hotkeys.bindingFor(HotkeyAction.emotePicker),
+              TapRegion(
+                groupId: widget.emotePickerTapGroupId,
+                child: IconButton.filledTonal(
+                  onPressed: widget.onToggleEmotePicker,
+                  tooltip: EchoChatHotkeys.formatTooltip(
+                    l10n.emotePickerTooltip,
+                    widget.hotkeys.bindingFor(HotkeyAction.emotePicker),
+                  ),
+                  style: EchoChatSizing.rowIconButtonStyle(
+                    size: EchoChatSizing.inputHeight,
+                    radius: EchoChatSizing.inputRadius,
+                  ),
+                  icon: const Icon(FluentIcons.emoji_20_regular, size: 22),
                 ),
-                style: EchoChatSizing.rowIconButtonStyle(
-                  size: EchoChatSizing.inputHeight,
-                  radius: EchoChatSizing.inputRadius,
-                ),
-                icon: const Icon(FluentIcons.emoji_20_regular, size: 22),
               ),
               const SizedBox(width: 8),
               if (canSend)

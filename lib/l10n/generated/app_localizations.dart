@@ -1670,6 +1670,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Built-in shortcuts'**
   String get hotkeyFixedShortcuts;
+
+  /// No description provided for @closeEmotePickerOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Close emote picker when clicking outside'**
+  String get closeEmotePickerOutside;
+
+  /// No description provided for @closeEmotePickerOutsideDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically close the emote picker when you click anywhere outside it'**
+  String get closeEmotePickerOutsideDesc;
 }
 
 class _AppLocalizationsDelegate

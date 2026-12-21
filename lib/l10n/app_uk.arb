@@ -261,5 +261,7 @@
   "hotkeyReservedShortcut": "{shortcut} зарезервовано для редагування тексту і не може бути перепризначено.",
   "hotkeyResetAction": "Скинути поєднання",
   "hotkeyResetAll": "Скинути всі",
-  "hotkeyFixedShortcuts": "Вбудовані поєднання"
+  "hotkeyFixedShortcuts": "Вбудовані поєднання",
+  "closeEmotePickerOutside": "Закривати вибір емоутів при кліку зовні",
+  "closeEmotePickerOutsideDesc": "Автоматично закривати вікно емоутів при кліку будь-де за його межами"
 }

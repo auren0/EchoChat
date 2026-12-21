@@ -876,4 +876,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get hotkeyFixedShortcuts => 'Встроенные сочетания';
+
+  @override
+  String get closeEmotePickerOutside =>
+      'Закрывать выбор эмоутов при клике снаружи';
+
+  @override
+  String get closeEmotePickerOutsideDesc =>
+      'Автоматически закрывать окно эмоутов при клике в любом месте за его пределами';
 }

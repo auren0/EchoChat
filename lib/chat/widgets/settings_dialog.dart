@@ -240,7 +240,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       selectedIcon: FluentIcons.chat_20_filled,
       title: l10n.sectionChat,
       keywords:
-          'timestamps rows shading hover badges limit deleted reply threads mention sound',
+          'timestamps rows shading hover badges limit deleted reply threads mention sound emote picker outside',
     ),
     _NavPageSpec(
       page: SettingsPage.moderation,
@@ -1068,6 +1068,13 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
           subtitle: l10n.mentionSoundDesc,
           value: settings.mentionSoundEnabled,
           onChanged: notifier.setMentionSoundEnabled,
+        ),
+        _SettingsSwitchTile(
+          icon: FluentIcons.emoji_20_regular,
+          title: l10n.closeEmotePickerOutside,
+          subtitle: l10n.closeEmotePickerOutsideDesc,
+          value: settings.closeEmotePickerOnOutsideClick,
+          onChanged: notifier.setCloseEmotePickerOnOutsideClick,
         ),
         _sectionDivider(scheme),
 

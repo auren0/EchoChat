@@ -181,6 +181,7 @@ class AppSettings {
     this.messageLimit = 5000,
     this.showReplyThreads = true,
     this.mentionSoundEnabled = true,
+    this.closeEmotePickerOnOutsideClick = false,
     this.showModButtons = false,
     this.deletedMessageMode = DeletedMessageMode.strikeThrough,
     this.clearedChatMessageMode = DeletedMessageMode.strikeThrough,
@@ -224,6 +225,7 @@ class AppSettings {
   final int messageLimit;
   final bool showReplyThreads;
   final bool mentionSoundEnabled;
+  final bool closeEmotePickerOnOutsideClick;
   final bool showModButtons;
   final DeletedMessageMode deletedMessageMode;
   final DeletedMessageMode clearedChatMessageMode;
@@ -257,6 +259,7 @@ class AppSettings {
     int? messageLimit,
     bool? showReplyThreads,
     bool? mentionSoundEnabled,
+    bool? closeEmotePickerOnOutsideClick,
     bool? showModButtons,
     DeletedMessageMode? deletedMessageMode,
     DeletedMessageMode? clearedChatMessageMode,
@@ -288,6 +291,8 @@ class AppSettings {
       messageLimit: messageLimit ?? this.messageLimit,
       showReplyThreads: showReplyThreads ?? this.showReplyThreads,
       mentionSoundEnabled: mentionSoundEnabled ?? this.mentionSoundEnabled,
+      closeEmotePickerOnOutsideClick:
+          closeEmotePickerOnOutsideClick ?? this.closeEmotePickerOnOutsideClick,
       showModButtons: showModButtons ?? this.showModButtons,
       deletedMessageMode: deletedMessageMode ?? this.deletedMessageMode,
       clearedChatMessageMode:
@@ -319,6 +324,7 @@ class AppSettings {
     'messageLimit': messageLimit,
     'showReplyThreads': showReplyThreads,
     'mentionSoundEnabled': mentionSoundEnabled,
+    'closeEmotePickerOnOutsideClick': closeEmotePickerOnOutsideClick,
     'showModButtons': showModButtons,
     'deletedMessageMode': deletedMessageMode.name,
     'clearedChatMessageMode': clearedChatMessageMode.name,
@@ -385,6 +391,8 @@ class AppSettings {
       ),
       showReplyThreads: (json['showReplyThreads'] as bool?) ?? true,
       mentionSoundEnabled: (json['mentionSoundEnabled'] as bool?) ?? true,
+      closeEmotePickerOnOutsideClick:
+          (json['closeEmotePickerOnOutsideClick'] as bool?) ?? false,
       showModButtons: (json['showModButtons'] as bool?) ?? false,
       deletedMessageMode: DeletedMessageMode.values.firstWhere(
         (m) => m.name == json['deletedMessageMode'],

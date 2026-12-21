@@ -261,5 +261,7 @@
   "hotkeyReservedShortcut": "{shortcut} rezervuota teksto redagavimui ir negali būti priskirta iš naujo.",
   "hotkeyResetAction": "Atstatyti kombinaciją",
   "hotkeyResetAll": "Atstatyti visus",
-  "hotkeyFixedShortcuts": "Integruotos kombinacijos"
+  "hotkeyFixedShortcuts": "Integruotos kombinacijos",
+  "closeEmotePickerOutside": "Uždaryti jaustukų pasirinkimą spustelėjus išorėje",
+  "closeEmotePickerOutsideDesc": "Automatiškai uždaryti jaustukų langą spustelėjus bet kur už jo ribų"
 }

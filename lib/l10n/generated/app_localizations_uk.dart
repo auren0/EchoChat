@@ -878,4 +878,12 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get hotkeyFixedShortcuts => 'Вбудовані поєднання';
+
+  @override
+  String get closeEmotePickerOutside =>
+      'Закривати вибір емоутів при кліку зовні';
+
+  @override
+  String get closeEmotePickerOutsideDesc =>
+      'Автоматично закривати вікно емоутів при кліку будь-де за його межами';
 }
