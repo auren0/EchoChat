@@ -8,6 +8,7 @@ import '../../theme/echochat_theme.dart';
 import '../services/twitch_auth_service.dart';
 import '../state/echochat_providers.dart';
 import 'chat_message_row.dart';
+import 'echochat_text_field.dart';
 
 class SettingsDialog extends ConsumerStatefulWidget {
   const SettingsDialog({super.key});
@@ -844,40 +845,31 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      TextField(
+                      EchoChatTextField(
                         controller: _clientIdCtrl,
-                        style: const TextStyle(fontSize: 13),
-                        decoration: InputDecoration(
-                          labelText: l10n.twitchClientIdLabel,
-                          hintText: l10n.twitchClientIdHint,
-                        ),
+                        label: l10n.twitchClientIdLabel,
+                        hintText: l10n.twitchClientIdHint,
                         onChanged: notifier.setTwitchClientId,
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: <Widget>[
                           Expanded(
-                            child: SizedBox(
-                              height: EchoChatSizing.controlHeight,
-                              child: TextField(
-                                controller: _manualTokenCtrl,
-                                obscureText: true,
-                                style: const TextStyle(fontSize: 13),
-                                decoration: InputDecoration(
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 9,
-                                  ),
-                                  labelText: l10n.manualTokenLabel,
-                                  hintText: l10n.manualTokenHint,
-                                ),
-                              ),
+                            child: EchoChatTextField(
+                              controller: _manualTokenCtrl,
+                              obscureText: true,
+                              label: l10n.manualTokenLabel,
+                              hintText: l10n.manualTokenHint,
                             ),
                           ),
                           const SizedBox(width: 8),
                           FilledButton.tonal(
                             onPressed: _signingIn ? null : _applyManualToken,
-                            style: EchoChatSizing.rowButtonStyle(),
+                            style: EchoChatSizing.rowButtonStyle(
+                              height: EchoChatSizing.inputHeight,
+                              radius: EchoChatSizing.inputRadius,
+                            ),
                             child: Text(l10n.useToken),
                           ),
                         ],

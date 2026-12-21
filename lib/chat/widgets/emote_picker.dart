@@ -6,6 +6,7 @@ import '../../core/emote_engine/shared_emote_clock.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/emote.dart';
+import 'echochat_text_field.dart';
 
 /// Material 3 Emote Picker popover with tabs (Favorites, Channel, Personal,
 /// 7TV, BTTV, FFZ, Twitch), instant search, and right-click/star favorites.
@@ -125,56 +126,24 @@ class _EmotePickerState extends State<EmotePicker> {
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: SizedBox(
-                      height: EchoChatSizing.compactHeight,
-                      child: TextField(
-                        controller: _searchCtrl,
-                        autofocus: true,
-                        onChanged: (v) => setState(() => _query = v.trim()),
-                        style: const TextStyle(fontSize: 13),
-                        decoration: InputDecoration(
-                          hintText: l10n.searchEmotesHint,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          prefixIcon: const Icon(Icons.search_rounded, size: 17),
-                          prefixIconConstraints: const BoxConstraints(
-                            minWidth: 32,
-                            minHeight: EchoChatSizing.compactHeight,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              EchoChatSizing.compactRadius,
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              EchoChatSizing.compactRadius,
-                            ),
-                            borderSide: BorderSide(
-                              color: scheme.outlineVariant.withValues(alpha: 0.35),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              EchoChatSizing.compactRadius,
-                            ),
-                            borderSide: BorderSide(
-                              color: scheme.primary,
-                              width: 1.5,
-                            ),
-                          ),
-                        ),
+                    child: EchoChatTextField(
+                      controller: _searchCtrl,
+                      autofocus: true,
+                      hintText: l10n.searchEmotesHint,
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
                       ),
+                      onChanged: (v) => setState(() => _query = v.trim()),
                     ),
                   ),
                   const SizedBox(width: 6),
                   IconButton(
                     onPressed: widget.onClose,
                     style: EchoChatSizing.rowIconButtonStyle(
-                      size: EchoChatSizing.compactHeight,
-                      radius: EchoChatSizing.compactRadius,
+                      size: EchoChatSizing.inputHeight,
+                      radius: EchoChatSizing.inputRadius,
                     ),
                     icon: const Icon(Icons.close_rounded, size: 18),
                   ),

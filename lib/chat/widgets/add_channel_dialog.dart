@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/l10n.dart';
 import '../models/chat_message.dart';
+import 'echochat_text_field.dart';
 
 class AddChannelResult {
   const AddChannelResult({required this.platform, required this.channel});
@@ -64,16 +65,21 @@ class _AddChannelDialogState extends State<AddChannelDialog> {
               onSelectionChanged: (s) => setState(() => _platform = s.first),
             ),
             const SizedBox(height: 14),
-            TextField(
+            EchoChatTextField(
               controller: _ctrl,
               autofocus: true,
               onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                labelText: _platform == ChatPlatform.twitch
-                    ? l10n.twitchChannelLabel
-                    : l10n.kickChannelLabel,
-                hintText: l10n.channelExampleHint,
-                prefixText: '#',
+              label: _platform == ChatPlatform.twitch
+                  ? l10n.twitchChannelLabel
+                  : l10n.kickChannelLabel,
+              hintText: 'forsen',
+              prefixIcon: Text(
+                '#',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
             const SizedBox(height: 12),

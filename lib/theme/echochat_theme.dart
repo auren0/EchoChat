@@ -121,6 +121,9 @@ abstract final class EchoChatSizing {
   static const double controlHeight = 38.0;
   static const double controlRadius = 11.0;
 
+  static const double inputHeight = 48.0;
+  static const double inputRadius = 14.0;
+
   static const double compactHeight = 32.0;
   static const double compactRadius = 9.0;
 
@@ -270,25 +273,31 @@ class EchoChatTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: ext.inputSurface,
-        isDense: true,
+        floatingLabelBehavior: FloatingLabelBehavior.never,
+        hintStyle: TextStyle(
+          fontSize: 13.5,
+          height: 1.35,
+          color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
+        ),
+        constraints: const BoxConstraints(minHeight: EchoChatSizing.inputHeight),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
-          vertical: 10,
+          vertical: 13,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(EchoChatSizing.controlRadius),
+          borderRadius: BorderRadius.circular(EchoChatSizing.inputRadius),
           borderSide: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.4),
+            color: scheme.outlineVariant.withValues(alpha: 0.38),
           ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(EchoChatSizing.controlRadius),
+          borderRadius: BorderRadius.circular(EchoChatSizing.inputRadius),
           borderSide: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.35),
+            color: scheme.outlineVariant.withValues(alpha: 0.38),
           ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(EchoChatSizing.controlRadius),
+          borderRadius: BorderRadius.circular(EchoChatSizing.inputRadius),
           borderSide: BorderSide(color: scheme.primary, width: 1.5),
         ),
       ),

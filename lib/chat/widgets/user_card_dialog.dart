@@ -8,6 +8,7 @@ import '../models/chat_message.dart';
 import '../services/twitch_helix_service.dart';
 import '../state/echochat_providers.dart';
 import 'chat_message_row.dart';
+import 'echochat_text_field.dart';
 
 /// Chatterino-style User Card dialog showing profile info, sub/follow age,
 /// configurable moderation controls + timeout duration slider, and per-channel
@@ -374,11 +375,9 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                         ),
                       ],
                     ),
-                    TextField(
+                    EchoChatTextField(
                       controller: _reasonCtrl,
-                      decoration: InputDecoration(
-                        hintText: l10n.optionalModReason,
-                      ),
+                      hintText: l10n.optionalModReason,
                     ),
                     if (_modStatus != null) ...<Widget>[
                       const SizedBox(height: 6),
