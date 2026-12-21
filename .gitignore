@@ -46,3 +46,21 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Release artifacts & installers
+/dist/
+installer/Output/
+
+# Local environment, state, and secret files
+.env
+.env.*
+*.local
+echochat_state.json
+ripple_state.json
+*.key
+*.pem
+*.pfx
+*.p12
+Thumbs.db
+Desktop.ini
+
