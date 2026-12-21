@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app.dart';
 import '../../core/storage/app_storage.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/ripple_theme.dart';
@@ -278,24 +279,24 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                   const SizedBox(height: 20),
 
                   // 2. Appearance
-                  _sectionHeader(context, 'Appearance'),
+                  _sectionHeader(context, l10n.sectionAppearance),
                   const SizedBox(height: 10),
                   SegmentedButton<ThemeMode>(
-                    segments: const <ButtonSegment<ThemeMode>>[
+                    segments: <ButtonSegment<ThemeMode>>[
+                      ButtonSegment<ThemeMode>(
+                        value: ThemeMode.system,
+                        label: Text(l10n.themeSystem),
+                        icon: const Icon(Icons.desktop_windows_rounded, size: 16),
+                      ),
                       ButtonSegment<ThemeMode>(
                         value: ThemeMode.dark,
-                        label: Text('Dark'),
-                        icon: Icon(Icons.dark_mode_rounded, size: 16),
+                        label: Text(l10n.themeDark),
+                        icon: const Icon(Icons.dark_mode_rounded, size: 16),
                       ),
                       ButtonSegment<ThemeMode>(
                         value: ThemeMode.light,
-                        label: Text('Light'),
-                        icon: Icon(Icons.light_mode_rounded, size: 16),
-                      ),
-                      ButtonSegment<ThemeMode>(
-                        value: ThemeMode.system,
-                        label: Text('System'),
-                        icon: Icon(Icons.desktop_windows_rounded, size: 16),
+                        label: Text(l10n.themeLight),
+                        icon: const Icon(Icons.light_mode_rounded, size: 16),
                       ),
                     ],
                     selected: <ThemeMode>{settings.themeMode},
@@ -304,14 +305,63 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                   const SizedBox(height: 14),
                   Row(
                     children: <Widget>[
-                      const Text(
-                        'Accent Seed',
-                        style: TextStyle(
+                      Text(
+                        l10n.accentLabel,
+                        style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       const Spacer(),
+                      Tooltip(
+                        message: l10n.accentSystem,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: notifier.setUseSystemAccent,
+                          child: Container(
+                            height: 26,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: BoxDecoration(
+                              color:
+                                  (ref.watch(systemAccentColorProvider) ??
+                                          RippleTheme.defaultSeed)
+                                      .withValues(alpha: 0.22),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: settings.useSystemAccent
+                                    ? scheme.onSurface
+                                    : scheme.outlineVariant.withValues(
+                                        alpha: 0.5,
+                                      ),
+                                width: settings.useSystemAccent ? 2 : 1,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Container(
+                                  width: 11,
+                                  height: 11,
+                                  decoration: BoxDecoration(
+                                    color:
+                                        ref.watch(systemAccentColorProvider) ??
+                                        RippleTheme.defaultSeed,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  l10n.accentSystem,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                       for (final color in _seedSwatches)
                         Padding(
                           padding: const EdgeInsets.only(left: 8),
@@ -324,8 +374,9 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                               decoration: BoxDecoration(
                                 color: color,
                                 shape: BoxShape.circle,
-                                border:
-                                    settings.seedColorValue == color.toARGB32()
+                                border: !settings.useSystemAccent &&
+                                        settings.seedColorValue ==
+                                            color.toARGB32()
                                     ? Border.all(
                                         color: scheme.onSurface,
                                         width: 2.2,

@@ -11,12 +11,20 @@ final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
 
 class ThemeModeNotifier extends Notifier<ThemeMode> {
   @override
-  ThemeMode build() => ThemeMode.dark;
+  ThemeMode build() => ThemeMode.system;
 
   void setMode(ThemeMode mode) => state = mode;
+}
 
-  void toggle() =>
-      state = state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+final systemAccentColorProvider = NotifierProvider<SystemAccentNotifier, Color?>(
+  SystemAccentNotifier.new,
+);
+
+class SystemAccentNotifier extends Notifier<Color?> {
+  @override
+  Color? build() => null;
+
+  void setColor(Color? color) => state = color;
 }
 
 final seedColorProvider = NotifierProvider<SeedColorNotifier, Color>(

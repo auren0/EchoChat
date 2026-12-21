@@ -9,6 +9,8 @@ import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
 import '../../core/storage/app_storage.dart';
 import '../../core/storage/disk_cache.dart';
+import '../../theme/ripple_theme.dart';
+import '../../theme/system_accent.dart';
 import '../irc/irc_parser.dart';
 import '../irc/twitch_irc_client.dart';
 import '../models/badge.dart';
@@ -87,11 +89,17 @@ class SettingsNotifier extends Notifier<AppSettings> {
   }
 
   Future<void> _hydrate() async {
-    final loaded = await ref.read(appStorageProvider).load();
+    final results = await Future.wait<Object?>(<Future<Object?>>[
+      ref.read(appStorageProvider).load(),
+      SystemAccent.read(),
+    ]);
     if (!ref.mounted) return;
+    final loaded = results[0]! as AppSettings;
+    final sysAccent = results[1] as Color?;
     state = loaded;
+    ref.read(systemAccentColorProvider.notifier).setColor(sysAccent);
     ref.read(themeModeProvider.notifier).setMode(loaded.themeMode);
-    ref.read(seedColorProvider.notifier).setSeed(loaded.seedColor);
+    _applyEffectiveSeed(loaded, sysAccent);
     ref.read(localeCodeProvider.notifier).setLocaleCode(loaded.localeCode);
 
     final account = loaded.account;
@@ -127,14 +135,31 @@ class SettingsNotifier extends Notifier<AppSettings> {
     ref.read(appStorageProvider).save(next);
   }
 
+  void _applyEffectiveSeed(AppSettings s, Color? sysAccent) {
+    final effective = s.useSystemAccent
+        ? (sysAccent ?? RippleTheme.defaultSeed)
+        : s.seedColor;
+    ref.read(seedColorProvider.notifier).setSeed(effective);
+  }
+
   void setThemeMode(ThemeMode mode) {
     ref.read(themeModeProvider.notifier).setMode(mode);
     _update(state.copyWith(themeMode: mode));
   }
 
+  void setUseSystemAccent() {
+    final next = state.copyWith(useSystemAccent: true);
+    _applyEffectiveSeed(next, ref.read(systemAccentColorProvider));
+    _update(next);
+  }
+
   void setSeedColor(Color color) {
+    final next = state.copyWith(
+      useSystemAccent: false,
+      seedColorValue: color.toARGB32(),
+    );
     ref.read(seedColorProvider.notifier).setSeed(color);
-    _update(state.copyWith(seedColorValue: color.toARGB32()));
+    _update(next);
   }
 
   void setLocaleCode(String? code) {

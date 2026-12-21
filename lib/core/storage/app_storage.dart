@@ -124,7 +124,8 @@ class PersistedModButton {
 @immutable
 class AppSettings {
   const AppSettings({
-    this.themeMode = ThemeMode.dark,
+    this.themeMode = ThemeMode.system,
+    this.useSystemAccent = true,
     this.seedColorValue = 0xFF7C5CFF,
     this.localeCode,
     this.fontSize = 14.0,
@@ -156,6 +157,7 @@ class AppSettings {
       ];
 
   final ThemeMode themeMode;
+  final bool useSystemAccent;
   final int seedColorValue;
   /// `null` means follow System locale (falling back to English).
   final String? localeCode;
@@ -174,6 +176,7 @@ class AppSettings {
 
   AppSettings copyWith({
     ThemeMode? themeMode,
+    bool? useSystemAccent,
     int? seedColorValue,
     String? localeCode,
     bool clearLocale = false,
@@ -191,6 +194,7 @@ class AppSettings {
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
+      useSystemAccent: useSystemAccent ?? this.useSystemAccent,
       seedColorValue: seedColorValue ?? this.seedColorValue,
       localeCode: clearLocale ? null : (localeCode ?? this.localeCode),
       fontSize: fontSize ?? this.fontSize,
@@ -208,6 +212,7 @@ class AppSettings {
 
   Map<String, Object?> toJson() => <String, Object?>{
     'themeMode': themeMode.name,
+    'useSystemAccent': useSystemAccent,
     'seedColorValue': seedColorValue,
     'localeCode': localeCode,
     'fontSize': fontSize,
@@ -226,7 +231,7 @@ class AppSettings {
     final modeName = json['themeMode'] as String?;
     final mode = ThemeMode.values.firstWhere(
       (m) => m.name == modeName,
-      orElse: () => ThemeMode.dark,
+      orElse: () => ThemeMode.system,
     );
     final rawModButtons = json['modButtons'] as List<dynamic>?;
     final parsedMod = rawModButtons
@@ -245,6 +250,7 @@ class AppSettings {
 
     return AppSettings(
       themeMode: mode,
+      useSystemAccent: (json['useSystemAccent'] as bool?) ?? true,
       seedColorValue:
           (json['seedColorValue'] as num?)?.toInt() ??
           RippleTheme.defaultSeed.toARGB32(),
