@@ -9,6 +9,121 @@ import '../models/chatter_list.dart';
 import '../state/echochat_providers.dart';
 import 'echochat_text_field.dart';
 
+/// Smoothly animated, repaint-isolated host for [ChatterListPanel].
+///
+/// Mount this widget only while the panel is open or animating closed, and
+/// unmount it from the parent when [onDismissed] fires so a closed panel adds
+/// zero widgets, render objects, clip/opacity layers, or animation listeners.
+class ChatterListDrawer extends StatefulWidget {
+  const ChatterListDrawer({
+    super.key,
+    required this.open,
+    required this.onDismissed,
+    required this.child,
+    this.width = 280,
+    this.animateOnMount = true,
+  });
+
+  final bool open;
+  final VoidCallback onDismissed;
+  final Widget child;
+  final double width;
+  final bool animateOnMount;
+
+  @override
+  State<ChatterListDrawer> createState() => _ChatterListDrawerState();
+}
+
+class _ChatterListDrawerState extends State<ChatterListDrawer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _curved;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: EchoChatMotion.normal,
+      reverseDuration: EchoChatMotion.fast,
+      value: (widget.open && !widget.animateOnMount) ? 1.0 : 0.0,
+    );
+    _curved = CurvedAnimation(
+      parent: _ctrl,
+      curve: EchoChatMotion.curve,
+      reverseCurve: Curves.easeInCubic,
+    );
+    _ctrl.addStatusListener(_onStatus);
+    if (widget.open && widget.animateOnMount) {
+      // ignore: unawaited_futures
+      _ctrl.forward();
+    }
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed && !widget.open) {
+      widget.onDismissed();
+    } else if (status == AnimationStatus.completed && mounted) {
+      // Rebuild once on settle to drop ClipRect/FadeTransition overhead.
+      setState(() {});
+    }
+  }
+
+  @override
+  void didUpdateWidget(ChatterListDrawer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.open != oldWidget.open) {
+      if (widget.open) {
+        // ignore: unawaited_futures
+        _ctrl.forward();
+      } else {
+        // ignore: unawaited_futures
+        _ctrl.reverse();
+      }
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl
+      ..removeStatusListener(_onStatus)
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Settled open fast path: zero ClipRect, zero Opacity/saveLayer, zero
+    // AnimatedBuilder overhead; isolated in its own GPU layer via RepaintBoundary.
+    if (widget.open && !_ctrl.isAnimating && _ctrl.value == 1.0) {
+      return RepaintBoundary(
+        child: SizedBox(width: widget.width, child: widget.child),
+      );
+    }
+
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _curved,
+        child: SizedBox(width: widget.width, child: widget.child),
+        builder: (context, child) {
+          final v = _curved.value;
+          return ClipRect(
+            child: Align(
+              alignment: Alignment.topLeft,
+              widthFactor: v.clamp(0.0, 1.0),
+              child: Opacity(
+                opacity: v.clamp(0.0, 1.0),
+                child: child,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 /// Chatterino-style side panel displaying channel chatters grouped by role
 /// (Broadcaster, Staff/Admins, Moderators, VIPs, Chatters) with live search,
 /// virtualized [ListView.builder], user card click, and right-click actions.
@@ -46,6 +161,21 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
   bool _loading = false;
   String _query = '';
   int _loadGeneration = 0;
+  ChatterListSnapshot? _cachedItemsSnapshot;
+  String? _cachedItemsQuery;
+  List<ChatterListItem> _cachedItems = const <ChatterListItem>[];
+
+  List<ChatterListItem> _itemsFor(ChatterListSnapshot? snap, String query) {
+    if (identical(snap, _cachedItemsSnapshot) && query == _cachedItemsQuery) {
+      return _cachedItems;
+    }
+    _cachedItemsSnapshot = snap;
+    _cachedItemsQuery = query;
+    _cachedItems = snap == null
+        ? const <ChatterListItem>[]
+        : buildChatterListItems(snap.entries, query: query);
+    return _cachedItems;
+  }
 
   @override
   void initState() {
@@ -175,7 +305,7 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
     final l10n = context.l10n;
     final snap = _snapshot;
     final entries = snap?.entries ?? const <ChatterEntry>[];
-    final items = buildChatterListItems(entries, query: _query);
+    final items = _itemsFor(snap, _query);
 
     return Material(
       color: scheme.surfaceContainerLow,
@@ -222,12 +352,14 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
                     radius: EchoChatSizing.compactRadius,
                   ),
                   icon: _loading
-                      ? SizedBox(
-                          width: 15,
-                          height: 15,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: scheme.primary,
+                      ? RepaintBoundary(
+                          child: SizedBox(
+                            width: 15,
+                            height: 15,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: scheme.primary,
+                            ),
                           ),
                         )
                       : const Icon(
@@ -358,12 +490,14 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.4,
-                color: scheme.primary,
+            RepaintBoundary(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: scheme.primary,
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -411,6 +545,10 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
       child: ListView.builder(
         controller: _scrollCtrl,
         padding: const EdgeInsets.symmetric(vertical: 6),
+        scrollCacheExtent: const ScrollCacheExtent.pixels(60),
+        addAutomaticKeepAlives: false,
+        addRepaintBoundaries: false,
+        addSemanticIndexes: false,
         itemCount: items.length,
         itemBuilder: (context, index) {
           final item = items[index];

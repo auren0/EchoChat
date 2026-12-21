@@ -3,14 +3,17 @@ import 'dart:convert';
 import 'package:echochat/chat/models/badge.dart';
 import 'package:echochat/chat/models/chat_message.dart';
 import 'package:echochat/chat/models/chatter_list.dart';
+import 'package:echochat/chat/screens/home_screen.dart';
 import 'package:echochat/chat/services/slash_command_service.dart';
 import 'package:echochat/chat/services/twitch_auth_service.dart';
 import 'package:echochat/chat/services/twitch_helix_service.dart';
 import 'package:echochat/chat/state/echochat_providers.dart';
+import 'package:echochat/chat/widgets/chat_view.dart';
 import 'package:echochat/chat/widgets/chatter_list_panel.dart';
 import 'package:echochat/core/storage/app_storage.dart';
 import 'package:echochat/l10n/l10n.dart';
 import 'package:echochat/theme/echochat_theme.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -540,5 +543,128 @@ void main() {
       await tester.pump();
       expect(tapped?.login, 'pajbot');
     });
+
+    testWidgets(
+      'closed chatter panel adds zero widgets or listeners to HomeScreen tree',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1200, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final tab = ChannelTabSession(
+          platform: ChatPlatform.twitch,
+          channel: 'forsen',
+        );
+        tab.recentChatters.recordMessage(
+          _msg(username: 'forsen', displayName: 'forsen'),
+          channelLogin: 'forsen',
+        );
+        addTearDown(tab.buffer.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: <dynamic>[
+              settingsProvider.overrideWith(_TestSettingsNotifier.new),
+              chatSessionProvider.overrideWith(
+                () => _TestSessionNotifier(tab),
+              ),
+            ].cast(),
+            child: MaterialApp(
+              locale: const Locale('en'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              theme: EchoChatTheme.build(brightness: Brightness.dark),
+              home: const HomeScreen(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Closed panel must mount zero drawer/panel/clip/overflow widgets.
+        expect(find.byType(ChatterListPanel), findsNothing);
+        expect(find.byType(ChatterListDrawer), findsNothing);
+        expect(find.byType(OverflowBox), findsNothing);
+
+        // ChatView must be isolated inside a RepaintBoundary.
+        expect(
+          find.ancestor(
+            of: find.byType(ChatView),
+            matching: find.byType(RepaintBoundary),
+          ),
+          findsWidgets,
+        );
+
+        // The Row hosting ChatView must contain ONLY the chat view when closed.
+        final chatRow = tester.widget<Row>(
+          find
+              .ancestor(
+                of: find.byType(ChatView),
+                matching: find.byType(Row),
+              )
+              .first,
+        );
+        expect(chatRow.children.length, 1);
+
+        // Snapshot widget/element count when closed.
+        final closedElementCount = tester.allElements.length;
+
+        // 2. Open the chatter list panel via header button.
+        await tester.tap(find.byIcon(FluentIcons.people_20_regular));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ChatterListDrawer), findsOneWidget);
+        expect(find.byType(ChatterListPanel), findsOneWidget);
+
+        // Settled open drawer must be isolated in a RepaintBoundary with no
+        // permanent Opacity or ClipRect layer wrapper.
+        expect(
+          find.descendant(
+            of: find.byType(ChatterListDrawer),
+            matching: find.byType(RepaintBoundary),
+          ),
+          findsWidgets,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(ChatterListDrawer),
+            matching: find.byType(Opacity),
+          ),
+          findsNothing,
+        );
+
+        // 3. Close the panel and settle -> completely unmounted, zero leftover
+        // widgets or listeners.
+        await tester.tap(find.byIcon(FluentIcons.people_20_regular).first);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ChatterListPanel), findsNothing);
+        expect(find.byType(ChatterListDrawer), findsNothing);
+        expect(find.byType(OverflowBox), findsNothing);
+        final reopenedRow = tester.widget<Row>(
+          find
+              .ancestor(
+                of: find.byType(ChatView),
+                matching: find.byType(Row),
+              )
+              .first,
+        );
+        expect(reopenedRow.children.length, 1);
+        expect(tester.allElements.length, closedElementCount);
+      },
+    );
   });
+}
+
+class _TestSettingsNotifier extends SettingsNotifier {
+  @override
+  AppSettings build() => const AppSettings();
+}
+
+class _TestSessionNotifier extends ChatSessionNotifier {
+  _TestSessionNotifier(this._tab);
+
+  final ChannelTabSession _tab;
+
+  @override
+  ChatSessionState build() =>
+      ChatSessionState(tabs: <ChannelTabSession>[_tab]);
 }

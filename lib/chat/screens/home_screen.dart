@@ -30,7 +30,9 @@ import '../widgets/settings_dialog.dart';
 import '../widgets/user_card_dialog.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.initialChatterListOpen = false});
+
+  final bool initialChatterListOpen;
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
@@ -42,7 +44,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final FocusNode _searchFocus = FocusNode();
   bool _showEmotePicker = false;
   bool _showSearch = false;
-  bool _showChatterList = false;
+  late bool _showChatterList = widget.initialChatterListOpen;
+  late bool _chatterListMounted = widget.initialChatterListOpen;
   List<ChatMessage> _searchMatches = const <ChatMessage>[];
   int _searchMatchIndex = 0;
 
@@ -76,13 +79,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   void _toggleChatterList() {
     if (ref.read(chatSessionProvider).activeTab == null) return;
-    setState(() => _showChatterList = !_showChatterList);
+    setState(() {
+      _showChatterList = !_showChatterList;
+      if (_showChatterList) {
+        _chatterListMounted = true;
+      }
+    });
   }
 
   void _openChatterList() {
     if (ref.read(chatSessionProvider).activeTab == null) return;
-    if (!_showChatterList) {
-      setState(() => _showChatterList = true);
+    if (!_showChatterList || !_chatterListMounted) {
+      setState(() {
+        _showChatterList = true;
+        _chatterListMounted = true;
+      });
     }
   }
 
@@ -530,97 +541,90 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 child: Row(
                                   children: <Widget>[
                                     Expanded(
-                                      child: AnimatedSwitcher(
-                                        duration: EchoChatMotion.fast,
-                                        switchInCurve: EchoChatMotion.curve,
-                                        switchOutCurve: Curves.easeIn,
-                                        child: ChatView(
-                                          key: ValueKey<String>(activeTab.id),
-                                          buffer: activeTab.buffer,
-                                          emoteCache: emoteCache,
-                                          emoteClock: emoteClock,
-                                          fontSize: settings.fontSize,
-                                          emoteScale: settings.emoteScale,
-                                          showTimestamps:
-                                              settings.showTimestamps,
-                                          timestampFormat:
-                                              settings.timestampFormat,
-                                          alternatingRows:
-                                              settings.alternatingRows,
-                                          pauseOnHover: settings.pauseOnHover,
-                                          showBadges: settings.showBadges,
-                                          showReplyThreads:
-                                              settings.showReplyThreads,
-                                          showModButtons:
-                                              settings.showModButtons,
-                                          modButtons: modButtons,
-                                          deletedMessageMode:
-                                              settings.deletedMessageMode,
-                                          clearedChatMessageMode:
-                                              settings.clearedChatMessageMode,
-                                          searchQuery: _showSearch
-                                              ? _searchCtrl.text
-                                              : null,
-                                          highlightedMessageId:
-                                              _showSearch &&
-                                                  _searchMatches.isNotEmpty
-                                              ? _searchMatches[_searchMatchIndex]
-                                                    .id
-                                              : null,
-                                          onUserTap: (msg) =>
-                                              _openUserCard(msg, activeTab),
-                                          onLinkTap: _openLink,
-                                          onModAction: (msg, btn) =>
-                                              _handleModAction(
-                                                msg,
-                                                btn,
-                                                activeTab,
-                                              ),
-                                          onReplyTap: (msg) => ref
-                                              .read(
-                                                chatSessionProvider.notifier,
-                                              )
-                                              .setReplyingTo(msg),
-                                          onCopyMessage: _copyMessage,
-                                        ),
-                                      ),
-                                    ),
-                                    AnimatedContainer(
-                                      duration: EchoChatMotion.normal,
-                                      curve: EchoChatMotion.curve,
-                                      width: _showChatterList ? 280 : 0,
-                                      child: ClipRect(
-                                        child: OverflowBox(
-                                          alignment: Alignment.topLeft,
-                                          minWidth: 280,
-                                          maxWidth: 280,
-                                          child: AnimatedOpacity(
-                                            duration: EchoChatMotion.fast,
-                                            opacity: _showChatterList ? 1 : 0,
-                                            child: _showChatterList
-                                                ? ChatterListPanel(
-                                                    tab: activeTab,
-                                                    onClose: () => setState(
-                                                      () => _showChatterList =
-                                                          false,
-                                                    ),
-                                                    onSelectUser: (entry) =>
-                                                        _openChatterUserCard(
-                                                          entry,
-                                                          activeTab,
-                                                        ),
-                                                    onMentionUser:
-                                                        _mentionChatter,
-                                                    onCopyUsername:
-                                                        _copyChatterName,
-                                                    onOpenAccountSettings:
-                                                        _openSettings,
-                                                  )
-                                                : const SizedBox.shrink(),
+                                      child: RepaintBoundary(
+                                        child: AnimatedSwitcher(
+                                          duration: EchoChatMotion.fast,
+                                          switchInCurve: EchoChatMotion.curve,
+                                          switchOutCurve: Curves.easeIn,
+                                          child: ChatView(
+                                            key: ValueKey<String>(activeTab.id),
+                                            buffer: activeTab.buffer,
+                                            emoteCache: emoteCache,
+                                            emoteClock: emoteClock,
+                                            fontSize: settings.fontSize,
+                                            emoteScale: settings.emoteScale,
+                                            showTimestamps:
+                                                settings.showTimestamps,
+                                            timestampFormat:
+                                                settings.timestampFormat,
+                                            alternatingRows:
+                                                settings.alternatingRows,
+                                            pauseOnHover: settings.pauseOnHover,
+                                            showBadges: settings.showBadges,
+                                            showReplyThreads:
+                                                settings.showReplyThreads,
+                                            showModButtons:
+                                                settings.showModButtons,
+                                            modButtons: modButtons,
+                                            deletedMessageMode:
+                                                settings.deletedMessageMode,
+                                            clearedChatMessageMode:
+                                                settings.clearedChatMessageMode,
+                                            searchQuery: _showSearch
+                                                ? _searchCtrl.text
+                                                : null,
+                                            highlightedMessageId:
+                                                _showSearch &&
+                                                    _searchMatches.isNotEmpty
+                                                ? _searchMatches[_searchMatchIndex]
+                                                      .id
+                                                : null,
+                                            onUserTap: (msg) =>
+                                                _openUserCard(msg, activeTab),
+                                            onLinkTap: _openLink,
+                                            onModAction: (msg, btn) =>
+                                                _handleModAction(
+                                                  msg,
+                                                  btn,
+                                                  activeTab,
+                                                ),
+                                            onReplyTap: (msg) => ref
+                                                .read(
+                                                  chatSessionProvider.notifier,
+                                                )
+                                                .setReplyingTo(msg),
+                                            onCopyMessage: _copyMessage,
                                           ),
                                         ),
                                       ),
                                     ),
+                                    if (_chatterListMounted)
+                                      ChatterListDrawer(
+                                        open: _showChatterList,
+                                        animateOnMount:
+                                            !widget.initialChatterListOpen,
+                                        onDismissed: () {
+                                          if (mounted && !_showChatterList) {
+                                            setState(
+                                              () => _chatterListMounted = false,
+                                            );
+                                          }
+                                        },
+                                        child: ChatterListPanel(
+                                          tab: activeTab,
+                                          onClose: () => setState(
+                                            () => _showChatterList = false,
+                                          ),
+                                          onSelectUser: (entry) =>
+                                              _openChatterUserCard(
+                                                entry,
+                                                activeTab,
+                                              ),
+                                          onMentionUser: _mentionChatter,
+                                          onCopyUsername: _copyChatterName,
+                                          onOpenAccountSettings: _openSettings,
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),

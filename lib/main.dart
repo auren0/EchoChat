@@ -7,16 +7,25 @@ import 'chat/spike/spike_benchmark_screen.dart';
 void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
   String? profileBenchOut;
+  String? homeBenchOut;
   for (var i = 0; i < args.length; i++) {
     if (args[i] == '--profile-bench' && i + 1 < args.length) {
       profileBenchOut = args[i + 1];
+    } else if (args[i] == '--home-bench' && i + 1 < args.length) {
+      homeBenchOut = args[i + 1];
     }
   }
   final isSpike = args.contains('--spike') || profileBenchOut != null;
+  final openChatterPanel = args.contains('--chatter-panel-open');
   runApp(
     ProviderScope(
       child: EchoChatApp(
-        home: isSpike
+        home: homeBenchOut != null
+            ? HomeBenchmarkScreen(
+                profileBenchOutputPath: homeBenchOut,
+                openChatterPanel: openChatterPanel,
+              )
+            : isSpike
             ? SpikeBenchmarkScreen(profileBenchOutputPath: profileBenchOut)
             : null,
       ),
