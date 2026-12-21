@@ -150,6 +150,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get themeDark => 'Темна';
 
   @override
+  String get themeOled => 'OLED';
+
+  @override
   String get themeLight => 'Світла';
 
   @override

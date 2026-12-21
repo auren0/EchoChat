@@ -149,6 +149,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get themeDark => 'Тёмная';
 
   @override
+  String get themeOled => 'OLED';
+
+  @override
   String get themeLight => 'Светлая';
 
   @override

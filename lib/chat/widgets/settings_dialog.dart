@@ -193,29 +193,37 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        // Theme row
+                        // Theme row — System, Dark, OLED, Light
                         _SettingRowLabel(label: l10n.themeLabel),
                         const SizedBox(height: 8),
-                        SegmentedButton<ThemeMode>(
-                          segments: <ButtonSegment<ThemeMode>>[
-                            ButtonSegment<ThemeMode>(
-                              value: ThemeMode.system,
+                        SegmentedButton<AppThemeChoice>(
+                          segments: <ButtonSegment<AppThemeChoice>>[
+                            ButtonSegment<AppThemeChoice>(
+                              value: AppThemeChoice.system,
                               label: Text(l10n.themeSystem),
                               icon: const Icon(
                                 Icons.desktop_windows_rounded,
                                 size: 16,
                               ),
                             ),
-                            ButtonSegment<ThemeMode>(
-                              value: ThemeMode.dark,
+                            ButtonSegment<AppThemeChoice>(
+                              value: AppThemeChoice.dark,
                               label: Text(l10n.themeDark),
                               icon: const Icon(
                                 Icons.dark_mode_rounded,
                                 size: 16,
                               ),
                             ),
-                            ButtonSegment<ThemeMode>(
-                              value: ThemeMode.light,
+                            ButtonSegment<AppThemeChoice>(
+                              value: AppThemeChoice.oled,
+                              label: Text(l10n.themeOled),
+                              icon: const Icon(
+                                Icons.contrast_rounded,
+                                size: 16,
+                              ),
+                            ),
+                            ButtonSegment<AppThemeChoice>(
+                              value: AppThemeChoice.light,
                               label: Text(l10n.themeLight),
                               icon: const Icon(
                                 Icons.light_mode_rounded,
@@ -223,9 +231,9 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                               ),
                             ),
                           ],
-                          selected: <ThemeMode>{settings.themeMode},
+                          selected: <AppThemeChoice>{settings.themeChoice},
                           onSelectionChanged: (s) =>
-                              notifier.setThemeMode(s.first),
+                              notifier.setThemeChoice(s.first),
                         ),
                         _sectionDivider(scheme),
 

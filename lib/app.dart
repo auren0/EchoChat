@@ -5,15 +5,16 @@ import 'chat/screens/home_screen.dart';
 import 'l10n/l10n.dart';
 import 'theme/echochat_theme.dart';
 
-final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
-  ThemeModeNotifier.new,
-);
+final themeChoiceProvider =
+    NotifierProvider<ThemeChoiceNotifier, AppThemeChoice>(
+      ThemeChoiceNotifier.new,
+    );
 
-class ThemeModeNotifier extends Notifier<ThemeMode> {
+class ThemeChoiceNotifier extends Notifier<AppThemeChoice> {
   @override
-  ThemeMode build() => ThemeMode.system;
+  AppThemeChoice build() => AppThemeChoice.system;
 
-  void setMode(ThemeMode mode) => state = mode;
+  void setChoice(AppThemeChoice choice) => state = choice;
 }
 
 final systemAccentColorProvider = NotifierProvider<SystemAccentNotifier, Color?>(
@@ -73,7 +74,7 @@ class EchoChatApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final mode = ref.watch(themeModeProvider);
+    final choice = ref.watch(themeChoiceProvider);
     final seed = ref.watch(seedColorProvider);
     final localeCode = ref.watch(localeCodeProvider);
 
@@ -84,9 +85,13 @@ class EchoChatApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       localeResolutionCallback: resolveEchoChatLocale,
-      themeMode: mode,
+      themeMode: choice.themeMode,
       theme: EchoChatTheme.build(brightness: Brightness.light, seedColor: seed),
-      darkTheme: EchoChatTheme.build(brightness: Brightness.dark, seedColor: seed),
+      darkTheme: EchoChatTheme.build(
+        brightness: Brightness.dark,
+        seedColor: seed,
+        oled: choice.isOled,
+      ),
       home: home ?? const HomeScreen(),
     );
   }

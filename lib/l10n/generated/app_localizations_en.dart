@@ -149,6 +149,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeDark => 'Dark';
 
   @override
+  String get themeOled => 'OLED';
+
+  @override
   String get themeLight => 'Light';
 
   @override

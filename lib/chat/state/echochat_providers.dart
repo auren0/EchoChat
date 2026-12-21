@@ -98,7 +98,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
     final sysAccent = results[1] as Color?;
     state = loaded;
     ref.read(systemAccentColorProvider.notifier).setColor(sysAccent);
-    ref.read(themeModeProvider.notifier).setMode(loaded.themeMode);
+    ref.read(themeChoiceProvider.notifier).setChoice(loaded.themeChoice);
     _applyEffectiveSeed(loaded, sysAccent);
     ref.read(localeCodeProvider.notifier).setLocaleCode(loaded.localeCode);
 
@@ -159,9 +159,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
     ref.read(seedColorProvider.notifier).setSeed(effective);
   }
 
-  void setThemeMode(ThemeMode mode) {
-    ref.read(themeModeProvider.notifier).setMode(mode);
-    _update(state.copyWith(themeMode: mode));
+  void setThemeChoice(AppThemeChoice choice) {
+    ref.read(themeChoiceProvider.notifier).setChoice(choice);
+    _update(state.copyWith(themeChoice: choice));
   }
 
   void setUseSystemAccent() {

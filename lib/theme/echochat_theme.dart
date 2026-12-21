@@ -1,5 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
+/// User-selectable theme modes in exact Settings order.
+enum AppThemeChoice {
+  system,
+  dark,
+  oled,
+  light;
+
+  ThemeMode get themeMode => switch (this) {
+    AppThemeChoice.system => ThemeMode.system,
+    AppThemeChoice.dark || AppThemeChoice.oled => ThemeMode.dark,
+    AppThemeChoice.light => ThemeMode.light,
+  };
+
+  bool get isOled => this == AppThemeChoice.oled;
+}
+
 /// Custom Material 3 theme extension for EchoChat chat surfaces, typography, and motion.
 @immutable
 class EchoChatThemeData extends ThemeExtension<EchoChatThemeData> {
@@ -33,8 +49,25 @@ class EchoChatThemeData extends ThemeExtension<EchoChatThemeData> {
   final Duration motionNormal;
   final Curve motionCurve;
 
-  static EchoChatThemeData fromScheme(ColorScheme scheme) {
+  static EchoChatThemeData fromScheme(ColorScheme scheme, {bool oled = false}) {
     final isDark = scheme.brightness == Brightness.dark;
+    if (isDark && oled) {
+      return EchoChatThemeData(
+        chatBackground: const Color(0xFF000000),
+        chatRowAlt: const Color(0xFF07070A),
+        chatRowHover: const Color(0xFF14141A),
+        chatMentionTint: scheme.primary.withValues(alpha: 0.2),
+        chatDeletedTint: scheme.error.withValues(alpha: 0.16),
+        chatTimestampColor: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+        tabBarSurface: const Color(0xFF000000),
+        inputSurface: const Color(0xFF0A0A0E),
+        twitchAccent: const Color(0xFF9146FF),
+        kickAccent: const Color(0xFF53FC18),
+        motionFast: const Duration(milliseconds: 140),
+        motionNormal: const Duration(milliseconds: 220),
+        motionCurve: Curves.easeOutCubic,
+      );
+    }
     return EchoChatThemeData(
       chatBackground: isDark ? const Color(0xFF101116) : scheme.surface,
       chatRowAlt: isDark
@@ -199,12 +232,25 @@ class EchoChatTheme {
   static ThemeData build({
     required Brightness brightness,
     Color seedColor = defaultSeed,
+    bool oled = false,
   }) {
-    final scheme = ColorScheme.fromSeed(
+    final isOled = oled && brightness == Brightness.dark;
+    final baseScheme = ColorScheme.fromSeed(
       seedColor: seedColor,
       brightness: brightness,
     );
-    final ext = EchoChatThemeData.fromScheme(scheme);
+    final scheme = isOled
+        ? baseScheme.copyWith(
+            surface: const Color(0xFF000000),
+            surfaceContainerLowest: const Color(0xFF000000),
+            surfaceContainerLow: const Color(0xFF060609),
+            surfaceContainer: const Color(0xFF0A0A0E),
+            surfaceContainerHigh: const Color(0xFF101016),
+            surfaceContainerHighest: const Color(0xFF17171F),
+            outlineVariant: const Color(0xFF262630),
+          )
+        : baseScheme;
+    final ext = EchoChatThemeData.fromScheme(scheme, oled: isOled);
 
     return ThemeData(
       useMaterial3: true,

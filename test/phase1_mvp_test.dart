@@ -62,7 +62,7 @@ void main() {
 
     final storage = AppStorage(file: tmp);
     const original = AppSettings(
-      themeMode: ThemeMode.light,
+      themeChoice: AppThemeChoice.light,
       fontSize: 15.0,
       favoriteEmotes: <String>['KEKW', 'catJAM'],
       savedTabs: <SavedChannelTab>[

@@ -48,17 +48,31 @@ void main() {
     );
   });
 
-  test('AppSettings defaults to System theme, System accent, and System locale', () {
+  test('AppSettings defaults to System theme, System accent, and System locale & persists OLED', () {
     const defaults = AppSettings();
+    expect(defaults.themeChoice, AppThemeChoice.system);
     expect(defaults.themeMode, ThemeMode.system);
     expect(defaults.useSystemAccent, isTrue);
     expect(defaults.localeCode, isNull);
     expect(defaults.fontSize, 14.0);
 
     final roundTrip = AppSettings.fromJson(defaults.toJson());
+    expect(roundTrip.themeChoice, AppThemeChoice.system);
     expect(roundTrip.themeMode, ThemeMode.system);
     expect(roundTrip.useSystemAccent, isTrue);
     expect(roundTrip.localeCode, isNull);
+
+    final oledSettings = defaults.copyWith(themeChoice: AppThemeChoice.oled);
+    final oledRoundTrip = AppSettings.fromJson(oledSettings.toJson());
+    expect(oledRoundTrip.themeChoice, AppThemeChoice.oled);
+    expect(oledRoundTrip.themeMode, ThemeMode.dark);
+
+    final oledTheme = EchoChatTheme.build(
+      brightness: Brightness.dark,
+      oled: true,
+    );
+    expect(oledTheme.scaffoldBackgroundColor, const Color(0xFF000000));
+    expect(oledTheme.colorScheme.surface, const Color(0xFF000000));
   });
 
   test('MessageBuffer detects >15 msg/s burst mode', () async {

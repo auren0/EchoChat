@@ -48,6 +48,7 @@
   "themeLabel": "Theme",
   "themeSystem": "System",
   "themeDark": "Dark",
+  "themeOled": "OLED",
   "themeLight": "Light",
   "accentLabel": "Accent color",
   "accentSystem": "System accent",

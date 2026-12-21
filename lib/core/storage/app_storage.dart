@@ -146,7 +146,7 @@ class PersistedModButton {
 @immutable
 class AppSettings {
   const AppSettings({
-    this.themeMode = ThemeMode.system,
+    this.themeChoice = AppThemeChoice.system,
     this.useSystemAccent = true,
     this.seedColorValue = 0xFF7C5CFF,
     this.localeCode,
@@ -178,7 +178,7 @@ class AppSettings {
         PersistedModButton(label: 'Ban', type: ModActionType.ban),
       ];
 
-  final ThemeMode themeMode;
+  final AppThemeChoice themeChoice;
   final bool useSystemAccent;
   final int seedColorValue;
   /// `null` means follow System locale (falling back to English).
@@ -194,10 +194,11 @@ class AppSettings {
   final List<SavedChannelTab> savedTabs;
   final AuthAccount? account;
 
+  ThemeMode get themeMode => themeChoice.themeMode;
   Color get seedColor => Color(seedColorValue);
 
   AppSettings copyWith({
-    ThemeMode? themeMode,
+    AppThemeChoice? themeChoice,
     bool? useSystemAccent,
     int? seedColorValue,
     String? localeCode,
@@ -215,7 +216,7 @@ class AppSettings {
     bool clearAccount = false,
   }) {
     return AppSettings(
-      themeMode: themeMode ?? this.themeMode,
+      themeChoice: themeChoice ?? this.themeChoice,
       useSystemAccent: useSystemAccent ?? this.useSystemAccent,
       seedColorValue: seedColorValue ?? this.seedColorValue,
       localeCode: clearLocale ? null : (localeCode ?? this.localeCode),
@@ -233,6 +234,7 @@ class AppSettings {
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
+    'themeChoice': themeChoice.name,
     'themeMode': themeMode.name,
     'useSystemAccent': useSystemAccent,
     'seedColorValue': seedColorValue,
@@ -250,10 +252,11 @@ class AppSettings {
   };
 
   static AppSettings fromJson(Map<String, dynamic> json) {
-    final modeName = json['themeMode'] as String?;
-    final mode = ThemeMode.values.firstWhere(
-      (m) => m.name == modeName,
-      orElse: () => ThemeMode.system,
+    final choiceName =
+        (json['themeChoice'] as String?) ?? (json['themeMode'] as String?);
+    final choice = AppThemeChoice.values.firstWhere(
+      (c) => c.name == choiceName,
+      orElse: () => AppThemeChoice.system,
     );
     final rawModButtons = json['modButtons'] as List<dynamic>?;
     final parsedMod = rawModButtons
@@ -271,7 +274,7 @@ class AppSettings {
     final favs = rawFavs?.whereType<String>().toList() ?? const <String>[];
 
     return AppSettings(
-      themeMode: mode,
+      themeChoice: choice,
       useSystemAccent: (json['useSystemAccent'] as bool?) ?? true,
       seedColorValue:
           (json['seedColorValue'] as num?)?.toInt() ??
