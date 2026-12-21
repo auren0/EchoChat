@@ -47,12 +47,12 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   }
 
   Future<void> _startOAuthLogin() async {
+    final l10n = context.l10n;
     final clientId = _clientIdCtrl.text.trim();
     if (clientId.isEmpty) {
       setState(() {
         _authError = true;
-        _authMessage =
-            'Enter a Twitch Client ID (with redirect URI http://localhost:3000) or paste an OAuth token below.';
+        _authMessage = l10n.twitchClientIdHint;
       });
       return;
     }
@@ -60,7 +60,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     setState(() {
       _signingIn = true;
       _authError = false;
-      _authMessage = 'Waiting for browser login on http://localhost:3000…';
+      _authMessage = l10n.waitingForBrowserLogin;
     });
     try {
       final account = await ref
@@ -71,7 +71,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       setState(() {
         _signingIn = false;
         _authError = false;
-        _authMessage = 'Signed in as ${account.login}';
+        _authMessage = l10n.signedInAs(account.login);
       });
     } catch (e) {
       if (!mounted) return;
@@ -84,12 +84,13 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   }
 
   Future<void> _applyManualToken() async {
+    final l10n = context.l10n;
     final raw = _manualTokenCtrl.text.trim();
     if (raw.isEmpty) return;
     setState(() {
       _signingIn = true;
       _authError = false;
-      _authMessage = 'Validating token…';
+      _authMessage = l10n.validatingToken;
     });
     try {
       final account = await ref
@@ -101,7 +102,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       setState(() {
         _signingIn = false;
         _authError = false;
-        _authMessage = 'Signed in as ${account.login}';
+        _authMessage = l10n.signedInAs(account.login);
       });
     } catch (e) {
       if (!mounted) return;
@@ -113,10 +114,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     }
   }
 
-  void _addPresetModButton(
-    AppSettings settings,
-    PersistedModButton preset,
-  ) {
+  void _addPresetModButton(AppSettings settings, PersistedModButton preset) {
     final next = <PersistedModButton>[...settings.modButtons, preset];
     ref.read(settingsProvider.notifier).setModButtons(next);
   }
@@ -125,422 +123,427 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
+    final sysAccent = ref.watch(systemAccentColorProvider);
     final scheme = Theme.of(context).colorScheme;
+    final ripple = context.rippleTheme;
     final l10n = context.l10n;
 
     return Dialog(
+      clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 540, maxHeight: 660),
+        constraints: const BoxConstraints(maxWidth: 620, maxHeight: 720),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            // Dialog header
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+              padding: const EdgeInsets.fromLTRB(22, 16, 14, 14),
               child: Row(
                 children: <Widget>[
-                  const Icon(Icons.tune_rounded, size: 20),
-                  const SizedBox(width: 10),
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer.withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.tune_rounded,
+                      size: 18,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       l10n.settingsTitle,
                       style: const TextStyle(
-                        fontSize: 17,
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
                       ),
                     ),
                   ),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const Icon(Icons.close_rounded, size: 19),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1),
+            Divider(
+              height: 1,
+              color: scheme.outlineVariant.withValues(alpha: 0.35),
+            ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: <Widget>[
-                  // 1. Twitch Account
-                  _sectionHeader(context, 'Twitch Account'),
-                  const SizedBox(height: 8),
-                  if (settings.account != null)
-                    Card(
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: scheme.primaryContainer,
-                          child: Text(
-                            settings.account!.login[0].toUpperCase(),
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: scheme.onPrimaryContainer,
-                            ),
-                          ),
-                        ),
-                        title: Text(
-                          settings.account!.displayName,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Text(
-                          'Connected (ID: ${settings.account!.userId})',
-                        ),
-                        trailing: OutlinedButton.icon(
-                          onPressed: notifier.signOut,
-                          icon: const Icon(Icons.logout_rounded, size: 16),
-                          label: const Text('Sign out'),
-                        ),
-                      ),
-                    )
-                  else
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            TextField(
-                              controller: _clientIdCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Twitch Client ID (redirect: http://localhost:3000)',
-                                hintText: 'Paste Client ID from dev.twitch.tv/console',
+                  // 1. Account Card
+                  _SettingsSectionCard(
+                    icon: Icons.person_outline_rounded,
+                    title: l10n.sectionAccount,
+                    description: l10n.sectionAccountDesc,
+                    child: _buildAccountBody(context, settings, notifier, l10n),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // 2. Appearance Card
+                  _SettingsSectionCard(
+                    icon: Icons.palette_outlined,
+                    title: l10n.sectionAppearance,
+                    description: l10n.sectionAppearanceDesc,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        // Theme row
+                        _SettingRowLabel(label: l10n.themeLabel),
+                        const SizedBox(height: 8),
+                        SegmentedButton<ThemeMode>(
+                          segments: <ButtonSegment<ThemeMode>>[
+                            ButtonSegment<ThemeMode>(
+                              value: ThemeMode.system,
+                              label: Text(l10n.themeSystem),
+                              icon: const Icon(
+                                Icons.desktop_windows_rounded,
+                                size: 16,
                               ),
-                              onChanged: notifier.setTwitchClientId,
                             ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: <Widget>[
-                                FilledButton.icon(
-                                  onPressed: _signingIn ? null : _startOAuthLogin,
-                                  icon: _signingIn
-                                      ? const SizedBox(
-                                          width: 14,
-                                          height: 14,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : const Icon(Icons.login_rounded, size: 17),
-                                  label: const Text('Login via Browser (:3000)'),
-                                ),
-                                if (_signingIn) ...<Widget>[
-                                  const SizedBox(width: 8),
-                                  TextButton(
-                                    onPressed: () {
-                                      // ignore: unawaited_futures
-                                      ref
-                                          .read(twitchAuthServiceProvider)
-                                          .cancelPendingLogin();
-                                      setState(() {
-                                        _signingIn = false;
-                                        _authMessage = 'Login cancelled.';
-                                      });
-                                    },
-                                    child: const Text('Cancel'),
+                            ButtonSegment<ThemeMode>(
+                              value: ThemeMode.dark,
+                              label: Text(l10n.themeDark),
+                              icon: const Icon(
+                                Icons.dark_mode_rounded,
+                                size: 16,
+                              ),
+                            ),
+                            ButtonSegment<ThemeMode>(
+                              value: ThemeMode.light,
+                              label: Text(l10n.themeLight),
+                              icon: const Icon(
+                                Icons.light_mode_rounded,
+                                size: 16,
+                              ),
+                            ),
+                          ],
+                          selected: <ThemeMode>{settings.themeMode},
+                          onSelectionChanged: (s) =>
+                              notifier.setThemeMode(s.first),
+                        ),
+                        _sectionDivider(scheme),
+
+                        // Accent color row
+                        Row(
+                          children: <Widget>[
+                            _SettingRowLabel(label: l10n.accentLabel),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Wrap(
+                                alignment: WrapAlignment.end,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: <Widget>[
+                                  _SystemAccentChip(
+                                    label: l10n.accentSystem,
+                                    color: sysAccent ?? RippleTheme.defaultSeed,
+                                    selected: settings.useSystemAccent,
+                                    onTap: notifier.setUseSystemAccent,
                                   ),
+                                  for (final color in _seedSwatches)
+                                    _AccentSwatch(
+                                      color: color,
+                                      selected: !settings.useSystemAccent &&
+                                          settings.seedColorValue ==
+                                              color.toARGB32(),
+                                      onTap: () => notifier.setSeedColor(color),
+                                    ),
                                 ],
-                              ],
+                              ),
                             ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: <Widget>[
-                                Expanded(
-                                  child: TextField(
-                                    controller: _manualTokenCtrl,
-                                    obscureText: true,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Or paste OAuth access token directly',
-                                      hintText: 'oauth:xxxxxxxx…',
+                          ],
+                        ),
+                        _sectionDivider(scheme),
+
+                        // Language row
+                        Row(
+                          children: <Widget>[
+                            _SettingRowLabel(label: l10n.languageLabel),
+                            const Spacer(),
+                            DropdownButtonHideUnderline(
+                              child: Container(
+                                height: RippleSizing.controlHeight,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(
+                                    RippleSizing.controlRadius,
+                                  ),
+                                  border: Border.all(
+                                    color: scheme.outlineVariant.withValues(
+                                      alpha: 0.4,
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                FilledButton.tonal(
-                                  onPressed: _signingIn ? null : _applyManualToken,
-                                  child: const Text('Use Token'),
-                                ),
-                              ],
-                            ),
-                            if (_authMessage != null) ...<Widget>[
-                              const SizedBox(height: 8),
-                              Text(
-                                _authMessage!,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: _authError
-                                      ? scheme.error
-                                      : scheme.primary,
+                                child: DropdownButton<String?>(
+                                  value: settings.localeCode,
+                                  borderRadius: BorderRadius.circular(12),
+                                  isDense: true,
+                                  items: <DropdownMenuItem<String?>>[
+                                    for (final opt in rippleLanguageOptions)
+                                      DropdownMenuItem<String?>(
+                                        value: opt.code,
+                                        child: Text(
+                                          opt.code == null
+                                              ? l10n.languageSystem
+                                              : opt.nativeName,
+                                          style: const TextStyle(fontSize: 13),
+                                        ),
+                                      ),
+                                  ],
+                                  onChanged: notifier.setLocaleCode,
                                 ),
                               ),
-                            ],
+                            ),
                           ],
                         ),
-                      ),
-                    ),
-                  const SizedBox(height: 20),
+                        _sectionDivider(scheme),
 
-                  // 2. Appearance
-                  _sectionHeader(context, l10n.sectionAppearance),
-                  const SizedBox(height: 10),
-                  SegmentedButton<ThemeMode>(
-                    segments: <ButtonSegment<ThemeMode>>[
-                      ButtonSegment<ThemeMode>(
-                        value: ThemeMode.system,
-                        label: Text(l10n.themeSystem),
-                        icon: const Icon(Icons.desktop_windows_rounded, size: 16),
-                      ),
-                      ButtonSegment<ThemeMode>(
-                        value: ThemeMode.dark,
-                        label: Text(l10n.themeDark),
-                        icon: const Icon(Icons.dark_mode_rounded, size: 16),
-                      ),
-                      ButtonSegment<ThemeMode>(
-                        value: ThemeMode.light,
-                        label: Text(l10n.themeLight),
-                        icon: const Icon(Icons.light_mode_rounded, size: 16),
-                      ),
-                    ],
-                    selected: <ThemeMode>{settings.themeMode},
-                    onSelectionChanged: (s) => notifier.setThemeMode(s.first),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: <Widget>[
-                      Text(
-                        l10n.accentLabel,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const Spacer(),
-                      Tooltip(
-                        message: l10n.accentSystem,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(20),
-                          onTap: notifier.setUseSystemAccent,
-                          child: Container(
-                            height: 26,
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            decoration: BoxDecoration(
-                              color:
-                                  (ref.watch(systemAccentColorProvider) ??
-                                          RippleTheme.defaultSeed)
-                                      .withValues(alpha: 0.22),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: settings.useSystemAccent
-                                    ? scheme.onSurface
-                                    : scheme.outlineVariant.withValues(
-                                        alpha: 0.5,
-                                      ),
-                                width: settings.useSystemAccent ? 2 : 1,
+                        // Font size row
+                        Row(
+                          children: <Widget>[
+                            _SettingRowLabel(label: l10n.fontSizeLabel),
+                            const SizedBox(width: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
                               ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                Container(
-                                  width: 11,
-                                  height: 11,
-                                  decoration: BoxDecoration(
-                                    color:
-                                        ref.watch(systemAccentColorProvider) ??
-                                        RippleTheme.defaultSeed,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  l10n.accentSystem,
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      for (final color in _seedSwatches)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(20),
-                            onTap: () => notifier.setSeedColor(color),
-                            child: Container(
-                              width: 24,
-                              height: 24,
                               decoration: BoxDecoration(
-                                color: color,
-                                shape: BoxShape.circle,
-                                border: !settings.useSystemAccent &&
-                                        settings.seedColorValue ==
-                                            color.toARGB32()
-                                    ? Border.all(
-                                        color: scheme.onSurface,
-                                        width: 2.2,
-                                      )
-                                    : null,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: <Widget>[
-                      Text(
-                        l10n.languageLabel,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const Spacer(),
-                      DropdownButtonHideUnderline(
-                        child: Container(
-                          height: RippleSizing.controlHeight,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(
-                              RippleSizing.controlRadius,
-                            ),
-                            border: Border.all(
-                              color: scheme.outlineVariant.withValues(
-                                alpha: 0.4,
-                              ),
-                            ),
-                          ),
-                          child: DropdownButton<String?>(
-                            value: settings.localeCode,
-                            borderRadius: BorderRadius.circular(12),
-                            isDense: true,
-                            items: <DropdownMenuItem<String?>>[
-                              for (final opt in rippleLanguageOptions)
-                                DropdownMenuItem<String?>(
-                                  value: opt.code,
-                                  child: Text(
-                                    opt.code == null
-                                        ? l10n.languageSystem
-                                        : opt.nativeName,
-                                    style: const TextStyle(fontSize: 13),
-                                  ),
+                                color: scheme.secondaryContainer.withValues(
+                                  alpha: 0.7,
                                 ),
-                            ],
-                            onChanged: notifier.setLocaleCode,
-                          ),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '${settings.fontSize.toStringAsFixed(1)} pt',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: scheme.onSecondaryContainer,
+                                  fontFeatures: const <FontFeature>[
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Slider(
+                                value: settings.fontSize,
+                                min: 11,
+                                max: 20,
+                                divisions: 18,
+                                onChanged: notifier.setFontSize,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: <Widget>[
-                      Text(
-                        '${l10n.fontSizeLabel} (${settings.fontSize.toStringAsFixed(1)} pt)',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Expanded(
-                        child: Slider(
-                          value: settings.fontSize,
-                          min: 11,
-                          max: 20,
-                          divisions: 18,
-                          onChanged: notifier.setFontSize,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  // 3. Chat & Moderation
-                  _sectionHeader(context, 'Chat & Moderation'),
-                  SwitchListTile(
-                    shape: RippleSizing.tileShape(),
-                    contentPadding: RippleSizing.tilePadding,
-                    title: const Text('Show timestamps'),
-                    value: settings.showTimestamps,
-                    onChanged: notifier.setShowTimestamps,
-                  ),
-                  SwitchListTile(
-                    shape: RippleSizing.tileShape(),
-                    contentPadding: RippleSizing.tilePadding,
-                    title: const Text('Alternating row shading'),
-                    value: settings.alternatingRows,
-                    onChanged: notifier.setAlternatingRows,
-                  ),
-                  SwitchListTile(
-                    shape: RippleSizing.tileShape(),
-                    contentPadding: RippleSizing.tilePadding,
-                    title: const Text('Pause chat on mouse hover'),
-                    value: settings.pauseOnHover,
-                    onChanged: notifier.setPauseOnHover,
-                  ),
-                  SwitchListTile(
-                    shape: RippleSizing.tileShape(),
-                    contentPadding: RippleSizing.tilePadding,
-                    title: const Text('Show inline moderation buttons'),
-                    subtitle: const Text(
-                      'Quick delete / timeout / ban buttons next to each message',
-                    ),
-                    value: settings.showModButtons,
-                    onChanged: notifier.setShowModButtons,
-                  ),
-                  if (settings.showModButtons) ...<Widget>[
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: <Widget>[
-                        for (var i = 0; i < settings.modButtons.length; i++)
-                          InputChip(
-                            label: Text(settings.modButtons[i].label),
-                            onDeleted: settings.modButtons.length > 1
-                                ? () {
-                                    final next = List<PersistedModButton>.of(
-                                      settings.modButtons,
-                                    )..removeAt(i);
-                                    notifier.setModButtons(next);
-                                  }
-                                : null,
-                          ),
-                        for (final preset in const <PersistedModButton>[
-                          PersistedModButton(
-                            label: '10s',
-                            type: ModActionType.timeout,
-                            durationSeconds: 10,
-                          ),
-                          PersistedModButton(
-                            label: '5m',
-                            type: ModActionType.timeout,
-                            durationSeconds: 300,
-                          ),
-                          PersistedModButton(
-                            label: '1h',
-                            type: ModActionType.timeout,
-                            durationSeconds: 3600,
-                          ),
-                          PersistedModButton(
-                            label: '24h',
-                            type: ModActionType.timeout,
-                            durationSeconds: 86400,
-                          ),
-                        ])
-                          ActionChip(
-                            avatar: const Icon(Icons.add_rounded, size: 15),
-                            label: Text('+ ${preset.label}'),
-                            onPressed: () =>
-                                _addPresetModButton(settings, preset),
-                          ),
                       ],
                     ),
-                  ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // 3. Chat Card
+                  _SettingsSectionCard(
+                    icon: Icons.chat_bubble_outline_rounded,
+                    title: l10n.sectionChat,
+                    description: l10n.sectionChatDesc,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
+                    child: Column(
+                      children: <Widget>[
+                        SwitchListTile(
+                          shape: RippleSizing.tileShape(),
+                          contentPadding: RippleSizing.tilePadding,
+                          title: Text(
+                            l10n.showTimestamps,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            l10n.showTimestampsDesc,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          value: settings.showTimestamps,
+                          onChanged: notifier.setShowTimestamps,
+                        ),
+                        _subtleTileDivider(scheme),
+                        SwitchListTile(
+                          shape: RippleSizing.tileShape(),
+                          contentPadding: RippleSizing.tilePadding,
+                          title: Text(
+                            l10n.alternatingRows,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            l10n.alternatingRowsDesc,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          value: settings.alternatingRows,
+                          onChanged: notifier.setAlternatingRows,
+                        ),
+                        _subtleTileDivider(scheme),
+                        SwitchListTile(
+                          shape: RippleSizing.tileShape(),
+                          contentPadding: RippleSizing.tilePadding,
+                          title: Text(
+                            l10n.pauseOnHover,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            l10n.pauseOnHoverDesc,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          value: settings.pauseOnHover,
+                          onChanged: notifier.setPauseOnHover,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // 4. Moderation Card
+                  _SettingsSectionCard(
+                    icon: Icons.shield_outlined,
+                    title: l10n.sectionModeration,
+                    description: l10n.sectionModerationDesc,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        SwitchListTile(
+                          shape: RippleSizing.tileShape(),
+                          contentPadding: RippleSizing.tilePadding,
+                          title: Text(
+                            l10n.showModButtons,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            l10n.showModButtonsDesc,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          value: settings.showModButtons,
+                          onChanged: notifier.setShowModButtons,
+                        ),
+                        AnimatedSize(
+                          duration: ripple.motionNormal,
+                          curve: ripple.motionCurve,
+                          alignment: Alignment.topCenter,
+                          child: settings.showModButtons
+                              ? Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    14,
+                                    6,
+                                    14,
+                                    10,
+                                  ),
+                                  child: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: <Widget>[
+                                      for (
+                                        var i = 0;
+                                        i < settings.modButtons.length;
+                                        i++
+                                      )
+                                        InputChip(
+                                          label: Text(
+                                            settings.modButtons[i].label,
+                                          ),
+                                          onDeleted:
+                                              settings.modButtons.length > 1
+                                              ? () {
+                                                  final next =
+                                                      List<PersistedModButton>.of(
+                                                        settings.modButtons,
+                                                      )..removeAt(i);
+                                                  notifier.setModButtons(next);
+                                                }
+                                              : null,
+                                        ),
+                                      for (final preset
+                                          in const <PersistedModButton>[
+                                            PersistedModButton(
+                                              label: '10s',
+                                              type: ModActionType.timeout,
+                                              durationSeconds: 10,
+                                            ),
+                                            PersistedModButton(
+                                              label: '5m',
+                                              type: ModActionType.timeout,
+                                              durationSeconds: 300,
+                                            ),
+                                            PersistedModButton(
+                                              label: '1h',
+                                              type: ModActionType.timeout,
+                                              durationSeconds: 3600,
+                                            ),
+                                            PersistedModButton(
+                                              label: '24h',
+                                              type: ModActionType.timeout,
+                                              durationSeconds: 86400,
+                                            ),
+                                          ])
+                                        ActionChip(
+                                          avatar: const Icon(
+                                            Icons.add_rounded,
+                                            size: 15,
+                                          ),
+                                          label: Text('+ ${preset.label}'),
+                                          onPressed: () => _addPresetModButton(
+                                            settings,
+                                            preset,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -550,14 +553,317 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     );
   }
 
-  Widget _sectionHeader(BuildContext context, String title) {
+  Widget _buildAccountBody(
+    BuildContext context,
+    AppSettings settings,
+    SettingsNotifier notifier,
+    AppLocalizations l10n,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    if (settings.account != null) {
+      return ListTile(
+        shape: RippleSizing.tileShape(),
+        contentPadding: RippleSizing.tilePadding,
+        leading: CircleAvatar(
+          backgroundColor: scheme.primaryContainer,
+          child: Text(
+            settings.account!.login[0].toUpperCase(),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: scheme.onPrimaryContainer,
+            ),
+          ),
+        ),
+        title: Text(
+          settings.account!.displayName,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text('${l10n.connected} (@${settings.account!.login})'),
+        trailing: OutlinedButton.icon(
+          onPressed: notifier.signOut,
+          icon: const Icon(Icons.logout_rounded, size: 16),
+          label: Text(l10n.signOut),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        TextField(
+          controller: _clientIdCtrl,
+          decoration: InputDecoration(
+            labelText: l10n.twitchClientIdLabel,
+            hintText: l10n.twitchClientIdHint,
+          ),
+          onChanged: notifier.setTwitchClientId,
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: <Widget>[
+            FilledButton.icon(
+              onPressed: _signingIn ? null : _startOAuthLogin,
+              icon: _signingIn
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.login_rounded, size: 17),
+              label: Text(
+                _signingIn ? l10n.signingIn : l10n.signInWithTwitch,
+              ),
+            ),
+            if (_signingIn) ...<Widget>[
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: () {
+                  // ignore: unawaited_futures
+                  ref.read(twitchAuthServiceProvider).cancelPendingLogin();
+                  setState(() {
+                    _signingIn = false;
+                    _authMessage = l10n.loginCancelled;
+                  });
+                },
+                child: Text(l10n.cancel),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: TextField(
+                controller: _manualTokenCtrl,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: l10n.manualTokenLabel,
+                  hintText: l10n.manualTokenHint,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.tonal(
+              onPressed: _signingIn ? null : _applyManualToken,
+              child: Text(l10n.useToken),
+            ),
+          ],
+        ),
+        if (_authMessage != null) ...<Widget>[
+          const SizedBox(height: 8),
+          Text(
+            _authMessage!,
+            style: TextStyle(
+              fontSize: 12,
+              color: _authError ? scheme.error : scheme.primary,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _sectionDivider(ColorScheme scheme) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Divider(
+        height: 1,
+        color: scheme.outlineVariant.withValues(alpha: 0.28),
+      ),
+    );
+  }
+
+  Widget _subtleTileDivider(ColorScheme scheme) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Divider(
+        height: 1,
+        color: scheme.outlineVariant.withValues(alpha: 0.22),
+      ),
+    );
+  }
+}
+
+class _SettingsSectionCard extends StatelessWidget {
+  const _SettingsSectionCard({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.child,
+    this.contentPadding = const EdgeInsets.all(16),
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final Widget child;
+  final EdgeInsetsGeometry contentPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 18, color: scheme.primary),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.1,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        description,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Divider(
+            height: 1,
+            color: scheme.outlineVariant.withValues(alpha: 0.28),
+          ),
+          Padding(padding: contentPadding, child: child),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingRowLabel extends StatelessWidget {
+  const _SettingRowLabel({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
     return Text(
-      title,
-      style: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.6,
-        color: Theme.of(context).colorScheme.primary,
+      label,
+      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+    );
+  }
+}
+
+class _SystemAccentChip extends StatelessWidget {
+  const _SystemAccentChip({
+    required this.label,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ripple = context.rippleTheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: ripple.motionFast,
+        curve: ripple.motionCurve,
+        height: 28,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: selected
+              ? color.withValues(alpha: 0.22)
+              : scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected
+                ? scheme.onSurface
+                : scheme.outlineVariant.withValues(alpha: 0.45),
+            width: selected ? 1.8 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Container(
+              width: 11,
+              height: 11,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AccentSwatch extends StatelessWidget {
+  const _AccentSwatch({
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ripple = context.rippleTheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: ripple.motionFast,
+        curve: ripple.motionCurve,
+        width: 26,
+        height: 26,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: selected ? scheme.onSurface : Colors.transparent,
+            width: selected ? 2.2 : 0,
+          ),
+        ),
+        child: selected
+            ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+            : null,
       ),
     );
   }
