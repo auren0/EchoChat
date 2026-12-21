@@ -253,5 +253,13 @@
   "chattersFallbackSignIn": "Показаны недавние зрители за эту сессию. Войдите в Twitch, чтобы загрузить полный список, если вы модератор канала.",
   "chattersFallbackMissingScope": "Требуется повторный вход для права moderator:read:chatters. Показаны недавние зрители за сессию.",
   "chattersFallbackNotMod": "Показаны недавние зрители за эту сессию. Полный список Twitch доступен только стримеру и модераторам.",
-  "chattersFallbackError": "Не удалось загрузить полный список ({error}). Показаны недавние зрители."
+  "chattersFallbackError": "Не удалось загрузить полный список ({error}). Показаны недавние зрители.",
+  "hotkeyPressKeys": "Нажмите клавиши…",
+  "hotkeyRecordHint": "Нажмите на действие, затем введите новое сочетание клавиш. Esc — отмена.",
+  "hotkeyConflict": "{shortcut} уже назначено на «{action}».",
+  "hotkeyRequiresModifier": "Используйте Ctrl или Alt (либо функциональную клавишу), чтобы не мешать вводу текста.",
+  "hotkeyReservedShortcut": "{shortcut} зарезервировано для редактирования текста и не может быть переназначено.",
+  "hotkeyResetAction": "Сбросить сочетание",
+  "hotkeyResetAll": "Сбросить все",
+  "hotkeyFixedShortcuts": "Встроенные сочетания"
 }

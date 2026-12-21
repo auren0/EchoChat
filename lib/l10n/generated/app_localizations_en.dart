@@ -843,4 +843,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String chattersFallbackError(String error) {
     return 'Could not load full chatter list ($error). Showing recent chatters.';
   }
+
+  @override
+  String get hotkeyPressKeys => 'Press keys…';
+
+  @override
+  String get hotkeyRecordHint =>
+      'Click an action, then press a new key combination. Press Esc to cancel.';
+
+  @override
+  String hotkeyConflict(String shortcut, String action) {
+    return '$shortcut is already bound to \"$action\".';
+  }
+
+  @override
+  String get hotkeyRequiresModifier =>
+      'Include Ctrl or Alt (or use a Function key) so typing in text fields isn\'t interrupted.';
+
+  @override
+  String hotkeyReservedShortcut(String shortcut) {
+    return '$shortcut is reserved for text editing and cannot be reassigned.';
+  }
+
+  @override
+  String get hotkeyResetAction => 'Reset shortcut';
+
+  @override
+  String get hotkeyResetAll => 'Reset all';
+
+  @override
+  String get hotkeyFixedShortcuts => 'Built-in shortcuts';
 }

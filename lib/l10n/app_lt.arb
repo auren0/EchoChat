@@ -253,5 +253,13 @@
   "chattersFallbackSignIn": "Rodomi paskutiniai šios sesijos žiūrovai. Prisijunkite prie Twitch, kad matytumėte pilną sąrašą, jei moderuojate šį kanalą.",
   "chattersFallbackMissingScope": "Reikia prisijungti iš naujo dėl moderator:read:chatters leidimo. Rodomi paskutiniai sesijos žiūrovai.",
   "chattersFallbackNotMod": "Rodomi paskutiniai šios sesijos žiūrovai. Pilnas Twitch žiūrovų sąrašas prieinamas tik transliuotojui ir moderatoriams.",
-  "chattersFallbackError": "Nepavyko įkelti pilno sąrašo ({error}). Rodomi paskutiniai žiūrovai."
+  "chattersFallbackError": "Nepavyko įkelti pilno sąrašo ({error}). Rodomi paskutiniai žiūrovai.",
+  "hotkeyPressKeys": "Paspauskite klavišus…",
+  "hotkeyRecordHint": "Spustelėkite veiksmą ir paspauskite naują klavišų kombinaciją. Esc – atšaukti.",
+  "hotkeyConflict": "{shortcut} jau priskirta veiksmui „{action}“.",
+  "hotkeyRequiresModifier": "Naudokite Ctrl arba Alt (arba funkcinį klavišą), kad netrukdytų rašyti teksto laukuose.",
+  "hotkeyReservedShortcut": "{shortcut} rezervuota teksto redagavimui ir negali būti priskirta iš naujo.",
+  "hotkeyResetAction": "Atstatyti kombinaciją",
+  "hotkeyResetAll": "Atstatyti visus",
+  "hotkeyFixedShortcuts": "Integruotos kombinacijos"
 }

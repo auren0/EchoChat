@@ -854,4 +854,34 @@ class AppLocalizationsLt extends AppLocalizations {
   String chattersFallbackError(String error) {
     return 'Nepavyko įkelti pilno sąrašo ($error). Rodomi paskutiniai žiūrovai.';
   }
+
+  @override
+  String get hotkeyPressKeys => 'Paspauskite klavišus…';
+
+  @override
+  String get hotkeyRecordHint =>
+      'Spustelėkite veiksmą ir paspauskite naują klavišų kombinaciją. Esc – atšaukti.';
+
+  @override
+  String hotkeyConflict(String shortcut, String action) {
+    return '$shortcut jau priskirta veiksmui „$action“.';
+  }
+
+  @override
+  String get hotkeyRequiresModifier =>
+      'Naudokite Ctrl arba Alt (arba funkcinį klavišą), kad netrukdytų rašyti teksto laukuose.';
+
+  @override
+  String hotkeyReservedShortcut(String shortcut) {
+    return '$shortcut rezervuota teksto redagavimui ir negali būti priskirta iš naujo.';
+  }
+
+  @override
+  String get hotkeyResetAction => 'Atstatyti kombinaciją';
+
+  @override
+  String get hotkeyResetAll => 'Atstatyti visus';
+
+  @override
+  String get hotkeyFixedShortcuts => 'Integruotos kombinacijos';
 }

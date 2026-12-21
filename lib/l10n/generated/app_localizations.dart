@@ -1622,6 +1622,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not load full chatter list ({error}). Showing recent chatters.'**
   String chattersFallbackError(String error);
+
+  /// No description provided for @hotkeyPressKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Press keys…'**
+  String get hotkeyPressKeys;
+
+  /// No description provided for @hotkeyRecordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Click an action, then press a new key combination. Press Esc to cancel.'**
+  String get hotkeyRecordHint;
+
+  /// No description provided for @hotkeyConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'{shortcut} is already bound to \"{action}\".'**
+  String hotkeyConflict(String shortcut, String action);
+
+  /// No description provided for @hotkeyRequiresModifier.
+  ///
+  /// In en, this message translates to:
+  /// **'Include Ctrl or Alt (or use a Function key) so typing in text fields isn\'t interrupted.'**
+  String get hotkeyRequiresModifier;
+
+  /// No description provided for @hotkeyReservedShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'{shortcut} is reserved for text editing and cannot be reassigned.'**
+  String hotkeyReservedShortcut(String shortcut);
+
+  /// No description provided for @hotkeyResetAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset shortcut'**
+  String get hotkeyResetAction;
+
+  /// No description provided for @hotkeyResetAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all'**
+  String get hotkeyResetAll;
+
+  /// No description provided for @hotkeyFixedShortcuts.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in shortcuts'**
+  String get hotkeyFixedShortcuts;
 }
 
 class _AppLocalizationsDelegate

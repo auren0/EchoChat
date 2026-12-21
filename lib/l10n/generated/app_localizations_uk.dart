@@ -848,4 +848,34 @@ class AppLocalizationsUk extends AppLocalizations {
   String chattersFallbackError(String error) {
     return 'Не вдалося завантажити повний список ($error). Показано недавніх глядачів.';
   }
+
+  @override
+  String get hotkeyPressKeys => 'Натисніть клавіші…';
+
+  @override
+  String get hotkeyRecordHint =>
+      'Натисніть на дію, потім введіть нове поєднання клавіш. Esc — скасувати.';
+
+  @override
+  String hotkeyConflict(String shortcut, String action) {
+    return '$shortcut вже призначено для «$action».';
+  }
+
+  @override
+  String get hotkeyRequiresModifier =>
+      'Використовуйте Ctrl або Alt (або функціональну клавішу), щоб не заважати введенню тексту.';
+
+  @override
+  String hotkeyReservedShortcut(String shortcut) {
+    return '$shortcut зарезервовано для редагування тексту і не може бути перепризначено.';
+  }
+
+  @override
+  String get hotkeyResetAction => 'Скинути поєднання';
+
+  @override
+  String get hotkeyResetAll => 'Скинути всі';
+
+  @override
+  String get hotkeyFixedShortcuts => 'Вбудовані поєднання';
 }

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../core/hotkeys/echochat_hotkeys.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
@@ -49,6 +50,7 @@ class ChatInputBar extends StatefulWidget {
     this.channelPoints,
     this.onClaimBonusPoints,
     this.controller,
+    this.hotkeys = const HotkeyBindings(),
   });
 
   final String channelName;
@@ -66,6 +68,7 @@ class ChatInputBar extends StatefulWidget {
   final ChannelPointsState? channelPoints;
   final VoidCallback? onClaimBonusPoints;
   final TextEditingController? controller;
+  final HotkeyBindings hotkeys;
 
   @override
   State<ChatInputBar> createState() => _ChatInputBarState();
@@ -246,8 +249,9 @@ class _ChatInputBarState extends State<ChatInputBar> {
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
-    // Let Ctrl/Meta global shortcuts bubble up to HomeScreen.
+    // Let Ctrl/Alt/Meta global shortcuts bubble up to HomeScreen.
     if (HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isAltPressed ||
         HardwareKeyboard.instance.isMetaPressed) {
       return KeyEventResult.ignored;
     }
@@ -554,7 +558,10 @@ class _ChatInputBarState extends State<ChatInputBar> {
               const SizedBox(width: 8),
               IconButton.filledTonal(
                 onPressed: widget.onToggleEmotePicker,
-                tooltip: l10n.emotePickerTooltip,
+                tooltip: EchoChatHotkeys.formatTooltip(
+                  l10n.emotePickerTooltip,
+                  widget.hotkeys.bindingFor(HotkeyAction.emotePicker),
+                ),
                 style: EchoChatSizing.rowIconButtonStyle(
                   size: EchoChatSizing.inputHeight,
                   radius: EchoChatSizing.inputRadius,

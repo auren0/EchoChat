@@ -1,4 +1,5 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,6 +40,11 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   late final TextEditingController _clientIdCtrl;
   final TextEditingController _manualTokenCtrl = TextEditingController();
   final TextEditingController _searchCtrl = TextEditingController();
+  final FocusNode _hotkeyCaptureFocus = FocusNode(
+    debugLabel: 'SettingsHotkeyRecorder',
+  );
+  HotkeyAction? _recordingHotkey;
+  String? _hotkeyError;
   bool _signingIn = false;
   bool _advancedExpanded = false;
   String? _authMessage;
@@ -69,7 +75,81 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     _clientIdCtrl.dispose();
     _manualTokenCtrl.dispose();
     _searchCtrl.dispose();
+    _hotkeyCaptureFocus.dispose();
     super.dispose();
+  }
+
+  void _startRecordingHotkey(HotkeyAction action) {
+    setState(() {
+      _recordingHotkey = action;
+      _hotkeyError = null;
+    });
+    _hotkeyCaptureFocus.requestFocus();
+  }
+
+  void _cancelRecordingHotkey() {
+    if (_recordingHotkey == null && _hotkeyError == null) return;
+    setState(() {
+      _recordingHotkey = null;
+      _hotkeyError = null;
+    });
+  }
+
+  KeyEventResult _handleHotkeyRecordKey(KeyEvent event) {
+    final action = _recordingHotkey;
+    if (action == null) return KeyEventResult.ignored;
+    if (event is! KeyDownEvent) return KeyEventResult.handled;
+
+    final hw = HardwareKeyboard.instance;
+    if (event.logicalKey == LogicalKeyboardKey.escape &&
+        !hw.isControlPressed &&
+        !hw.isAltPressed &&
+        !hw.isShiftPressed &&
+        !hw.isMetaPressed) {
+      setState(() {
+        _recordingHotkey = null;
+        _hotkeyError = null;
+      });
+      return KeyEventResult.handled;
+    }
+
+    final candidate = HotkeyBinding.fromKeyEvent(event);
+    if (candidate == null) {
+      // Modifier key held down while composing combination.
+      return KeyEventResult.handled;
+    }
+
+    final l10n = context.l10n;
+    final validation = candidate.validate();
+    if (validation == HotkeyValidationStatus.requiresModifier) {
+      setState(() => _hotkeyError = l10n.hotkeyRequiresModifier);
+      return KeyEventResult.handled;
+    }
+    if (validation == HotkeyValidationStatus.reservedTextShortcut) {
+      setState(
+        () => _hotkeyError = l10n.hotkeyReservedShortcut(candidate.formatted),
+      );
+      return KeyEventResult.handled;
+    }
+
+    final bindings = ref.read(settingsProvider).hotkeys;
+    final conflict = bindings.findConflict(action, candidate);
+    if (conflict != null) {
+      setState(
+        () => _hotkeyError = l10n.hotkeyConflict(
+          candidate.formatted,
+          conflict.label(l10n),
+        ),
+      );
+      return KeyEventResult.handled;
+    }
+
+    ref.read(settingsProvider.notifier).setHotkey(action, candidate);
+    setState(() {
+      _recordingHotkey = null;
+      _hotkeyError = null;
+    });
+    return KeyEventResult.handled;
   }
 
   Future<void> _startOAuthLogin() async {
@@ -353,8 +433,13 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                                             : scheme.onSurface,
                                       ),
                                     ),
-                                    onTap: () =>
-                                        setState(() => _page = item.page),
+                                    onTap: () => setState(() {
+                                      _page = item.page;
+                                      if (_page != SettingsPage.hotkeys) {
+                                        _recordingHotkey = null;
+                                        _hotkeyError = null;
+                                      }
+                                    }),
                                   );
                                 },
                               ),
@@ -452,7 +537,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
         return const <Widget>[FiltersSettingsSection()];
 
       case SettingsPage.hotkeys:
-        return _buildHotkeysPage(context, l10n);
+        return _buildHotkeysPage(context, settings, notifier, l10n);
 
       case SettingsPage.about:
         return <Widget>[_buildAboutCard(context, l10n)];
@@ -1196,81 +1281,305 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   }
 
   // ---------------------------------------------------------------------------
-  // 6. Hotkeys (read-only)
+  // 6. Hotkeys (customizable with live capture, conflict detection, reset)
   // ---------------------------------------------------------------------------
 
-  List<Widget> _buildHotkeysPage(BuildContext context, AppLocalizations l10n) {
+  List<Widget> _buildHotkeysPage(
+    BuildContext context,
+    AppSettings settings,
+    SettingsNotifier notifier,
+    AppLocalizations l10n,
+  ) {
     final scheme = Theme.of(context).colorScheme;
-    final entries = EchoChatHotkeys.all(l10n);
-    final grouped = <String, List<HotkeyEntry>>{};
-    for (final e in entries) {
-      (grouped[e.category] ??= <HotkeyEntry>[]).add(e);
+    final hotkeys = settings.hotkeys;
+
+    final grouped = <String, List<HotkeyAction>>{};
+    for (final action in HotkeyAction.values) {
+      (grouped[action.category(l10n)] ??= <HotkeyAction>[]).add(action);
     }
+    final builtIn = EchoChatHotkeys.builtIn(l10n);
 
     return <Widget>[
-      for (final entry in grouped.entries) ...<Widget>[
-        _SettingsSectionCard(
-          icon: FluentIcons.keyboard_20_regular,
-          title: entry.key,
-          description: '',
-          child: Column(
-            children: <Widget>[
-              for (final hk in entry.value)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: ListTile(
-                    shape: EchoChatSizing.tileShape(),
-                    contentPadding: EchoChatSizing.tilePadding,
-                    tileColor: scheme.surfaceContainerHigh.withValues(
-                      alpha: 0.4,
-                    ),
-                    leading: const EchoChatLeadingIcon(
+      Focus(
+        focusNode: _hotkeyCaptureFocus,
+        onKeyEvent: (_, event) => _handleHotkeyRecordKey(event),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            // Top bar: hint + Reset all
+            Material(
+              color: scheme.surfaceContainerLow,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(EchoChatSizing.cardRadius),
+                side: BorderSide(
+                  color: scheme.outlineVariant.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    const EchoChatLeadingIcon(
                       icon: FluentIcons.keyboard_20_regular,
                     ),
-                    title: Text(
-                      hk.label,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        l10n.hotkeyRecordHint,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                    trailing: Wrap(
-                      spacing: 4,
-                      children: <Widget>[
-                        for (final key in hk.keys)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(7),
-                              border: Border.all(
-                                color: scheme.outlineVariant.withValues(
-                                  alpha: 0.5,
-                                ),
-                              ),
-                            ),
-                            child: Text(
-                              key,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: scheme.onSurface,
-                              ),
-                            ),
-                          ),
-                      ],
+                    const SizedBox(width: 10),
+                    OutlinedButton.icon(
+                      key: const ValueKey<String>('hotkey-reset-all'),
+                      onPressed: hotkeys.hasAnyCustom
+                          ? () {
+                              _cancelRecordingHotkey();
+                              notifier.resetAllHotkeys();
+                            }
+                          : null,
+                      style: EchoChatSizing.rowButtonStyle(
+                        height: EchoChatSizing.compactHeight,
+                        radius: EchoChatSizing.compactRadius,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      icon: const Icon(
+                        FluentIcons.arrow_reset_20_regular,
+                        size: 16,
+                      ),
+                      label: Text(l10n.hotkeyResetAll),
                     ),
+                  ],
+                ),
+              ),
+            ),
+            if (_hotkeyError != null) ...<Widget>[
+              const SizedBox(height: 10),
+              Container(
+                key: const ValueKey<String>('hotkey-error-banner'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.errorContainer.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: scheme.error.withValues(alpha: 0.4),
                   ),
                 ),
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      FluentIcons.warning_20_regular,
+                      size: 18,
+                      color: scheme.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _hotkeyError!,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
-          ),
+            const SizedBox(height: 12),
+            for (final entry in grouped.entries) ...<Widget>[
+              _SettingsSectionCard(
+                icon: FluentIcons.keyboard_20_regular,
+                title: entry.key,
+                description: '',
+                child: Column(
+                  children: <Widget>[
+                    for (final action in entry.value)
+                      _buildHotkeyActionTile(
+                        context: context,
+                        action: action,
+                        binding: hotkeys.bindingFor(action),
+                        isCustom: hotkeys.isCustom(action),
+                        isRecording: _recordingHotkey == action,
+                        notifier: notifier,
+                        l10n: l10n,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            _SettingsSectionCard(
+              icon: FluentIcons.info_20_regular,
+              title: l10n.hotkeyFixedShortcuts,
+              description: '',
+              child: Column(
+                children: <Widget>[
+                  for (final hk in builtIn)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: ListTile(
+                        shape: EchoChatSizing.tileShape(),
+                        contentPadding: EchoChatSizing.tilePadding,
+                        tileColor: scheme.surfaceContainerHigh.withValues(
+                          alpha: 0.35,
+                        ),
+                        leading: const EchoChatLeadingIcon(
+                          icon: FluentIcons.keyboard_20_regular,
+                        ),
+                        title: Text(
+                          hk.label,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        trailing: Wrap(
+                          spacing: 4,
+                          children: <Widget>[
+                            for (final key in hk.keys)
+                              _keyCapBadge(scheme, key),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
-      ],
+      ),
     ];
+  }
+
+  Widget _buildHotkeyActionTile({
+    required BuildContext context,
+    required HotkeyAction action,
+    required HotkeyBinding binding,
+    required bool isCustom,
+    required bool isRecording,
+    required SettingsNotifier notifier,
+    required AppLocalizations l10n,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: ListTile(
+        key: ValueKey<String>('hotkey-row-${action.name}'),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(EchoChatSizing.tileRadius),
+          side: isRecording
+              ? BorderSide(color: scheme.primary, width: 1.5)
+              : BorderSide.none,
+        ),
+        contentPadding: EchoChatSizing.tilePadding,
+        tileColor: isRecording
+            ? scheme.primaryContainer.withValues(alpha: 0.45)
+            : scheme.surfaceContainerHigh.withValues(alpha: 0.4),
+        leading: EchoChatLeadingIcon(
+          icon: FluentIcons.keyboard_20_regular,
+          color: isRecording ? scheme.primary : null,
+        ),
+        title: Text(
+          action.label(l10n),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
+        onTap: () {
+          if (isRecording) {
+            _cancelRecordingHotkey();
+          } else {
+            _startRecordingHotkey(action);
+          }
+        },
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (isRecording)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  l10n.hotkeyPressKeys,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onPrimary,
+                  ),
+                ),
+              )
+            else
+              Wrap(
+                spacing: 4,
+                children: <Widget>[
+                  for (final key in binding.keyCapLabels)
+                    _keyCapBadge(scheme, key, highlighted: isCustom),
+                ],
+              ),
+            if (isCustom) ...<Widget>[
+              const SizedBox(width: 6),
+              IconButton(
+                key: ValueKey<String>('hotkey-reset-${action.name}'),
+                onPressed: () {
+                  if (isRecording) _cancelRecordingHotkey();
+                  notifier.resetHotkey(action);
+                },
+                tooltip: l10n.hotkeyResetAction,
+                style: EchoChatSizing.rowIconButtonStyle(
+                  size: 28,
+                  radius: 8,
+                ),
+                icon: const Icon(FluentIcons.arrow_reset_20_regular, size: 15),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _keyCapBadge(
+    ColorScheme scheme,
+    String key, {
+    bool highlighted = false,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: highlighted
+            ? scheme.secondaryContainer
+            : scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(
+          color: highlighted
+              ? scheme.primary.withValues(alpha: 0.45)
+              : scheme.outlineVariant.withValues(alpha: 0.5),
+        ),
+      ),
+      child: Text(
+        key,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: highlighted ? scheme.onSecondaryContainer : scheme.onSurface,
+        ),
+      ),
+    );
   }
 
   // ---------------------------------------------------------------------------

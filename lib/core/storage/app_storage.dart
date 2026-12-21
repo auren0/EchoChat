@@ -9,6 +9,7 @@ import '../../chat/models/chat_filters.dart';
 import '../../chat/models/chat_message.dart';
 import '../../chat/widgets/chat_message_row.dart';
 import '../../theme/echochat_theme.dart';
+import '../hotkeys/echochat_hotkeys.dart';
 
 enum DeletedMessageMode { hide, strikeThrough, showNormally }
 
@@ -189,6 +190,7 @@ class AppSettings {
     this.savedTabs = const <SavedChannelTab>[],
     this.savedActiveTabIndex = 0,
     this.filters = const ChatFilterConfig(),
+    this.hotkeys = const HotkeyBindings(),
     this.account,
   });
 
@@ -233,6 +235,7 @@ class AppSettings {
   final List<SavedChannelTab> savedTabs;
   final int savedActiveTabIndex;
   final ChatFilterConfig filters;
+  final HotkeyBindings hotkeys;
   final AuthAccount? account;
 
   ThemeMode get themeMode => themeChoice.themeMode;
@@ -263,6 +266,7 @@ class AppSettings {
     List<SavedChannelTab>? savedTabs,
     int? savedActiveTabIndex,
     ChatFilterConfig? filters,
+    HotkeyBindings? hotkeys,
     AuthAccount? account,
     bool clearAccount = false,
   }) {
@@ -294,6 +298,7 @@ class AppSettings {
       savedTabs: savedTabs ?? this.savedTabs,
       savedActiveTabIndex: savedActiveTabIndex ?? this.savedActiveTabIndex,
       filters: filters ?? this.filters,
+      hotkeys: hotkeys ?? this.hotkeys,
       account: clearAccount ? null : (account ?? this.account),
     );
   }
@@ -323,6 +328,7 @@ class AppSettings {
     'savedTabs': savedTabs.map((t) => t.toJson()).toList(),
     'savedActiveTabIndex': savedActiveTabIndex,
     'filters': filters.toJson(),
+    'hotkeys': hotkeys.toJson(),
     'account': account?.toJson(),
   };
 
@@ -396,6 +402,7 @@ class AppSettings {
       savedTabs: parsedTabs,
       savedActiveTabIndex: (json['savedActiveTabIndex'] as num?)?.toInt() ?? 0,
       filters: ChatFilterConfig.fromJson(json['filters']),
+      hotkeys: HotkeyBindings.fromJson(json['hotkeys']),
       account: AuthAccount.fromJson(json['account']),
     );
   }

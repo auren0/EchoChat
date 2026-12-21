@@ -231,7 +231,7 @@ void main() {
           displayName: 'LongWriter',
           rawText: longBody,
           segments: const <MessageSegment>[TextSegment(longBody)],
-          timestamp: DateTime(2026, 12, 21, 14, 0),
+          timestamp: DateTime(2026, 12, 21, 14),
         ),
       ]);
 

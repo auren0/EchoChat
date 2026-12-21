@@ -253,5 +253,13 @@
   "chattersFallbackSignIn": "Показано недавніх глядачів за цю сесію. Увійдіть у Twitch, щоб завантажити повний список, якщо ви модератор каналу.",
   "chattersFallbackMissingScope": "Потрібен повторний вхід для дозволу moderator:read:chatters. Показано недавніх глядачів за сесію.",
   "chattersFallbackNotMod": "Показано недавніх глядачів за цю сесію. Повний список Twitch доступний лише стримеру та модераторам.",
-  "chattersFallbackError": "Не вдалося завантажити повний список ({error}). Показано недавніх глядачів."
+  "chattersFallbackError": "Не вдалося завантажити повний список ({error}). Показано недавніх глядачів.",
+  "hotkeyPressKeys": "Натисніть клавіші…",
+  "hotkeyRecordHint": "Натисніть на дію, потім введіть нове поєднання клавіш. Esc — скасувати.",
+  "hotkeyConflict": "{shortcut} вже призначено для «{action}».",
+  "hotkeyRequiresModifier": "Використовуйте Ctrl або Alt (або функціональну клавішу), щоб не заважати введенню тексту.",
+  "hotkeyReservedShortcut": "{shortcut} зарезервовано для редагування тексту і не може бути перепризначено.",
+  "hotkeyResetAction": "Скинути поєднання",
+  "hotkeyResetAll": "Скинути всі",
+  "hotkeyFixedShortcuts": "Вбудовані поєднання"
 }

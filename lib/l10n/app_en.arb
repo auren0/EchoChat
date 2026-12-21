@@ -367,5 +367,30 @@
         "type": "String"
       }
     }
-  }
+  },
+  "hotkeyPressKeys": "Press keys…",
+  "hotkeyRecordHint": "Click an action, then press a new key combination. Press Esc to cancel.",
+  "hotkeyConflict": "{shortcut} is already bound to \"{action}\".",
+  "@hotkeyConflict": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      },
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "hotkeyRequiresModifier": "Include Ctrl or Alt (or use a Function key) so typing in text fields isn't interrupted.",
+  "hotkeyReservedShortcut": "{shortcut} is reserved for text editing and cannot be reassigned.",
+  "@hotkeyReservedShortcut": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
+  "hotkeyResetAction": "Reset shortcut",
+  "hotkeyResetAll": "Reset all",
+  "hotkeyFixedShortcuts": "Built-in shortcuts"
 }

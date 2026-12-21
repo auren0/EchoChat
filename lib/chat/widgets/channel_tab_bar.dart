@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/hotkeys/echochat_hotkeys.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../irc/twitch_irc_client.dart';
@@ -22,6 +23,7 @@ class ChannelTabBar extends StatelessWidget {
     required this.onOpenBenchmark,
     this.onReorderTabs,
     this.onOpenQuickSwitcher,
+    this.hotkeys = const HotkeyBindings(),
   });
 
   final List<ChannelTabSession> tabs;
@@ -35,6 +37,7 @@ class ChannelTabBar extends StatelessWidget {
   final VoidCallback onOpenBenchmark;
   final void Function(int oldIndex, int newIndex)? onReorderTabs;
   final VoidCallback? onOpenQuickSwitcher;
+  final HotkeyBindings hotkeys;
 
   @override
   Widget build(BuildContext context) {
@@ -230,7 +233,10 @@ class ChannelTabBar extends StatelessWidget {
                 Center(
                   child: IconButton(
                     onPressed: onAddChannel,
-                    tooltip: l10n.joinChannelTooltip,
+                    tooltip: EchoChatHotkeys.formatTooltip(
+                      l10n.joinChannelTooltip,
+                      hotkeys.bindingFor(HotkeyAction.newChannel),
+                    ),
                     icon: const Icon(FluentIcons.add_20_regular, size: 20),
                     style: EchoChatSizing.rowIconButtonStyle(
                       size: EchoChatSizing.compactHeight,
@@ -245,7 +251,10 @@ class ChannelTabBar extends StatelessWidget {
           if (onOpenQuickSwitcher != null && tabs.isNotEmpty) ...<Widget>[
             IconButton(
               onPressed: onOpenQuickSwitcher,
-              tooltip: l10n.quickSwitcherTooltip,
+              tooltip: EchoChatHotkeys.formatTooltip(
+                l10n.quickSwitcherTooltip,
+                hotkeys.bindingFor(HotkeyAction.quickSwitcher),
+              ),
               icon: const Icon(FluentIcons.search_20_regular, size: 20),
             ),
             const SizedBox(width: 4),
@@ -260,7 +269,10 @@ class ChannelTabBar extends StatelessWidget {
           const SizedBox(width: 2),
           IconButton(
             onPressed: onOpenSettings,
-            tooltip: l10n.settingsTooltip,
+            tooltip: EchoChatHotkeys.formatTooltip(
+              l10n.settingsTooltip,
+              hotkeys.bindingFor(HotkeyAction.openSettings),
+            ),
             icon: const Icon(FluentIcons.options_20_regular, size: 20),
           ),
         ],

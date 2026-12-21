@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/hotkeys/echochat_hotkeys.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import 'echochat_text_field.dart';
@@ -19,6 +20,7 @@ class ChatSearchBar extends StatelessWidget {
     required this.onPrevious,
     required this.onNext,
     required this.onClose,
+    this.hotkeys = const HotkeyBindings(),
   });
 
   final bool visible;
@@ -30,6 +32,7 @@ class ChatSearchBar extends StatelessWidget {
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final VoidCallback onClose;
+  final HotkeyBindings hotkeys;
 
   @override
   Widget build(BuildContext context) {
@@ -146,7 +149,10 @@ class ChatSearchBar extends StatelessWidget {
                     const SizedBox(width: 4),
                     IconButton(
                       onPressed: onClose,
-                      tooltip: l10n.closeSearchTooltip,
+                      tooltip: EchoChatHotkeys.formatTooltip(
+                        l10n.closeSearchTooltip,
+                        hotkeys.bindingFor(HotkeyAction.closePopups),
+                      ),
                       style: EchoChatSizing.rowIconButtonStyle(
                         size: EchoChatSizing.compactHeight,
                         radius: EchoChatSizing.compactRadius,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/hotkeys/echochat_hotkeys.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
@@ -22,6 +23,7 @@ class ChannelHeader extends StatefulWidget {
     this.modLogCount = 0,
     this.onToggleChatterList,
     this.chatterListOpen = false,
+    this.hotkeys = const HotkeyBindings(),
   });
 
   final String channel;
@@ -32,6 +34,7 @@ class ChannelHeader extends StatefulWidget {
   final int modLogCount;
   final VoidCallback? onToggleChatterList;
   final bool chatterListOpen;
+  final HotkeyBindings hotkeys;
 
   @override
   State<ChannelHeader> createState() => _ChannelHeaderState();
@@ -240,7 +243,10 @@ class _ChannelHeaderState extends State<ChannelHeader> {
             const SizedBox(width: 6),
             IconButton(
               onPressed: widget.onToggleChatterList,
-              tooltip: l10n.chattersTooltip,
+              tooltip: EchoChatHotkeys.formatTooltip(
+                l10n.chattersTooltip,
+                widget.hotkeys.bindingFor(HotkeyAction.chatterList),
+              ),
               style: EchoChatSizing.rowIconButtonStyle(
                 size: EchoChatSizing.compactHeight,
                 radius: EchoChatSizing.compactRadius,

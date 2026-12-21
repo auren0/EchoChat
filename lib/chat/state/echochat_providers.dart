@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../core/hotkeys/echochat_hotkeys.dart';
 import '../../core/storage/app_storage.dart';
 import '../../core/storage/disk_cache.dart';
 import '../../l10n/l10n.dart';
@@ -245,6 +246,15 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   void setFilters(ChatFilterConfig filters) =>
       _update(state.copyWith(filters: filters));
+
+  void setHotkey(HotkeyAction action, HotkeyBinding binding) =>
+      _update(state.copyWith(hotkeys: state.hotkeys.withBinding(action, binding)));
+
+  void resetHotkey(HotkeyAction action) =>
+      _update(state.copyWith(hotkeys: state.hotkeys.resetAction(action)));
+
+  void resetAllHotkeys() =>
+      _update(state.copyWith(hotkeys: state.hotkeys.resetAll()));
 
   void setTwitchClientId(String id) =>
       _update(state.copyWith(twitchClientId: id.trim()));

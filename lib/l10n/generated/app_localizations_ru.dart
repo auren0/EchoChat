@@ -846,4 +846,34 @@ class AppLocalizationsRu extends AppLocalizations {
   String chattersFallbackError(String error) {
     return 'Не удалось загрузить полный список ($error). Показаны недавние зрители.';
   }
+
+  @override
+  String get hotkeyPressKeys => 'Нажмите клавиши…';
+
+  @override
+  String get hotkeyRecordHint =>
+      'Нажмите на действие, затем введите новое сочетание клавиш. Esc — отмена.';
+
+  @override
+  String hotkeyConflict(String shortcut, String action) {
+    return '$shortcut уже назначено на «$action».';
+  }
+
+  @override
+  String get hotkeyRequiresModifier =>
+      'Используйте Ctrl или Alt (либо функциональную клавишу), чтобы не мешать вводу текста.';
+
+  @override
+  String hotkeyReservedShortcut(String shortcut) {
+    return '$shortcut зарезервировано для редактирования текста и не может быть переназначено.';
+  }
+
+  @override
+  String get hotkeyResetAction => 'Сбросить сочетание';
+
+  @override
+  String get hotkeyResetAll => 'Сбросить все';
+
+  @override
+  String get hotkeyFixedShortcuts => 'Встроенные сочетания';
 }

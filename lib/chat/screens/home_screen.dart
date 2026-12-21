@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/hotkeys/echochat_hotkeys.dart';
 import '../../core/motion/echochat_motion.dart';
 import '../../l10n/l10n.dart';
 import '../models/chat_message.dart';
@@ -367,68 +368,65 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final modButtons = settings.modButtons
         .map((b) => b.toButton())
         .toList(growable: false);
+    final hotkeys = settings.hotkeys;
+
+    final shortcutBindings = <ShortcutActivator, VoidCallback>{
+      const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
+          ref.read(chatSessionProvider.notifier).selectTabByNumber(1),
+      const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
+          ref.read(chatSessionProvider.notifier).selectTabByNumber(2),
+      const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
+          ref.read(chatSessionProvider.notifier).selectTabByNumber(3),
+      const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
+          ref.read(chatSessionProvider.notifier).selectTabByNumber(4),
+      const SingleActivator(LogicalKeyboardKey.digit5, control: true): () =>
+          ref.read(chatSessionProvider.notifier).selectTabByNumber(5),
+      const SingleActivator(LogicalKeyboardKey.digit6, control: true): () =>
+          ref.read(chatSessionProvider.notifier).selectTabByNumber(6),
+      const SingleActivator(LogicalKeyboardKey.digit7, control: true): () =>
+          ref.read(chatSessionProvider.notifier).selectTabByNumber(7),
+      const SingleActivator(LogicalKeyboardKey.digit8, control: true): () =>
+          ref.read(chatSessionProvider.notifier).selectTabByNumber(8),
+      const SingleActivator(LogicalKeyboardKey.digit9, control: true): () =>
+          ref.read(chatSessionProvider.notifier).selectTabByNumber(9),
+      hotkeys.bindingFor(HotkeyAction.newChannel).toActivator():
+          _openAddChannel,
+      hotkeys.bindingFor(HotkeyAction.closeTab).toActivator(): () {
+        if (activeTab != null) {
+          ref.read(chatSessionProvider.notifier).closeTab(session.activeIndex);
+        }
+      },
+      hotkeys.bindingFor(HotkeyAction.nextTab).toActivator(): () =>
+          ref.read(chatSessionProvider.notifier).selectNextTab(),
+      hotkeys.bindingFor(HotkeyAction.prevTab).toActivator(): () =>
+          ref.read(chatSessionProvider.notifier).selectPreviousTab(),
+      hotkeys.bindingFor(HotkeyAction.quickSwitcher).toActivator():
+          _openQuickSwitcher,
+      hotkeys.bindingFor(HotkeyAction.searchChat).toActivator(): _openSearch,
+      hotkeys.bindingFor(HotkeyAction.openSettings).toActivator():
+          _openSettings,
+      hotkeys.bindingFor(HotkeyAction.emotePicker).toActivator(): () {
+        if (activeTab != null) {
+          setState(() => _showEmotePicker = !_showEmotePicker);
+        }
+      },
+      hotkeys.bindingFor(HotkeyAction.chatterList).toActivator():
+          _toggleChatterList,
+      hotkeys.bindingFor(HotkeyAction.closePopups).toActivator(): () {
+        if (_showSearch) {
+          _closeSearch();
+        } else if (_showEmotePicker) {
+          setState(() => _showEmotePicker = false);
+        } else if (_showChatterList) {
+          setState(() => _showChatterList = false);
+        } else if (session.replyingTo != null) {
+          ref.read(chatSessionProvider.notifier).setReplyingTo(null);
+        }
+      },
+    };
 
     return CallbackShortcuts(
-      bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.keyT, control: true):
-            _openAddChannel,
-        const SingleActivator(LogicalKeyboardKey.keyW, control: true): () {
-          if (activeTab != null) {
-            ref
-                .read(chatSessionProvider.notifier)
-                .closeTab(session.activeIndex);
-          }
-        },
-        const SingleActivator(LogicalKeyboardKey.tab, control: true): () =>
-            ref.read(chatSessionProvider.notifier).selectNextTab(),
-        const SingleActivator(
-          LogicalKeyboardKey.tab,
-          control: true,
-          shift: true,
-        ): () => ref.read(chatSessionProvider.notifier).selectPreviousTab(),
-        const SingleActivator(LogicalKeyboardKey.keyK, control: true):
-            _openQuickSwitcher,
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-            _openSearch,
-        const SingleActivator(LogicalKeyboardKey.comma, control: true):
-            _openSettings,
-        const SingleActivator(LogicalKeyboardKey.keyE, control: true): () {
-          if (activeTab != null) {
-            setState(() => _showEmotePicker = !_showEmotePicker);
-          }
-        },
-        const SingleActivator(LogicalKeyboardKey.keyL, control: true):
-            _toggleChatterList,
-        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
-            ref.read(chatSessionProvider.notifier).selectTabByNumber(1),
-        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
-            ref.read(chatSessionProvider.notifier).selectTabByNumber(2),
-        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
-            ref.read(chatSessionProvider.notifier).selectTabByNumber(3),
-        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
-            ref.read(chatSessionProvider.notifier).selectTabByNumber(4),
-        const SingleActivator(LogicalKeyboardKey.digit5, control: true): () =>
-            ref.read(chatSessionProvider.notifier).selectTabByNumber(5),
-        const SingleActivator(LogicalKeyboardKey.digit6, control: true): () =>
-            ref.read(chatSessionProvider.notifier).selectTabByNumber(6),
-        const SingleActivator(LogicalKeyboardKey.digit7, control: true): () =>
-            ref.read(chatSessionProvider.notifier).selectTabByNumber(7),
-        const SingleActivator(LogicalKeyboardKey.digit8, control: true): () =>
-            ref.read(chatSessionProvider.notifier).selectTabByNumber(8),
-        const SingleActivator(LogicalKeyboardKey.digit9, control: true): () =>
-            ref.read(chatSessionProvider.notifier).selectTabByNumber(9),
-        const SingleActivator(LogicalKeyboardKey.escape): () {
-          if (_showSearch) {
-            _closeSearch();
-          } else if (_showEmotePicker) {
-            setState(() => _showEmotePicker = false);
-          } else if (_showChatterList) {
-            setState(() => _showChatterList = false);
-          } else if (session.replyingTo != null) {
-            ref.read(chatSessionProvider.notifier).setReplyingTo(null);
-          }
-        },
-      },
+      bindings: shortcutBindings,
       child: Focus(
         autofocus: true,
         child: Scaffold(
@@ -439,6 +437,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 activeIndex: session.activeIndex,
                 twitchStatus: session.twitchStatus,
                 loggedInUser: settings.account?.displayName,
+                hotkeys: hotkeys,
                 onSelectTab: (i) {
                   setState(() {
                     _showEmotePicker = false;
@@ -462,6 +461,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               Expanded(
                 child: activeTab == null
                     ? _EmptyWelcome(
+                        hotkeys: hotkeys,
                         onAddChannel: _openAddChannel,
                         onOpenSettings: _openSettings,
                         onOpenBenchmark: _openBenchmark,
@@ -476,6 +476,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 info: activeTab.streamInfo,
                                 modLogCount: session.modLog.length,
                                 chatterListOpen: _showChatterList,
+                                hotkeys: hotkeys,
                                 onToggleChatterList: _toggleChatterList,
                                 onOpenModLog: settings.account != null
                                     ? _openModLog
@@ -531,6 +532,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 focusNode: _searchFocus,
                                 matchCount: _searchMatches.length,
                                 currentMatchIndex: _searchMatchIndex,
+                                hotkeys: hotkeys,
                                 onQueryChanged: (q) =>
                                     setState(() => _runSearch(q)),
                                 onPrevious: () => _stepSearch(-1),
@@ -647,6 +649,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     emoteClock: emoteClock,
                                     replyingTo: session.replyingTo,
                                     channelPoints: activeTab.channelPoints,
+                                    hotkeys: hotkeys,
                                     onCancelReply: () => ref
                                         .read(chatSessionProvider.notifier)
                                         .setReplyingTo(null),
@@ -737,11 +740,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
 class _EmptyWelcome extends StatelessWidget {
   const _EmptyWelcome({
+    this.hotkeys = const HotkeyBindings(),
     required this.onAddChannel,
     required this.onOpenSettings,
     required this.onOpenBenchmark,
   });
 
+  final HotkeyBindings hotkeys;
   final VoidCallback onAddChannel;
   final VoidCallback onOpenSettings;
   final VoidCallback onOpenBenchmark;
@@ -790,7 +795,12 @@ class _EmptyWelcome extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onAddChannel,
                   icon: const Icon(FluentIcons.add_20_regular, size: 20),
-                  label: Text(l10n.joinChannelShortcut),
+                  label: Text(
+                    EchoChatHotkeys.formatTooltip(
+                      l10n.joinChannelShortcut,
+                      hotkeys.bindingFor(HotkeyAction.newChannel),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
