@@ -273,45 +273,114 @@ class _TabChannelAvatar extends StatelessWidget {
   final Color accent;
   final bool isLive;
 
+  static const Color _liveRed = Color(0xFFFF3B30);
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ext = context.echoChatTheme;
     final hasAvatar = avatarUrl != null && avatarUrl!.isNotEmpty;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: <Widget>[
-        CircleAvatar(
-          radius: 9,
-          backgroundColor: accent.withValues(alpha: 0.2),
-          backgroundImage: hasAvatar ? NetworkImage(avatarUrl!) : null,
-          child: hasAvatar
-              ? null
-              : Text(
-                  fallbackLetter,
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    color: accent,
-                  ),
-                ),
+
+    final fallback = Container(
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.22),
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        fallbackLetter,
+        style: TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w700,
+          color: accent,
         ),
-        if (isLive)
+      ),
+    );
+
+    return SizedBox(
+      width: 24,
+      height: 24,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: <Widget>[
+          // Animated live red ring around the round avatar (Chatterino+ style)
+          AnimatedContainer(
+            duration: ext.motionNormal,
+            curve: ext.motionCurve,
+            width: 23,
+            height: 23,
+            padding: const EdgeInsets.all(1.5),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isLive ? _liveRed : Colors.transparent,
+                width: isLive ? 1.6 : 0.0,
+              ),
+              boxShadow: isLive
+                  ? <BoxShadow>[
+                      BoxShadow(
+                        color: _liveRed.withValues(alpha: 0.32),
+                        blurRadius: 5,
+                      ),
+                    ]
+                  : const <BoxShadow>[],
+            ),
+            child: ClipOval(
+              child: hasAvatar
+                  ? Image.network(
+                      avatarUrl!,
+                      width: 18,
+                      height: 18,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => fallback,
+                      frameBuilder: (context, child, frame, wasSync) {
+                        if (wasSync) return child;
+                        return AnimatedOpacity(
+                          opacity: frame == null ? 0.0 : 1.0,
+                          duration: ext.motionFast,
+                          curve: ext.motionCurve,
+                          child: frame == null ? fallback : child,
+                        );
+                      },
+                    )
+                  : fallback,
+            ),
+          ),
+          // Smoothly animated live red status dot
           Positioned(
             right: -1,
             bottom: -1,
-            child: Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFF3B30),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.surface,
-                  width: 1,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: isLive ? 1.0 : 0.0,
+                duration: ext.motionFast,
+                curve: ext.motionCurve,
+                child: AnimatedScale(
+                  scale: isLive ? 1.0 : 0.4,
+                  duration: ext.motionFast,
+                  curve: ext.motionCurve,
+                  child: Container(
+                    key: const ValueKey<String>('tab-live-dot'),
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: _liveRed,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: scheme.surface,
+                        width: 1.2,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-      ],
+        ],
+      ),
     );
   }
 }

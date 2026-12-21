@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:echochat/app.dart';
+import 'package:echochat/chat/irc/twitch_irc_client.dart';
 import 'package:echochat/chat/models/chat_message.dart';
 import 'package:echochat/chat/models/emote.dart';
 import 'package:echochat/chat/services/emote_registry.dart';
@@ -10,6 +11,7 @@ import 'package:echochat/chat/state/echochat_providers.dart';
 import 'package:echochat/chat/state/message_buffer.dart';
 import 'package:echochat/chat/widgets/add_channel_dialog.dart';
 import 'package:echochat/chat/widgets/channel_header.dart';
+import 'package:echochat/chat/widgets/channel_tab_bar.dart';
 import 'package:echochat/chat/widgets/chat_input_bar.dart';
 import 'package:echochat/chat/widgets/settings_dialog.dart';
 import 'package:echochat/core/emote_engine/emote_cache.dart';
@@ -428,5 +430,62 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull, reason: 'Chat chrome overflow in $locale');
     }
+  });
+
+  testWidgets('ChannelTabBar renders round channel avatar and live ring/dot transition', (
+    tester,
+  ) async {
+    final buf = MessageBuffer();
+    addTearDown(buf.dispose);
+
+    Widget buildBar({required bool isLive}) {
+      return MaterialApp(
+        theme: EchoChatTheme.build(brightness: Brightness.dark),
+        home: Scaffold(
+          body: ChannelTabBar(
+            tabs: <ChannelTabSession>[
+              ChannelTabSession(
+                platform: ChatPlatform.twitch,
+                channel: 'caedrel',
+                buffer: buf,
+              )..streamInfo = ChannelStreamInfo(
+                  login: 'caedrel',
+                  displayName: 'Caedrel',
+                  isLive: isLive,
+                  fetchedAt: DateTime(2026),
+                ),
+            ],
+            activeIndex: 0,
+            twitchStatus: ConnectionStatus.connected,
+            loggedInUser: 'auren',
+            onSelectTab: (_) {},
+            onCloseTab: (_) {},
+            onAddChannel: () {},
+            onOpenSettings: () {},
+            onOpenBenchmark: () {},
+          ),
+        ),
+      );
+    }
+
+    await tester.pumpWidget(buildBar(isLive: false));
+    expect(find.text('Caedrel'), findsOneWidget);
+    final offlineOpacity = tester.widget<AnimatedOpacity>(
+      find.ancestor(
+        of: find.byKey(const ValueKey<String>('tab-live-dot')),
+        matching: find.byType(AnimatedOpacity),
+      ),
+    );
+    expect(offlineOpacity.opacity, 0.0);
+
+    await tester.pumpWidget(buildBar(isLive: true));
+    await tester.pumpAndSettle();
+    final liveOpacity = tester.widget<AnimatedOpacity>(
+      find.ancestor(
+        of: find.byKey(const ValueKey<String>('tab-live-dot')),
+        matching: find.byType(AnimatedOpacity),
+      ),
+    );
+    expect(liveOpacity.opacity, 1.0);
   });
 }
