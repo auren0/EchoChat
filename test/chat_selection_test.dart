@@ -2,10 +2,12 @@ import 'package:echochat/chat/models/chat_message.dart';
 import 'package:echochat/chat/models/emote.dart';
 import 'package:echochat/chat/spike/synthetic_gif.dart';
 import 'package:echochat/chat/state/message_buffer.dart';
+import 'package:echochat/chat/widgets/chat_message_row.dart';
 import 'package:echochat/chat/widgets/chat_view.dart';
 import 'package:echochat/core/emote_engine/decoded_emote.dart';
 import 'package:echochat/core/emote_engine/emote_cache.dart';
 import 'package:echochat/core/emote_engine/shared_emote_clock.dart';
+import 'package:echochat/core/storage/app_storage.dart';
 import 'package:echochat/l10n/l10n.dart';
 import 'package:echochat/theme/echochat_theme.dart';
 import 'package:flutter/gestures.dart';
@@ -199,6 +201,127 @@ void main() {
       await tester.tap(find.byKey(const ValueKey<String>('outside-header')));
       await tester.pump(const Duration(milliseconds: 50));
       expect(buffer.isPaused, isFalse);
+    },
+  );
+
+  testWidgets(
+    'Hover mod toolbar floats above long wrapped message without overlapping text, reflowing row, or blocking selection',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(560, 480));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final cache = EmoteCache();
+      final clock = SharedEmoteClock();
+      final buffer = MessageBuffer();
+      addTearDown(() {
+        buffer.dispose();
+        cache.dispose();
+        clock.dispose();
+      });
+
+      const longBody =
+          'This is a very long wrapped chat message that spans across multiple lines all the way to the right edge of the chat viewport so any badly placed overlay would cover the top-right words and block text selection.';
+      buffer.addAllImmediate(<ChatMessage>[
+        ChatMessage(
+          id: 'long1',
+          platform: ChatPlatform.twitch,
+          channel: 'forsen',
+          userId: '99',
+          username: 'longwriter',
+          displayName: 'LongWriter',
+          rawText: longBody,
+          segments: const <MessageSegment>[TextSegment(longBody)],
+          timestamp: DateTime(2026, 12, 21, 14, 0),
+        ),
+      ]);
+
+      ChatMessage? copiedMsg;
+      final modBtns = AppSettings.defaultModButtons
+          .map((b) => b.toButton())
+          .toList(growable: false);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: EchoChatTheme.build(brightness: Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.only(top: 60),
+              child: ChatView(
+                buffer: buffer,
+                emoteCache: cache,
+                emoteClock: clock,
+                pauseOnHover: false,
+                modButtons: modBtns,
+                onModAction: (_, _) {},
+                onReplyTap: (_) {},
+                onCopyMessage: (m) => copiedMsg = m,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final rowFinder = find.byType(ChatMessageRow);
+      final textFinder = find.descendant(
+        of: rowFinder,
+        matching: find.byType(RichText),
+      );
+      final rowRectBefore = tester.getRect(rowFinder);
+      final textRectBefore = tester.getRect(textFinder);
+      // Confirm message actually wrapped across multiple lines.
+      expect(textRectBefore.height, greaterThan(40));
+
+      // Hover mouse over the message row.
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: rowRectBefore.center);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+
+      final toolbarFinder = find.byKey(
+        const ValueKey<String>('hover-mod-toolbar'),
+      );
+      expect(toolbarFinder, findsOneWidget);
+
+      final rowRectAfter = tester.getRect(rowFinder);
+      final toolbarRect = tester.getRect(toolbarFinder);
+
+      // 1. Row never reflows on hover.
+      expect(rowRectAfter, rowRectBefore);
+      // 2. Floating toolbar never overlaps the message text.
+      expect(toolbarRect.overlaps(textRectBefore), isFalse);
+      expect(toolbarRect.bottom, lessThanOrEqualTo(textRectBefore.top));
+
+      // 3. Selection still works across the top-right line of the wrapped message.
+      final drag = await tester.startGesture(
+        Offset(textRectBefore.left + 10, textRectBefore.top + 8),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await drag.moveTo(
+        Offset(textRectBefore.right - 10, textRectBefore.top + 8),
+      );
+      await tester.pump();
+      await drag.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(buffer.isPaused, isTrue);
+
+      // 4. Toolbar Copy button itself is still interactive.
+      final copyBtn = find.descendant(
+        of: toolbarFinder,
+        matching: find.byTooltip('Copy message'),
+      );
+      await tester.tap(copyBtn);
+      await tester.pump();
+      expect(copiedMsg?.id, 'long1');
+
+      // Move pointer away and let grace timer hide the toolbar.
+      await mouse.moveTo(const Offset(5, 5));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(toolbarFinder, findsNothing);
     },
   );
 }

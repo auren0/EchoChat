@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -689,7 +691,58 @@ class _HoverableMessageRow extends StatefulWidget {
 }
 
 class _HoverableMessageRowState extends State<_HoverableMessageRow> {
-  bool _hovered = false;
+  final LayerLink _layerLink = LayerLink();
+  final OverlayPortalController _overlayController = OverlayPortalController();
+  bool _rowHovered = false;
+  bool _toolbarHovered = false;
+  bool _placeAbove = true;
+  Timer? _hideTimer;
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    super.dispose();
+  }
+
+  void _onRowEnter() {
+    _hideTimer?.cancel();
+    _rowHovered = true;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box != null && box.hasSize) {
+      final topLeft = box.localToGlobal(Offset.zero);
+      _placeAbove = topLeft.dy >= 34.0;
+    } else {
+      _placeAbove = true;
+    }
+    if (!_overlayController.isShowing) {
+      _overlayController.show();
+    }
+  }
+
+  void _onRowExit() {
+    _rowHovered = false;
+    _scheduleHide();
+  }
+
+  void _onToolbarEnter() {
+    _hideTimer?.cancel();
+    _toolbarHovered = true;
+  }
+
+  void _onToolbarExit() {
+    _toolbarHovered = false;
+    _scheduleHide();
+  }
+
+  void _scheduleHide() {
+    _hideTimer?.cancel();
+    _hideTimer = Timer(const Duration(milliseconds: 60), () {
+      if (!mounted) return;
+      if (!_rowHovered && !_toolbarHovered && _overlayController.isShowing) {
+        _overlayController.hide();
+      }
+    });
+  }
 
   void _triggerMod(ModActionButton btn) {
     if (widget.onModAction == null) return;
@@ -708,114 +761,152 @@ class _HoverableMessageRowState extends State<_HoverableMessageRow> {
     widget.onModAction!(widget.message, effective);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    // Fast path: zero toolbar widget allocation when not hovered (100 msg/s safe).
-    if (!_hovered) {
-      return MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        child: widget.child,
-      );
-    }
-
+  Widget _buildFloatingToolbar(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
-    const btnSize = 26.0;
-    const btnRadius = 7.0;
+    const btnSize = 24.0;
+    const btnRadius = 6.0;
 
-    return MouseRegion(
-      onExit: (_) => setState(() => _hovered = false),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: <Widget>[
-          widget.child,
-          Positioned(
-            right: 8,
-            top: 2,
-            child: SelectionContainer.disabled(
-              child: Material(
-              elevation: 2,
-              color: scheme.surfaceContainerHigh.withValues(alpha: 0.96),
-              borderRadius: BorderRadius.circular(9),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(
-                    color: scheme.outlineVariant.withValues(alpha: 0.45),
+    return Positioned(
+      left: 0,
+      top: 0,
+      child: CompositedTransformFollower(
+        link: _layerLink,
+        showWhenUnlinked: false,
+        targetAnchor: _placeAbove ? Alignment.topRight : Alignment.bottomRight,
+        followerAnchor: _placeAbove ? Alignment.bottomRight : Alignment.topRight,
+        offset: _placeAbove ? const Offset(-8, 2) : const Offset(-8, -2),
+        child: SelectionContainer.disabled(
+          child: MouseRegion(
+            onEnter: (_) => _onToolbarEnter(),
+            onExit: (_) => _onToolbarExit(),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0.0, end: 1.0),
+              duration: const Duration(milliseconds: 110),
+              curve: Curves.easeOutCubic,
+              builder: (context, t, child) {
+                return Opacity(
+                  opacity: t,
+                  child: Transform.scale(
+                    scale: 0.94 + 0.06 * t,
+                    alignment: _placeAbove
+                        ? Alignment.bottomRight
+                        : Alignment.topRight,
+                    child: child,
                   ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if (widget.showModActions) ...<Widget>[
-                      for (final btn in widget.modButtons)
+                );
+              },
+              child: Material(
+                key: const ValueKey<String>('hover-mod-toolbar'),
+                elevation: 3,
+                shadowColor: Colors.black.withValues(alpha: 0.35),
+                color: scheme.surfaceContainerHigh.withValues(alpha: 0.98),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 3,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: scheme.outlineVariant.withValues(alpha: 0.5),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      if (widget.showModActions) ...<Widget>[
+                        for (final btn in widget.modButtons)
+                          IconButton(
+                            onPressed: () => _triggerMod(btn),
+                            tooltip: btn.type == ModActionType.timeout
+                                ? '${btn.label} (${l10n.shiftLongerTimeoutHint})'
+                                : btn.label,
+                            style: EchoChatSizing.rowIconButtonStyle(
+                              size: btnSize,
+                              radius: btnRadius,
+                              foregroundColor: btn.type == ModActionType.ban
+                                  ? scheme.error
+                                  : scheme.onSurfaceVariant,
+                            ),
+                            icon: Icon(btn.icon, size: 14),
+                          ),
                         IconButton(
-                          onPressed: () => _triggerMod(btn),
-                          tooltip: btn.type == ModActionType.timeout
-                              ? '${btn.label} (${l10n.shiftLongerTimeoutHint})'
-                              : btn.label,
+                          onPressed: () => _triggerMod(
+                            const ModActionButton(
+                              label: 'Unban',
+                              icon: FluentIcons.arrow_undo_20_regular,
+                              type: ModActionType.unban,
+                            ),
+                          ),
+                          tooltip: l10n.unbanTooltip,
                           style: EchoChatSizing.rowIconButtonStyle(
                             size: btnSize,
                             radius: btnRadius,
-                            foregroundColor: btn.type == ModActionType.ban
-                                ? scheme.error
-                                : scheme.onSurfaceVariant,
+                            foregroundColor: scheme.onSurfaceVariant,
                           ),
-                          icon: Icon(btn.icon, size: 14),
-                        ),
-                      IconButton(
-                        onPressed: () => _triggerMod(
-                          const ModActionButton(
-                            label: 'Unban',
-                            icon: FluentIcons.arrow_undo_20_regular,
-                            type: ModActionType.unban,
+                          icon: const Icon(
+                            FluentIcons.arrow_undo_20_regular,
+                            size: 15,
                           ),
                         ),
-                        tooltip: l10n.unbanTooltip,
-                        style: EchoChatSizing.rowIconButtonStyle(
-                          size: btnSize,
-                          radius: btnRadius,
-                          foregroundColor: scheme.onSurfaceVariant,
+                      ],
+                      if (widget.onReplyTap != null)
+                        IconButton(
+                          onPressed: () => widget.onReplyTap!(widget.message),
+                          tooltip: l10n.replyTooltip,
+                          style: EchoChatSizing.rowIconButtonStyle(
+                            size: btnSize,
+                            radius: btnRadius,
+                            foregroundColor: scheme.onSurfaceVariant,
+                          ),
+                          icon: const Icon(
+                            FluentIcons.arrow_reply_20_regular,
+                            size: 15,
+                          ),
                         ),
-                        icon: const Icon(
-                          FluentIcons.arrow_undo_20_regular,
-                          size: 16,
+                      if (widget.onCopyMessage != null)
+                        IconButton(
+                          onPressed: () =>
+                              widget.onCopyMessage!(widget.message),
+                          tooltip: l10n.copyMessageTooltip,
+                          style: EchoChatSizing.rowIconButtonStyle(
+                            size: btnSize,
+                            radius: btnRadius,
+                            foregroundColor: scheme.onSurfaceVariant,
+                          ),
+                          icon: const Icon(
+                            FluentIcons.copy_20_regular,
+                            size: 15,
+                          ),
                         ),
-                      ),
                     ],
-                    if (widget.onReplyTap != null)
-                      IconButton(
-                        onPressed: () => widget.onReplyTap!(widget.message),
-                        tooltip: l10n.replyTooltip,
-                        style: EchoChatSizing.rowIconButtonStyle(
-                          size: btnSize,
-                          radius: btnRadius,
-                          foregroundColor: scheme.onSurfaceVariant,
-                        ),
-                        icon: const Icon(
-                          FluentIcons.arrow_reply_20_regular,
-                          size: 16,
-                        ),
-                      ),
-                    if (widget.onCopyMessage != null)
-                      IconButton(
-                        onPressed: () => widget.onCopyMessage!(widget.message),
-                        tooltip: l10n.copyMessageTooltip,
-                        style: EchoChatSizing.rowIconButtonStyle(
-                          size: btnSize,
-                          radius: btnRadius,
-                          foregroundColor: scheme.onSurfaceVariant,
-                        ),
-                        icon: const Icon(FluentIcons.copy_20_regular, size: 16),
-                      ),
-                  ],
+                  ),
                 ),
               ),
             ),
-            ),
           ),
-        ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (Overlay.maybeOf(context) == null) {
+      return widget.child;
+    }
+    return OverlayPortal(
+      controller: _overlayController,
+      overlayChildBuilder: _buildFloatingToolbar,
+      child: CompositedTransformTarget(
+        link: _layerLink,
+        child: MouseRegion(
+          onEnter: (_) => _onRowEnter(),
+          onExit: (_) => _onRowExit(),
+          child: widget.child,
+        ),
       ),
     );
   }
