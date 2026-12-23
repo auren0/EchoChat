@@ -223,6 +223,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setAlternatingRows(bool v) =>
       _update(state.copyWith(alternatingRows: v));
 
+  void setChatPauseMode(ChatPauseMode mode) =>
+      _update(state.copyWith(chatPauseMode: mode));
+
   void setPauseOnHover(bool v) => _update(state.copyWith(pauseOnHover: v));
 
   void setShowBadges(bool v) => _update(state.copyWith(showBadges: v));

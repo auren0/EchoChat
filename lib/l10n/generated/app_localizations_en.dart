@@ -190,6 +190,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Freeze scrolling while hovering over messages';
 
   @override
+  String get chatPauseModeLabel => 'Chat pause mode';
+
+  @override
+  String get chatPauseModeOnHover => 'On hover';
+
+  @override
+  String get chatPauseModeOnlyWhenScrolledUp => 'Only when scrolled up';
+
+  @override
+  String get chatPauseModeDesc =>
+      'Choose whether hovering pauses chat or only scrolling up does';
+
+  @override
   String get showModButtons => 'Show inline moderation buttons';
 
   @override

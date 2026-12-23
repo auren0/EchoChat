@@ -1041,13 +1041,34 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
           value: settings.alternatingRows,
           onChanged: notifier.setAlternatingRows,
         ),
-        _SettingsSwitchTile(
+        _sectionDivider(scheme),
+        _SettingRowLabel(
           icon: FluentIcons.pause_circle_20_regular,
-          title: l10n.pauseOnHover,
-          subtitle: l10n.pauseOnHoverDesc,
-          value: settings.pauseOnHover,
-          onChanged: notifier.setPauseOnHover,
+          label: l10n.chatPauseModeLabel,
         ),
+        const SizedBox(height: 8),
+        SegmentedButton<ChatPauseMode>(
+          segments: <ButtonSegment<ChatPauseMode>>[
+            ButtonSegment<ChatPauseMode>(
+              value: ChatPauseMode.onHover,
+              icon: const Icon(FluentIcons.cursor_20_regular, size: 18),
+              label: Text(l10n.chatPauseModeOnHover),
+            ),
+            ButtonSegment<ChatPauseMode>(
+              value: ChatPauseMode.onlyWhenScrolledUp,
+              icon: const Icon(FluentIcons.arrow_up_20_regular, size: 18),
+              label: Text(l10n.chatPauseModeOnlyWhenScrolledUp),
+            ),
+          ],
+          selected: <ChatPauseMode>{settings.chatPauseMode},
+          onSelectionChanged: (s) => notifier.setChatPauseMode(s.first),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          l10n.chatPauseModeDesc,
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+        ),
+        _sectionDivider(scheme),
         _SettingsSwitchTile(
           icon: FluentIcons.ribbon_20_regular,
           title: l10n.showBadgesLabel,

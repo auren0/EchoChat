@@ -30,7 +30,7 @@ class ChatView extends StatefulWidget {
     this.showTimestamps = true,
     this.timestampFormat,
     this.alternatingRows = true,
-    this.pauseOnHover = true,
+    this.pauseMode = ChatPauseMode.onHover,
     this.showBadges = true,
     this.showReplyThreads = true,
     this.showModButtons = false,
@@ -54,7 +54,7 @@ class ChatView extends StatefulWidget {
   final bool showTimestamps;
   final TimestampFormat? timestampFormat;
   final bool alternatingRows;
-  final bool pauseOnHover;
+  final ChatPauseMode pauseMode;
   final bool showBadges;
   final bool showReplyThreads;
   final bool showModButtons;
@@ -83,6 +83,7 @@ class _ChatViewState extends State<ChatView> {
   final Object _selectionTapGroupId = Object();
   bool _hovered = false;
   bool _scrolledUp = false;
+  bool _isAnimatingToBottom = false;
   bool _hasSelection = false;
   bool _contextMenuOpen = false;
   String _selectedText = '';
@@ -90,6 +91,8 @@ class _ChatViewState extends State<ChatView> {
   int _highestSeenAbsIdx = -1;
   ChatMessage? _rightClickedMessage;
   Offset? _secondaryDownPosition;
+
+  bool get _pauseOnHover => widget.pauseMode == ChatPauseMode.onHover;
 
   @override
   void initState() {
@@ -105,6 +108,7 @@ class _ChatViewState extends State<ChatView> {
       oldWidget.buffer.setPaused(false);
       _hovered = false;
       _scrolledUp = false;
+      _isAnimatingToBottom = false;
       _contextMenuOpen = false;
       _rightClickedMessage = null;
       _secondaryDownPosition = null;
@@ -113,6 +117,9 @@ class _ChatViewState extends State<ChatView> {
       if (_scrollController.hasClients) {
         _scrollController.jumpTo(0);
       }
+    }
+    if (oldWidget.pauseMode != widget.pauseMode) {
+      _syncPaused();
     }
     if (widget.highlightedMessageId != null &&
         widget.highlightedMessageId != oldWidget.highlightedMessageId) {
@@ -143,7 +150,14 @@ class _ChatViewState extends State<ChatView> {
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
-    final up = _scrollController.offset > 24.0;
+    final offset = _scrollController.offset;
+    if (_isAnimatingToBottom) {
+      if (offset <= 1.0) {
+        _isAnimatingToBottom = false;
+      }
+      return;
+    }
+    final up = offset > 24.0;
     if (up != _scrolledUp) {
       setState(() => _scrolledUp = up);
       _syncPaused();
@@ -155,7 +169,7 @@ class _ChatViewState extends State<ChatView> {
         _scrolledUp ||
         _hasSelection ||
         _contextMenuOpen ||
-        (widget.pauseOnHover && _hovered);
+        (_pauseOnHover && _hovered);
     widget.buffer.setPaused(shouldPause);
   }
 
@@ -352,16 +366,22 @@ class _ChatViewState extends State<ChatView> {
     }
     widget.buffer.setPaused(false);
     if (_scrollController.hasClients && _scrollController.offset > 0) {
+      _isAnimatingToBottom = true;
       // Clamp very long jumps so the smooth ease-to-bottom stays crisp.
       if (_scrollController.offset > 1400) {
         _scrollController.jumpTo(1400);
       }
-      // ignore: unawaited_futures
-      _scrollController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
-      );
+      _scrollController
+          .animateTo(
+            0,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+            if (!mounted) return;
+            _isAnimatingToBottom = false;
+            _onScroll();
+          });
     }
     setState(() {});
   }
@@ -386,7 +406,7 @@ class _ChatViewState extends State<ChatView> {
         if (_hovered) return;
         _hovered = true;
         _syncPaused();
-        if (widget.pauseOnHover || widget.buffer.isHighVelocityBurst) {
+        if (_pauseOnHover || widget.buffer.isHighVelocityBurst) {
           setState(() {});
         }
       },
@@ -394,7 +414,9 @@ class _ChatViewState extends State<ChatView> {
         if (!_hovered) return;
         _hovered = false;
         _syncPaused();
-        setState(() {});
+        if (_pauseOnHover || widget.buffer.isHighVelocityBurst) {
+          setState(() {});
+        }
       },
       child: Stack(
         children: <Widget>[
@@ -461,12 +483,20 @@ class _ChatViewState extends State<ChatView> {
                       _highestSeenAbsIdx = cursor - 1;
                     }
                     final listView = RepaintBoundary(
-                      child: SmoothWheelScrollWrapper(
-                        controller: _scrollController,
-                        reverse: true,
-                        child: Scrollbar(
+                      child: NotificationListener<UserScrollNotification>(
+                        onNotification: (notification) {
+                          if (_isAnimatingToBottom &&
+                              notification.direction != ScrollDirection.idle) {
+                            _isAnimatingToBottom = false;
+                          }
+                          return false;
+                        },
+                        child: SmoothWheelScrollWrapper(
                           controller: _scrollController,
-                          child: ListView.builder(
+                          reverse: true,
+                          child: Scrollbar(
+                            controller: _scrollController,
+                            child: ListView.builder(
                             controller: _scrollController,
                             reverse: true,
                             // Tight cacheExtent keeps off-screen emotes detached.
@@ -537,6 +567,7 @@ class _ChatViewState extends State<ChatView> {
                           ),
                         ),
                       ),
+                    ),
                     );
                     return selectionEnabled
                         ? _ChatSelectionContainer(child: listView)
@@ -560,7 +591,7 @@ class _ChatViewState extends State<ChatView> {
                     isPaused &&
                     (unread > 0 ||
                         _scrolledUp ||
-                        (widget.pauseOnHover && _hovered));
+                        (_pauseOnHover && _hovered));
                 if (show) _pillEverShown = true;
                 if (!show && !_pillEverShown) {
                   return const SizedBox.shrink();

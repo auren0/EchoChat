@@ -15,6 +15,8 @@ enum DeletedMessageMode { hide, strikeThrough, showNormally }
 
 enum TimestampFormat { off, hhmm, hhmmss, h12mm }
 
+enum ChatPauseMode { onHover, onlyWhenScrolledUp }
+
 @immutable
 class AuthAccount {
   const AuthAccount({
@@ -176,7 +178,7 @@ class AppSettings {
     this.emoteScale = 1.0,
     this.timestampFormat = TimestampFormat.hhmm,
     this.alternatingRows = true,
-    this.pauseOnHover = true,
+    this.chatPauseMode = ChatPauseMode.onHover,
     this.showBadges = true,
     this.messageLimit = 5000,
     this.showReplyThreads = true,
@@ -220,7 +222,7 @@ class AppSettings {
   final double emoteScale;
   final TimestampFormat timestampFormat;
   final bool alternatingRows;
-  final bool pauseOnHover;
+  final ChatPauseMode chatPauseMode;
   final bool showBadges;
   final int messageLimit;
   final bool showReplyThreads;
@@ -231,6 +233,7 @@ class AppSettings {
   final DeletedMessageMode clearedChatMessageMode;
 
   bool get showTimestamps => timestampFormat != TimestampFormat.off;
+  bool get pauseOnHover => chatPauseMode == ChatPauseMode.onHover;
   final String twitchClientId;
   final List<PersistedModButton> modButtons;
   final List<String> favoriteEmotes;
@@ -254,6 +257,7 @@ class AppSettings {
     TimestampFormat? timestampFormat,
     bool? showTimestamps,
     bool? alternatingRows,
+    ChatPauseMode? chatPauseMode,
     bool? pauseOnHover,
     bool? showBadges,
     int? messageLimit,
@@ -286,7 +290,13 @@ class AppSettings {
               ? this.timestampFormat
               : (showTimestamps ? TimestampFormat.hhmm : TimestampFormat.off)),
       alternatingRows: alternatingRows ?? this.alternatingRows,
-      pauseOnHover: pauseOnHover ?? this.pauseOnHover,
+      chatPauseMode:
+          chatPauseMode ??
+          (pauseOnHover == null
+              ? this.chatPauseMode
+              : (pauseOnHover
+                    ? ChatPauseMode.onHover
+                    : ChatPauseMode.onlyWhenScrolledUp)),
       showBadges: showBadges ?? this.showBadges,
       messageLimit: messageLimit ?? this.messageLimit,
       showReplyThreads: showReplyThreads ?? this.showReplyThreads,
@@ -319,6 +329,7 @@ class AppSettings {
     'timestampFormat': timestampFormat.name,
     'showTimestamps': showTimestamps,
     'alternatingRows': alternatingRows,
+    'chatPauseMode': chatPauseMode.name,
     'pauseOnHover': pauseOnHover,
     'showBadges': showBadges,
     'messageLimit': messageLimit,
@@ -383,7 +394,14 @@ class AppSettings {
           ? TimestampFormat.hhmm
           : TimestampFormat.off,
       alternatingRows: (json['alternatingRows'] as bool?) ?? true,
-      pauseOnHover: (json['pauseOnHover'] as bool?) ?? true,
+      chatPauseMode: json['chatPauseMode'] is String
+          ? ChatPauseMode.values.firstWhere(
+              (m) => m.name == json['chatPauseMode'],
+              orElse: () => ChatPauseMode.onHover,
+            )
+          : ((json['pauseOnHover'] as bool?) ?? true)
+          ? ChatPauseMode.onHover
+          : ChatPauseMode.onlyWhenScrolledUp,
       showBadges: (json['showBadges'] as bool?) ?? true,
       messageLimit: ((json['messageLimit'] as num?)?.toInt() ?? 5000).clamp(
         500,

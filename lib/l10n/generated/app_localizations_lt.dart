@@ -191,6 +191,19 @@ class AppLocalizationsLt extends AppLocalizations {
       'Sustabdyti slinkimą laikant žymeklį virš pokalbio';
 
   @override
+  String get chatPauseModeLabel => 'Pokalbio pristabdymo režimas';
+
+  @override
+  String get chatPauseModeOnHover => 'Užvedus pelę';
+
+  @override
+  String get chatPauseModeOnlyWhenScrolledUp => 'Tik slenkant aukštyn';
+
+  @override
+  String get chatPauseModeDesc =>
+      'Pasirinkite, ar stabdyti pokalbį užvedus pelę, ar tik slenkant aukštyn';
+
+  @override
   String get showModButtons => 'Rodyti moderavimo mygtukus';
 
   @override

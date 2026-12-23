@@ -435,6 +435,30 @@ abstract class AppLocalizations {
   /// **'Freeze scrolling while hovering over messages'**
   String get pauseOnHoverDesc;
 
+  /// No description provided for @chatPauseModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat pause mode'**
+  String get chatPauseModeLabel;
+
+  /// No description provided for @chatPauseModeOnHover.
+  ///
+  /// In en, this message translates to:
+  /// **'On hover'**
+  String get chatPauseModeOnHover;
+
+  /// No description provided for @chatPauseModeOnlyWhenScrolledUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Only when scrolled up'**
+  String get chatPauseModeOnlyWhenScrolledUp;
+
+  /// No description provided for @chatPauseModeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose whether hovering pauses chat or only scrolling up does'**
+  String get chatPauseModeDesc;
+
   /// No description provided for @showModButtons.
   ///
   /// In en, this message translates to:

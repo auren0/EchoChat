@@ -562,7 +562,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                                 settings.timestampFormat,
                                             alternatingRows:
                                                 settings.alternatingRows,
-                                            pauseOnHover: settings.pauseOnHover,
+                                            pauseMode: settings.chatPauseMode,
                                             showBadges: settings.showBadges,
                                             showReplyThreads:
                                                 settings.showReplyThreads,

@@ -191,6 +191,19 @@ class AppLocalizationsUk extends AppLocalizations {
   String get pauseOnHoverDesc => 'Призупиняти прокрутку, поки курсор над чатом';
 
   @override
+  String get chatPauseModeLabel => 'Режим паузи чату';
+
+  @override
+  String get chatPauseModeOnHover => 'При наведенні';
+
+  @override
+  String get chatPauseModeOnlyWhenScrolledUp => 'Лише при прокрутці вгору';
+
+  @override
+  String get chatPauseModeDesc =>
+      'Виберіть, чи ставити чат на паузу при наведенні, чи лише при прокрутці вгору';
+
+  @override
   String get showModButtons => 'Кнопки модерації у рядках';
 
   @override
