@@ -14,6 +14,7 @@ import '../models/chat_message.dart';
 import '../state/message_buffer.dart';
 import 'chat_message_row.dart';
 import 'chat_selection.dart';
+import 'emote_hover_preview.dart';
 
 enum _ChatContextAction { copy, reply, selectAll }
 
@@ -45,6 +46,9 @@ class ChatView extends StatefulWidget {
     this.searchQuery,
     this.highlightedMessageId,
     this.smoothScrollMode,
+    this.emoteHoverPreview = true,
+    this.emotePreviewSize = EmotePreviewSize.medium,
+    this.emotePreviewDelay = EmotePreviewDelay.short,
   });
 
   final MessageBuffer buffer;
@@ -70,6 +74,9 @@ class ChatView extends StatefulWidget {
   final String? searchQuery;
   final String? highlightedMessageId;
   final SmoothScrollMode? smoothScrollMode;
+  final bool emoteHoverPreview;
+  final EmotePreviewSize emotePreviewSize;
+  final EmotePreviewDelay emotePreviewDelay;
 
   @override
   State<ChatView> createState() => _ChatViewState();
@@ -83,7 +90,10 @@ class _ChatViewState extends State<ChatView> {
     debugLabel: 'ChatViewSelection',
   );
   final Object _selectionTapGroupId = Object();
+  final EmoteHoverPreviewController _hoverPreview =
+      EmoteHoverPreviewController();
   bool _hovered = false;
+  bool _primaryPointerDown = false;
   bool _scrolledUp = false;
   bool _isAnimatingToBottom = false;
   bool _hasSelection = false;
@@ -113,11 +123,13 @@ class _ChatViewState extends State<ChatView> {
       oldWidget.buffer.removeListener(_onBufferChanged);
       oldWidget.buffer.setPaused(false);
       _hovered = false;
+      _primaryPointerDown = false;
       _scrolledUp = false;
       _isAnimatingToBottom = false;
       _contextMenuOpen = false;
       _rightClickedMessage = null;
       _secondaryDownPosition = null;
+      _hoverPreview.hide(immediate: true);
       _clearSelection();
       _highestSeenAbsIdx = widget.buffer.visibleCursor - 1;
       _lastBufferCursor = widget.buffer.visibleCursor;
@@ -128,6 +140,9 @@ class _ChatViewState extends State<ChatView> {
     }
     if (oldWidget.pauseMode != widget.pauseMode) {
       _syncPaused();
+    }
+    if (!widget.emoteHoverPreview && oldWidget.emoteHoverPreview) {
+      _hoverPreview.hide(immediate: true);
     }
     if (widget.highlightedMessageId != null &&
         widget.highlightedMessageId != oldWidget.highlightedMessageId) {
@@ -211,6 +226,7 @@ class _ChatViewState extends State<ChatView> {
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
+    _hoverPreview.hide(immediate: true);
     final offset = _scrollController.offset;
     if (_isAnimatingToBottom) {
       if (offset <= 1.0) {
@@ -353,6 +369,7 @@ class _ChatViewState extends State<ChatView> {
     if (items.isEmpty) return;
 
     _selectionAreaKey.currentState?.selectableRegion.hideToolbar();
+    _hoverPreview.hide(immediate: true);
 
     _contextMenuOpen = true;
     _syncPaused();
@@ -457,6 +474,7 @@ class _ChatViewState extends State<ChatView> {
 
   @override
   void dispose() {
+    _hoverPreview.dispose();
     widget.buffer.removeListener(_onBufferChanged);
     _scrollController
       ..removeListener(_onScroll)
@@ -481,6 +499,7 @@ class _ChatViewState extends State<ChatView> {
         }
       },
       onExit: (_) {
+        _hoverPreview.hide();
         if (!_hovered) return;
         _hovered = false;
         _syncPaused();
@@ -513,7 +532,38 @@ class _ChatViewState extends State<ChatView> {
               },
               child: Listener(
                 behavior: HitTestBehavior.translucent,
+                onPointerHover: (event) {
+                  if (!widget.emoteHoverPreview ||
+                      _primaryPointerDown ||
+                      _contextMenuOpen) {
+                    _hoverPreview.hide();
+                    return;
+                  }
+                  final box = context.findRenderObject() as RenderBox?;
+                  final target = box == null
+                      ? null
+                      : resolveEmoteHoverTarget(box, event.position);
+                  _hoverPreview.handleHover(
+                    context: context,
+                    globalPosition: event.position,
+                    target: target,
+                    emoteCache: widget.emoteCache,
+                    emoteClock: widget.emoteClock,
+                    enabled: widget.emoteHoverPreview,
+                    size: widget.emotePreviewSize,
+                    delay: widget.emotePreviewDelay,
+                  );
+                },
+                onPointerSignal: (event) {
+                  if (event is PointerScrollEvent) {
+                    _hoverPreview.hide(immediate: true);
+                  }
+                },
                 onPointerDown: (event) {
+                  _hoverPreview.hide(immediate: true);
+                  if ((event.buttons & kPrimaryMouseButton) != 0) {
+                    _primaryPointerDown = true;
+                  }
                   if (event.buttons == kSecondaryMouseButton) {
                     _secondaryDownPosition = event.position;
                   } else {
@@ -522,6 +572,7 @@ class _ChatViewState extends State<ChatView> {
                   }
                 },
                 onPointerUp: (event) {
+                  _primaryPointerDown = false;
                   final downPos = _secondaryDownPosition;
                   final targetMsg = _rightClickedMessage;
                   _secondaryDownPosition = null;
@@ -533,6 +584,7 @@ class _ChatViewState extends State<ChatView> {
                   }
                 },
                 onPointerCancel: (_) {
+                  _primaryPointerDown = false;
                   _secondaryDownPosition = null;
                   _rightClickedMessage = null;
                 },

@@ -915,4 +915,61 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get smoothScrollingVerySmooth => 'Дуже плавна';
+
+  @override
+  String get emoteHoverPreviewLabel =>
+      'Попередній перегляд емоутів при наведенні';
+
+  @override
+  String get emoteHoverPreviewDesc =>
+      'Показувати спливаючу картку при наведенні на емоути в чаті та вікні вибору';
+
+  @override
+  String get emotePreviewSizeLabel => 'Розмір перегляду';
+
+  @override
+  String get emotePreviewSizeSmall => 'Малий';
+
+  @override
+  String get emotePreviewSizeMedium => 'Середній';
+
+  @override
+  String get emotePreviewSizeLarge => 'Великий';
+
+  @override
+  String get emotePreviewDelayLabel => 'Затримка перегляду';
+
+  @override
+  String get emotePreviewDelayInstant => 'Миттєво';
+
+  @override
+  String get emotePreviewDelayShort => 'Коротка';
+
+  @override
+  String get emotePreviewDelayNormal => 'Звичайна';
+
+  @override
+  String emoteTypeChannel(String provider) {
+    return 'Емоут каналу $provider';
+  }
+
+  @override
+  String emoteTypeGlobal(String provider) {
+    return 'Глобальний емоут $provider';
+  }
+
+  @override
+  String emoteTypePersonal(String provider) {
+    return 'Особистий емоут $provider';
+  }
+
+  @override
+  String emoteTypeGeneric(String provider) {
+    return 'Емоут $provider';
+  }
+
+  @override
+  String emotePreviewBy(String author) {
+    return 'Автор: $author';
+  }
 }

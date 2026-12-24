@@ -6,10 +6,12 @@ import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
 import '../../core/motion/smooth_scroll.dart';
+import '../../core/storage/app_storage.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/emote.dart';
 import 'echochat_text_field.dart';
+import 'emote_hover_preview.dart';
 
 /// Material 3 Emote Picker popover with tabs (Favorites, Channel, Personal,
 /// 7TV, BTTV, FFZ, Twitch), instant search, and right-click/star favorites.
@@ -25,6 +27,9 @@ class EmotePicker extends StatefulWidget {
     required this.onSelectEmote,
     required this.onToggleFavorite,
     required this.onClose,
+    this.emoteHoverPreview = true,
+    this.emotePreviewSize = EmotePreviewSize.medium,
+    this.emotePreviewDelay = EmotePreviewDelay.short,
   });
 
   final List<ChatEmote> channelEmotes;
@@ -36,6 +41,9 @@ class EmotePicker extends StatefulWidget {
   final ValueChanged<ChatEmote> onSelectEmote;
   final ValueChanged<String> onToggleFavorite;
   final VoidCallback onClose;
+  final bool emoteHoverPreview;
+  final EmotePreviewSize emotePreviewSize;
+  final EmotePreviewDelay emotePreviewDelay;
 
   @override
   State<EmotePicker> createState() => _EmotePickerState();
@@ -47,6 +55,9 @@ class _EmotePickerState extends State<EmotePicker> {
   final TextEditingController _searchCtrl = TextEditingController();
   final SmoothScrollController _chipScrollCtrl = SmoothScrollController();
   final SmoothScrollController _gridScrollCtrl = SmoothScrollController();
+  final GlobalKey _gridHitTestKey = GlobalKey();
+  final EmoteHoverPreviewController _hoverPreview =
+      EmoteHoverPreviewController();
   final Map<_PickerTab, GlobalKey> _chipKeys = <_PickerTab, GlobalKey>{
     for (final tab in _PickerTab.values) tab: GlobalKey(),
   };
@@ -60,17 +71,33 @@ class _EmotePickerState extends State<EmotePicker> {
   void initState() {
     super.initState();
     _chipScrollCtrl.addListener(_updateChipScrollHints);
+    _gridScrollCtrl.addListener(_onGridScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _updateChipScrollHints();
     });
   }
 
+  void _onGridScroll() {
+    _hoverPreview.hide(immediate: true);
+  }
+
+  @override
+  void didUpdateWidget(EmotePicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.emoteHoverPreview && oldWidget.emoteHoverPreview) {
+      _hoverPreview.hide(immediate: true);
+    }
+  }
+
   @override
   void dispose() {
+    _hoverPreview.dispose();
     _chipScrollCtrl
       ..removeListener(_updateChipScrollHints)
       ..dispose();
-    _gridScrollCtrl.dispose();
+    _gridScrollCtrl
+      ..removeListener(_onGridScroll)
+      ..dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -400,64 +427,109 @@ class _EmotePickerState extends State<EmotePicker> {
                         ),
                       ),
                     )
-                  : GridView.builder(
-                      controller: _gridScrollCtrl,
-                      padding: const EdgeInsets.all(8),
-                      gridDelegate:
-                          const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 54,
-                            mainAxisSpacing: 6,
-                            crossAxisSpacing: 6,
-                          ),
-                      itemCount: items.length,
-                      itemBuilder: (context, index) {
-                        final emote = items[index];
-                        final isFav = widget.favorites.contains(emote.code);
-                        return MouseRegion(
-                          onEnter: (_) => setState(() => _hovered = emote),
-                          child: GestureDetector(
-                            onSecondaryTap: () =>
-                                widget.onToggleFavorite(emote.code),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(10),
-                              onTap: () => widget.onSelectEmote(emote),
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: <Widget>[
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      color: scheme.surfaceContainerHighest
-                                          .withValues(alpha: 0.45),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    alignment: Alignment.center,
-                                    padding: const EdgeInsets.all(4),
-                                    child: CachedEmoteWidget(
-                                      url: emote.url,
-                                      cacheKey: emote.cacheKey,
-                                      fallbackCode: emote.code,
-                                      cache: widget.emoteCache,
-                                      clock: widget.emoteClock,
-                                      height: 32,
-                                      aspectRatio: emote.aspectRatio,
-                                    ),
-                                  ),
-                                  if (isFav)
-                                    Positioned(
-                                      top: 2,
-                                      right: 2,
-                                      child: Icon(
-                                        FluentIcons.star_20_filled,
-                                        size: 12,
-                                        color: scheme.primary,
-                                      ),
-                                    ),
-                                ],
+                  : MouseRegion(
+                      onExit: (_) => _hoverPreview.hide(),
+                      child: Listener(
+                        key: _gridHitTestKey,
+                        behavior: HitTestBehavior.translucent,
+                        onPointerHover: (event) {
+                          final box =
+                              _gridHitTestKey.currentContext?.findRenderObject()
+                                  as RenderBox?;
+                          final target = box == null
+                              ? null
+                              : resolveEmoteHoverTarget(box, event.position);
+                          final hoveredEmote = target is EmoteHoverItem
+                              ? target.emote
+                              : null;
+                          if (hoveredEmote != null &&
+                              hoveredEmote.code != _hovered?.code) {
+                            setState(() => _hovered = hoveredEmote);
+                          }
+                          if (!widget.emoteHoverPreview) {
+                            _hoverPreview.hide();
+                            return;
+                          }
+                          _hoverPreview.handleHover(
+                            context: context,
+                            globalPosition: event.position,
+                            target: target,
+                            emoteCache: widget.emoteCache,
+                            emoteClock: widget.emoteClock,
+                            enabled: widget.emoteHoverPreview,
+                            size: widget.emotePreviewSize,
+                            delay: widget.emotePreviewDelay,
+                          );
+                        },
+                        onPointerDown: (_) =>
+                            _hoverPreview.hide(immediate: true),
+                        child: GridView.builder(
+                          controller: _gridScrollCtrl,
+                          padding: const EdgeInsets.all(8),
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 54,
+                                mainAxisSpacing: 6,
+                                crossAxisSpacing: 6,
                               ),
-                            ),
-                          ),
-                        );
-                      },
+                          itemCount: items.length,
+                          itemBuilder: (context, index) {
+                            final emote = items[index];
+                            final isFav = widget.favorites.contains(emote.code);
+                            return GestureDetector(
+                              onSecondaryTap: () =>
+                                  widget.onToggleFavorite(emote.code),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () {
+                                  _hoverPreview.hide(immediate: true);
+                                  widget.onSelectEmote(emote);
+                                },
+                                child: MetaData(
+                                  metaData: emote,
+                                  behavior: HitTestBehavior.translucent,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: <Widget>[
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: scheme.surfaceContainerHighest
+                                              .withValues(alpha: 0.45),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                        alignment: Alignment.center,
+                                        padding: const EdgeInsets.all(4),
+                                        child: CachedEmoteWidget(
+                                          url: emote.url,
+                                          cacheKey: emote.cacheKey,
+                                          fallbackCode: emote.code,
+                                          cache: widget.emoteCache,
+                                          clock: widget.emoteClock,
+                                          height: 32,
+                                          aspectRatio: emote.aspectRatio,
+                                          hoverData: emote,
+                                        ),
+                                      ),
+                                      if (isFav)
+                                        Positioned(
+                                          top: 2,
+                                          right: 2,
+                                          child: Icon(
+                                            FluentIcons.star_20_filled,
+                                            size: 12,
+                                            color: scheme.primary,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
                     ),
             ),
             // Hover preview footer

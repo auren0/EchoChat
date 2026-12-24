@@ -86,15 +86,24 @@ class MessageTokenizer {
       if (occ != null && occ.end < runes.length && occ.end >= occ.start) {
         flushChunk();
         final code = String.fromCharCodes(runes.sublist(occ.start, occ.end + 1));
-        final emote = ChatEmote(
-          id: occ.id,
-          code: code,
-          url:
-              'https://static-cdn.jtvnw.net/emoticons/v2/${occ.id}/default/dark/${EmoteRegistry.twitchScaleSuffix}',
-          provider: EmoteProvider.twitch,
-          scope: EmoteScope.global,
-          animated: true, // Twitch v2 /default/ serves animated GIF when available
-        );
+        final known = resolveEmote(code);
+        final emote =
+            (known != null &&
+                known.provider == EmoteProvider.twitch &&
+                known.id == occ.id)
+            ? known
+            : ChatEmote(
+                id: occ.id,
+                code: code,
+                url:
+                    'https://static-cdn.jtvnw.net/emoticons/v2/${occ.id}/default/dark/${EmoteRegistry.twitchScaleSuffix}',
+                previewUrl:
+                    'https://static-cdn.jtvnw.net/emoticons/v2/${occ.id}/default/dark/3.0',
+                provider: EmoteProvider.twitch,
+                scope: EmoteScope.global,
+                hasExplicitScope: false,
+                animated: true, // Twitch v2 /default/ serves animated GIF when available
+              );
         segments.add(EmoteSegment(emote: emote));
         rIdx = occ.end + 1;
       } else {
@@ -173,15 +182,22 @@ class MessageTokenizer {
             }
             final id = m.group(1)!;
             final name = m.group(2)!;
+            final known = resolveEmote(name);
             out.add(
               EmoteSegment(
-                emote: ChatEmote(
-                  id: id,
-                  code: name,
-                  url: 'https://files.kick.com/emotes/$id/fullsize',
-                  provider: EmoteProvider.kick,
-                  animated: true,
-                ),
+                emote:
+                    (known != null &&
+                        known.provider == EmoteProvider.kick &&
+                        known.id == id)
+                    ? known
+                    : ChatEmote(
+                        id: id,
+                        code: name,
+                        url: 'https://files.kick.com/emotes/$id/fullsize',
+                        provider: EmoteProvider.kick,
+                        hasExplicitScope: false,
+                        animated: true,
+                      ),
               ),
             );
             lastEnd = m.end;

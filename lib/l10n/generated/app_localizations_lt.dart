@@ -921,4 +921,60 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get smoothScrollingVerySmooth => 'Labai sklandus';
+
+  @override
+  String get emoteHoverPreviewLabel => 'Jaustuko peržiūra užvedus';
+
+  @override
+  String get emoteHoverPreviewDesc =>
+      'Rodyti iškylančią kortelę užvedus žymeklį ant jaustukų pokalbyje ir pasirinkimo lange';
+
+  @override
+  String get emotePreviewSizeLabel => 'Peržiūros dydis';
+
+  @override
+  String get emotePreviewSizeSmall => 'Mažas';
+
+  @override
+  String get emotePreviewSizeMedium => 'Vidutinis';
+
+  @override
+  String get emotePreviewSizeLarge => 'Didelis';
+
+  @override
+  String get emotePreviewDelayLabel => 'Peržiūros delsa';
+
+  @override
+  String get emotePreviewDelayInstant => 'Iškart';
+
+  @override
+  String get emotePreviewDelayShort => 'Trumpa';
+
+  @override
+  String get emotePreviewDelayNormal => 'Įprasta';
+
+  @override
+  String emoteTypeChannel(String provider) {
+    return 'Kanalo $provider jaustukas';
+  }
+
+  @override
+  String emoteTypeGlobal(String provider) {
+    return 'Visuotinis $provider jaustukas';
+  }
+
+  @override
+  String emoteTypePersonal(String provider) {
+    return 'Asmeninis $provider jaustukas';
+  }
+
+  @override
+  String emoteTypeGeneric(String provider) {
+    return '$provider jaustukas';
+  }
+
+  @override
+  String emotePreviewBy(String author) {
+    return 'Autorius: $author';
+  }
 }

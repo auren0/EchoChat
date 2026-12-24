@@ -573,6 +573,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                                 settings.deletedMessageMode,
                                             clearedChatMessageMode:
                                                 settings.clearedChatMessageMode,
+                                            emoteHoverPreview:
+                                                settings.emoteHoverPreview,
+                                            emotePreviewSize:
+                                                settings.emotePreviewSize,
+                                            emotePreviewDelay:
+                                                settings.emotePreviewDelay,
                                             searchQuery: _showSearch
                                                 ? _searchCtrl.text
                                                 : null,
@@ -728,6 +734,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                                 .toSet(),
                                             emoteCache: emoteCache,
                                             emoteClock: emoteClock,
+                                            emoteHoverPreview:
+                                                settings.emoteHoverPreview,
+                                            emotePreviewSize:
+                                                settings.emotePreviewSize,
+                                            emotePreviewDelay:
+                                                settings.emotePreviewDelay,
                                             onSelectEmote: _insertEmote,
                                             onToggleFavorite: (code) => ref
                                                 .read(settingsProvider.notifier)

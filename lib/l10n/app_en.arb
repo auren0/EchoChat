@@ -403,5 +403,55 @@
   "smoothScrollingDesc": "Interpolate mouse-wheel, keyboard, and auto-scroll motion. Touchpad scrolling and scrollbar dragging stay direct.",
   "smoothScrollingOff": "Off",
   "smoothScrollingSmooth": "Smooth",
-  "smoothScrollingVerySmooth": "Very smooth"
+  "smoothScrollingVerySmooth": "Very smooth",
+  "emoteHoverPreviewLabel": "Emote preview on hover",
+  "emoteHoverPreviewDesc": "Show a floating preview card when hovering emotes in chat and the emote picker",
+  "emotePreviewSizeLabel": "Preview size",
+  "emotePreviewSizeSmall": "Small",
+  "emotePreviewSizeMedium": "Medium",
+  "emotePreviewSizeLarge": "Large",
+  "emotePreviewDelayLabel": "Preview delay",
+  "emotePreviewDelayInstant": "Instant",
+  "emotePreviewDelayShort": "Short",
+  "emotePreviewDelayNormal": "Normal",
+  "emoteTypeChannel": "Channel {provider} Emote",
+  "@emoteTypeChannel": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "emoteTypeGlobal": "Global {provider} Emote",
+  "@emoteTypeGlobal": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "emoteTypePersonal": "Personal {provider} Emote",
+  "@emoteTypePersonal": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "emoteTypeGeneric": "{provider} Emote",
+  "@emoteTypeGeneric": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "emotePreviewBy": "By: {author}",
+  "@emotePreviewBy": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      }
+    }
+  }
 }

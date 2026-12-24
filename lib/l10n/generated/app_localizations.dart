@@ -1736,6 +1736,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Very smooth'**
   String get smoothScrollingVerySmooth;
+
+  /// No description provided for @emoteHoverPreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Emote preview on hover'**
+  String get emoteHoverPreviewLabel;
+
+  /// No description provided for @emoteHoverPreviewDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a floating preview card when hovering emotes in chat and the emote picker'**
+  String get emoteHoverPreviewDesc;
+
+  /// No description provided for @emotePreviewSizeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview size'**
+  String get emotePreviewSizeLabel;
+
+  /// No description provided for @emotePreviewSizeSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get emotePreviewSizeSmall;
+
+  /// No description provided for @emotePreviewSizeMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get emotePreviewSizeMedium;
+
+  /// No description provided for @emotePreviewSizeLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get emotePreviewSizeLarge;
+
+  /// No description provided for @emotePreviewDelayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview delay'**
+  String get emotePreviewDelayLabel;
+
+  /// No description provided for @emotePreviewDelayInstant.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant'**
+  String get emotePreviewDelayInstant;
+
+  /// No description provided for @emotePreviewDelayShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Short'**
+  String get emotePreviewDelayShort;
+
+  /// No description provided for @emotePreviewDelayNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get emotePreviewDelayNormal;
+
+  /// No description provided for @emoteTypeChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel {provider} Emote'**
+  String emoteTypeChannel(String provider);
+
+  /// No description provided for @emoteTypeGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Global {provider} Emote'**
+  String emoteTypeGlobal(String provider);
+
+  /// No description provided for @emoteTypePersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal {provider} Emote'**
+  String emoteTypePersonal(String provider);
+
+  /// No description provided for @emoteTypeGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'{provider} Emote'**
+  String emoteTypeGeneric(String provider);
+
+  /// No description provided for @emotePreviewBy.
+  ///
+  /// In en, this message translates to:
+  /// **'By: {author}'**
+  String emotePreviewBy(String author);
 }
 
 class _AppLocalizationsDelegate

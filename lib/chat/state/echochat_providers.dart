@@ -250,6 +250,15 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setCloseEmotePickerOnOutsideClick(bool v) =>
       _update(state.copyWith(closeEmotePickerOnOutsideClick: v));
 
+  void setEmoteHoverPreview(bool v) =>
+      _update(state.copyWith(emoteHoverPreview: v));
+
+  void setEmotePreviewSize(EmotePreviewSize size) =>
+      _update(state.copyWith(emotePreviewSize: size));
+
+  void setEmotePreviewDelay(EmotePreviewDelay delay) =>
+      _update(state.copyWith(emotePreviewDelay: delay));
+
   void setShowModButtons(bool v) => _update(state.copyWith(showModButtons: v));
 
   void setDeletedMessageMode(DeletedMessageMode mode) =>

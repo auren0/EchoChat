@@ -272,5 +272,20 @@
   "smoothScrollingDesc": "Сглаживает прокрутку колесом мыши, клавишами и автопрокрутку. Тачпад и перетаскивание ползунка остаются прямыми.",
   "smoothScrollingOff": "Выкл",
   "smoothScrollingSmooth": "Плавная",
-  "smoothScrollingVerySmooth": "Очень плавная"
+  "smoothScrollingVerySmooth": "Очень плавная",
+  "emoteHoverPreviewLabel": "Предпросмотр эмоутов при наведении",
+  "emoteHoverPreviewDesc": "Показывать всплывающую карточку при наведении на эмоуты в чате и окне выбора",
+  "emotePreviewSizeLabel": "Размер предпросмотра",
+  "emotePreviewSizeSmall": "Маленький",
+  "emotePreviewSizeMedium": "Средний",
+  "emotePreviewSizeLarge": "Большой",
+  "emotePreviewDelayLabel": "Задержка предпросмотра",
+  "emotePreviewDelayInstant": "Мгновенно",
+  "emotePreviewDelayShort": "Короткая",
+  "emotePreviewDelayNormal": "Обычная",
+  "emoteTypeChannel": "Эмоут канала {provider}",
+  "emoteTypeGlobal": "Глобальный эмоут {provider}",
+  "emoteTypePersonal": "Личный эмоут {provider}",
+  "emoteTypeGeneric": "Эмоут {provider}",
+  "emotePreviewBy": "Автор: {author}"
 }

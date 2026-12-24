@@ -913,4 +913,60 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get smoothScrollingVerySmooth => 'Очень плавная';
+
+  @override
+  String get emoteHoverPreviewLabel => 'Предпросмотр эмоутов при наведении';
+
+  @override
+  String get emoteHoverPreviewDesc =>
+      'Показывать всплывающую карточку при наведении на эмоуты в чате и окне выбора';
+
+  @override
+  String get emotePreviewSizeLabel => 'Размер предпросмотра';
+
+  @override
+  String get emotePreviewSizeSmall => 'Маленький';
+
+  @override
+  String get emotePreviewSizeMedium => 'Средний';
+
+  @override
+  String get emotePreviewSizeLarge => 'Большой';
+
+  @override
+  String get emotePreviewDelayLabel => 'Задержка предпросмотра';
+
+  @override
+  String get emotePreviewDelayInstant => 'Мгновенно';
+
+  @override
+  String get emotePreviewDelayShort => 'Короткая';
+
+  @override
+  String get emotePreviewDelayNormal => 'Обычная';
+
+  @override
+  String emoteTypeChannel(String provider) {
+    return 'Эмоут канала $provider';
+  }
+
+  @override
+  String emoteTypeGlobal(String provider) {
+    return 'Глобальный эмоут $provider';
+  }
+
+  @override
+  String emoteTypePersonal(String provider) {
+    return 'Личный эмоут $provider';
+  }
+
+  @override
+  String emoteTypeGeneric(String provider) {
+    return 'Эмоут $provider';
+  }
+
+  @override
+  String emotePreviewBy(String author) {
+    return 'Автор: $author';
+  }
 }

@@ -19,6 +19,7 @@ import '../screens/home_screen.dart';
 import '../state/echochat_providers.dart';
 import '../state/message_buffer.dart';
 import '../widgets/chat_view.dart';
+import '../widgets/emote_hover_preview.dart';
 import 'synthetic_gif.dart';
 
 /// Phase 0 spike benchmark:
@@ -30,10 +31,12 @@ class SpikeBenchmarkScreen extends StatefulWidget {
     super.key,
     this.autoStartStream = true,
     this.profileBenchOutputPath,
+    this.hoverActive = false,
   });
 
   final bool autoStartStream;
   final String? profileBenchOutputPath;
+  final bool hoverActive;
 
   @override
   State<SpikeBenchmarkScreen> createState() => _SpikeBenchmarkScreenState();
@@ -44,6 +47,8 @@ class _SpikeBenchmarkScreenState extends State<SpikeBenchmarkScreen> {
   final EmoteCache _cache = EmoteCache();
   final MessageBuffer _buffer = MessageBuffer();
   final List<ChatEmote> _emotes = <ChatEmote>[];
+  final EmoteHoverPreviewController _benchHoverPreview =
+      EmoteHoverPreviewController();
 
   Timer? _streamTimer;
   Timer? _hudTimer;
@@ -174,6 +179,22 @@ class _SpikeBenchmarkScreenState extends State<SpikeBenchmarkScreen> {
     if (!mounted) return;
     setState(() => _ready = true);
 
+    if (widget.hoverActive && _emotes.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _emotes.isEmpty) return;
+        _benchHoverPreview.handleHover(
+          context: context,
+          globalPosition: const Offset(420, 360),
+          target: EmoteHoverItem(_emotes.first),
+          emoteCache: _cache,
+          emoteClock: _clock,
+          enabled: true,
+          size: EmotePreviewSize.medium,
+          delay: EmotePreviewDelay.instant,
+        );
+      });
+    }
+
     if (widget.autoStartStream) {
       _toggleStream(true);
     }
@@ -262,6 +283,7 @@ class _SpikeBenchmarkScreenState extends State<SpikeBenchmarkScreen> {
 
   @override
   void dispose() {
+    _benchHoverPreview.dispose();
     SchedulerBinding.instance.removeTimingsCallback(_onTimings);
     _streamTimer?.cancel();
     _hudTimer?.cancel();
@@ -323,6 +345,9 @@ class _SpikeBenchmarkScreenState extends State<SpikeBenchmarkScreen> {
                     buffer: _buffer,
                     emoteCache: _cache,
                     emoteClock: _clock,
+                    pauseMode: widget.hoverActive
+                        ? ChatPauseMode.onlyWhenScrolledUp
+                        : ChatPauseMode.onHover,
                   )
                 : const Center(child: CircularProgressIndicator()),
           ),

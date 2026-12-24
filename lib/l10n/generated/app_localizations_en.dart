@@ -910,4 +910,60 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smoothScrollingVerySmooth => 'Very smooth';
+
+  @override
+  String get emoteHoverPreviewLabel => 'Emote preview on hover';
+
+  @override
+  String get emoteHoverPreviewDesc =>
+      'Show a floating preview card when hovering emotes in chat and the emote picker';
+
+  @override
+  String get emotePreviewSizeLabel => 'Preview size';
+
+  @override
+  String get emotePreviewSizeSmall => 'Small';
+
+  @override
+  String get emotePreviewSizeMedium => 'Medium';
+
+  @override
+  String get emotePreviewSizeLarge => 'Large';
+
+  @override
+  String get emotePreviewDelayLabel => 'Preview delay';
+
+  @override
+  String get emotePreviewDelayInstant => 'Instant';
+
+  @override
+  String get emotePreviewDelayShort => 'Short';
+
+  @override
+  String get emotePreviewDelayNormal => 'Normal';
+
+  @override
+  String emoteTypeChannel(String provider) {
+    return 'Channel $provider Emote';
+  }
+
+  @override
+  String emoteTypeGlobal(String provider) {
+    return 'Global $provider Emote';
+  }
+
+  @override
+  String emoteTypePersonal(String provider) {
+    return 'Personal $provider Emote';
+  }
+
+  @override
+  String emoteTypeGeneric(String provider) {
+    return '$provider Emote';
+  }
+
+  @override
+  String emotePreviewBy(String author) {
+    return 'By: $author';
+  }
 }

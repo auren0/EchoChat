@@ -229,6 +229,7 @@ class _RenderSelectableEmote extends RenderProxyBox
     if (_startHandle == startHandle && _endHandle == endHandle) return;
     _startHandle = startHandle;
     _endHandle = endHandle;
+    if (!attached) return;
     markNeedsCompositingBitsUpdate();
     markNeedsPaint();
   }

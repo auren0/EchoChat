@@ -164,6 +164,7 @@ class KickChatService {
                   url: 'https://files.kick.com/emotes/$eId/fullsize',
                   provider: EmoteProvider.kick,
                   animated: true,
+                  author: slug,
                 ),
               );
             }

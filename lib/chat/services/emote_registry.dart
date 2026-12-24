@@ -343,9 +343,18 @@ class EmoteRegistry extends ChangeNotifier {
             ? (v['image_url_2x'] ?? v['image_url_1x'])?.toString() ?? ''
             : (v['image_url_1x'] ?? v['image_url_2x'])?.toString() ?? '';
         final title = v['title']?.toString() ?? setId;
+        final rawDesc = v['description']?.toString().trim();
+        final description = (rawDesc != null && rawDesc.isNotEmpty && rawDesc != title)
+            ? rawDesc
+            : null;
         if (vId != null && url.isNotEmpty) {
           final key = '$setId/$vId';
-          target[key] = ChatBadge(key: key, title: title, url: url);
+          target[key] = ChatBadge(
+            key: key,
+            title: title,
+            url: url,
+            description: description,
+          );
         }
       }
     }
@@ -383,6 +392,8 @@ class EmoteRegistry extends ChangeNotifier {
             code: name,
             url:
                 'https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/$twitchScaleSuffix',
+            previewUrl:
+                'https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/3.0',
             provider: EmoteProvider.twitch,
             scope: EmoteScope.global,
             animated: formats.contains('animated'),
@@ -414,6 +425,8 @@ class EmoteRegistry extends ChangeNotifier {
             code: name,
             url:
                 'https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/$twitchScaleSuffix',
+            previewUrl:
+                'https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/3.0',
             provider: EmoteProvider.twitch,
             scope: EmoteScope.personal,
             animated: formats.contains('animated'),
@@ -446,6 +459,8 @@ class EmoteRegistry extends ChangeNotifier {
           code: entry.key,
           url:
               'https://static-cdn.jtvnw.net/emoticons/v2/${entry.value}/default/dark/$twitchScaleSuffix',
+          previewUrl:
+              'https://static-cdn.jtvnw.net/emoticons/v2/${entry.value}/default/dark/3.0',
           provider: EmoteProvider.twitch,
           scope: EmoteScope.global,
         ),
@@ -576,16 +591,45 @@ class EmoteRegistry extends ChangeNotifier {
       aspectRatio = fw / fh;
     }
 
+    const previewOrder = <String>[
+      '4x.webp',
+      '4x.gif',
+      '4x.png',
+      '3x.webp',
+      '3x.gif',
+      '3x.png',
+      '2x.webp',
+      '2x.gif',
+      '2x.png',
+      '1x.webp',
+      '1x.gif',
+      '1x.png',
+    ];
+    var previewFileName = fileName;
+    for (final candidate in previewOrder) {
+      if (filesByName.containsKey(candidate)) {
+        previewFileName = candidate;
+        break;
+      }
+    }
+
     final base = hostUrl != null && hostUrl.isNotEmpty
         ? (hostUrl.startsWith('//') ? 'https:$hostUrl' : hostUrl)
         : 'https://cdn.7tv.app/emote/$id';
-    final author =
-        (data?['owner'] as Map<String, dynamic>?)?['username']?.toString();
+    final owner = data?['owner'] as Map<String, dynamic>?;
+    final ownerDisplay = owner?['display_name']?.toString().trim();
+    final ownerUsername = owner?['username']?.toString().trim();
+    final author = (ownerDisplay != null && ownerDisplay.isNotEmpty)
+        ? ownerDisplay
+        : (ownerUsername != null && ownerUsername.isNotEmpty
+              ? ownerUsername
+              : null);
 
     return ChatEmote(
       id: id,
       code: name,
       url: '$base/$fileName',
+      previewUrl: '$base/$previewFileName',
       provider: EmoteProvider.sevenTv,
       scope: scope,
       animated: animated,
@@ -964,14 +1008,22 @@ class EmoteRegistry extends ChangeNotifier {
     if (id == null || code == null || code.isEmpty) return null;
     final animated = (raw['animated'] as bool?) ??
         (raw['imageType']?.toString() == 'gif');
+    final user = raw['user'] as Map<String, dynamic>?;
+    final userDisplay = user?['displayName']?.toString().trim();
+    final userName = user?['name']?.toString().trim();
+    final author = (userDisplay != null && userDisplay.isNotEmpty)
+        ? userDisplay
+        : (userName != null && userName.isNotEmpty ? userName : null);
     return ChatEmote(
       id: id,
       code: code,
       url: 'https://cdn.betterttv.net/emote/$id/$bttvScaleSuffix.webp',
+      previewUrl: 'https://cdn.betterttv.net/emote/$id/3x.webp',
       provider: EmoteProvider.bttv,
       scope: scope,
       animated: animated,
       zeroWidth: _bttvZeroWidthCodes.contains(code),
+      author: author,
     );
   }
 
@@ -1037,6 +1089,8 @@ class EmoteRegistry extends ChangeNotifier {
           : (urls?['1'] ?? urls?['2'] ?? urls?['4'])?.toString() ?? '';
       if (url.isEmpty) continue;
       if (url.startsWith('//')) url = 'https:$url';
+      var previewUrl = (urls?['4'] ?? urls?['2'] ?? urls?['1'])?.toString() ?? url;
+      if (previewUrl.startsWith('//')) previewUrl = 'https:$previewUrl';
 
       double? aspectRatio;
       final fw = (item['width'] as num?)?.toDouble();
@@ -1044,6 +1098,13 @@ class EmoteRegistry extends ChangeNotifier {
       if (fw != null && fh != null && fw > 0 && fh > 0) {
         aspectRatio = fw / fh;
       }
+
+      final owner = item['owner'] as Map<String, dynamic>?;
+      final ownerDisplay = owner?['display_name']?.toString().trim();
+      final ownerName = owner?['name']?.toString().trim();
+      final author = (ownerDisplay != null && ownerDisplay.isNotEmpty)
+          ? ownerDisplay
+          : (ownerName != null && ownerName.isNotEmpty ? ownerName : null);
 
       final isModifier = (item['modifier'] as bool?) ?? false;
       final modFlags = (item['modifier_flags'] as num?)?.toInt() ?? 0;
@@ -1053,12 +1114,14 @@ class EmoteRegistry extends ChangeNotifier {
         id: id,
         code: name,
         url: url,
+        previewUrl: previewUrl,
         provider: EmoteProvider.ffz,
         scope: scope,
         animated: animatedMap != null,
         zeroWidth: isModifier && !effects.hasAny,
         effects: effects,
         aspectRatio: aspectRatio,
+        author: author,
       );
     }
   }

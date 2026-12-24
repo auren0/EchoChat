@@ -17,6 +17,7 @@ void main(List<String> args) {
   }
   final isSpike = args.contains('--spike') || profileBenchOut != null;
   final openChatterPanel = args.contains('--chatter-panel-open');
+  final hoverActive = args.contains('--hover-active');
   runApp(
     ProviderScope(
       child: EchoChatApp(
@@ -26,7 +27,10 @@ void main(List<String> args) {
                 openChatterPanel: openChatterPanel,
               )
             : isSpike
-            ? SpikeBenchmarkScreen(profileBenchOutputPath: profileBenchOut)
+            ? SpikeBenchmarkScreen(
+                profileBenchOutputPath: profileBenchOut,
+                hoverActive: hoverActive,
+              )
             : null,
       ),
     ),

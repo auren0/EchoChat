@@ -272,5 +272,20 @@
   "smoothScrollingDesc": "Sušvelnina pelės ratuko, klaviatūros ir automatinį slinkimą. Jutiklinis kilimėlis ir slankjuostės tempimas išlieka tiesioginiai.",
   "smoothScrollingOff": "Išjungta",
   "smoothScrollingSmooth": "Sklandus",
-  "smoothScrollingVerySmooth": "Labai sklandus"
+  "smoothScrollingVerySmooth": "Labai sklandus",
+  "emoteHoverPreviewLabel": "Jaustuko peržiūra užvedus",
+  "emoteHoverPreviewDesc": "Rodyti iškylančią kortelę užvedus žymeklį ant jaustukų pokalbyje ir pasirinkimo lange",
+  "emotePreviewSizeLabel": "Peržiūros dydis",
+  "emotePreviewSizeSmall": "Mažas",
+  "emotePreviewSizeMedium": "Vidutinis",
+  "emotePreviewSizeLarge": "Didelis",
+  "emotePreviewDelayLabel": "Peržiūros delsa",
+  "emotePreviewDelayInstant": "Iškart",
+  "emotePreviewDelayShort": "Trumpa",
+  "emotePreviewDelayNormal": "Įprasta",
+  "emoteTypeChannel": "Kanalo {provider} jaustukas",
+  "emoteTypeGlobal": "Visuotinis {provider} jaustukas",
+  "emoteTypePersonal": "Asmeninis {provider} jaustukas",
+  "emoteTypeGeneric": "{provider} jaustukas",
+  "emotePreviewBy": "Autorius: {author}"
 }

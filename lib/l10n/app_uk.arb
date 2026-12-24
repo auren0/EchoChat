@@ -272,5 +272,20 @@
   "smoothScrollingDesc": "Згладжує прокрутку колесом миші, клавішами та автопрокрутку. Тачпад і перетягування повзунка залишаються прямими.",
   "smoothScrollingOff": "Вимк",
   "smoothScrollingSmooth": "Плавна",
-  "smoothScrollingVerySmooth": "Дуже плавна"
+  "smoothScrollingVerySmooth": "Дуже плавна",
+  "emoteHoverPreviewLabel": "Попередній перегляд емоутів при наведенні",
+  "emoteHoverPreviewDesc": "Показувати спливаючу картку при наведенні на емоути в чаті та вікні вибору",
+  "emotePreviewSizeLabel": "Розмір перегляду",
+  "emotePreviewSizeSmall": "Малий",
+  "emotePreviewSizeMedium": "Середній",
+  "emotePreviewSizeLarge": "Великий",
+  "emotePreviewDelayLabel": "Затримка перегляду",
+  "emotePreviewDelayInstant": "Миттєво",
+  "emotePreviewDelayShort": "Коротка",
+  "emotePreviewDelayNormal": "Звичайна",
+  "emoteTypeChannel": "Емоут каналу {provider}",
+  "emoteTypeGlobal": "Глобальний емоут {provider}",
+  "emoteTypePersonal": "Особистий емоут {provider}",
+  "emoteTypeGeneric": "Емоут {provider}",
+  "emotePreviewBy": "Автор: {author}"
 }

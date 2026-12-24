@@ -242,7 +242,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       selectedIcon: FluentIcons.chat_20_filled,
       title: l10n.sectionChat,
       keywords:
-          'timestamps rows shading hover badges limit deleted reply threads mention sound emote picker outside smooth scroll wheel momentum inertia',
+          'timestamps rows shading hover badges limit deleted reply threads mention sound emote picker outside smooth scroll wheel momentum inertia preview tooltip delay size',
     ),
     _NavPageSpec(
       page: SettingsPage.moderation,
@@ -1144,6 +1144,95 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
           subtitle: l10n.closeEmotePickerOutsideDesc,
           value: settings.closeEmotePickerOnOutsideClick,
           onChanged: notifier.setCloseEmotePickerOnOutsideClick,
+        ),
+        _sectionDivider(scheme),
+        _SettingsSwitchTile(
+          icon: FluentIcons.image_20_regular,
+          title: l10n.emoteHoverPreviewLabel,
+          subtitle: l10n.emoteHoverPreviewDesc,
+          value: settings.emoteHoverPreview,
+          onChanged: notifier.setEmoteHoverPreview,
+        ),
+        const SizedBox(height: 10),
+        _SettingRowLabel(
+          icon: FluentIcons.resize_image_20_regular,
+          label: l10n.emotePreviewSizeLabel,
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            ChoiceChip(
+              avatar: const Icon(FluentIcons.resize_small_20_regular, size: 16),
+              showCheckmark: false,
+              label: Text(l10n.emotePreviewSizeSmall),
+              selected: settings.emotePreviewSize == EmotePreviewSize.small,
+              onSelected: settings.emoteHoverPreview
+                  ? (_) => notifier.setEmotePreviewSize(EmotePreviewSize.small)
+                  : null,
+            ),
+            ChoiceChip(
+              avatar: const Icon(FluentIcons.image_20_regular, size: 16),
+              showCheckmark: false,
+              label: Text(l10n.emotePreviewSizeMedium),
+              selected: settings.emotePreviewSize == EmotePreviewSize.medium,
+              onSelected: settings.emoteHoverPreview
+                  ? (_) => notifier.setEmotePreviewSize(EmotePreviewSize.medium)
+                  : null,
+            ),
+            ChoiceChip(
+              avatar: const Icon(FluentIcons.resize_large_20_regular, size: 16),
+              showCheckmark: false,
+              label: Text(l10n.emotePreviewSizeLarge),
+              selected: settings.emotePreviewSize == EmotePreviewSize.large,
+              onSelected: settings.emoteHoverPreview
+                  ? (_) => notifier.setEmotePreviewSize(EmotePreviewSize.large)
+                  : null,
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        _SettingRowLabel(
+          icon: FluentIcons.timer_20_regular,
+          label: l10n.emotePreviewDelayLabel,
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            ChoiceChip(
+              avatar: const Icon(FluentIcons.flash_20_regular, size: 16),
+              showCheckmark: false,
+              label: Text(l10n.emotePreviewDelayInstant),
+              selected: settings.emotePreviewDelay == EmotePreviewDelay.instant,
+              onSelected: settings.emoteHoverPreview
+                  ? (_) =>
+                        notifier.setEmotePreviewDelay(EmotePreviewDelay.instant)
+                  : null,
+            ),
+            ChoiceChip(
+              avatar: const Icon(FluentIcons.clock_20_regular, size: 16),
+              showCheckmark: false,
+              label: Text(l10n.emotePreviewDelayShort),
+              selected: settings.emotePreviewDelay == EmotePreviewDelay.short,
+              onSelected: settings.emoteHoverPreview
+                  ? (_) =>
+                        notifier.setEmotePreviewDelay(EmotePreviewDelay.short)
+                  : null,
+            ),
+            ChoiceChip(
+              avatar: const Icon(FluentIcons.hourglass_20_regular, size: 16),
+              showCheckmark: false,
+              label: Text(l10n.emotePreviewDelayNormal),
+              selected: settings.emotePreviewDelay == EmotePreviewDelay.normal,
+              onSelected: settings.emoteHoverPreview
+                  ? (_) =>
+                        notifier.setEmotePreviewDelay(EmotePreviewDelay.normal)
+                  : null,
+            ),
+          ],
         ),
         _sectionDivider(scheme),
 

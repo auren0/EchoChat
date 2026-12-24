@@ -80,15 +80,19 @@ class AnimatedEmoteWidget extends LeafRenderObjectWidget {
     required this.emote,
     required this.clock,
     this.height = 28.0,
+    this.maxWidth = 140.0,
     this.overlays = const <DecodedEmote>[],
     this.effects = EmoteEffects.none,
+    this.hoverData,
   });
 
   final DecodedEmote emote;
   final SharedEmoteClock clock;
   final double height;
+  final double maxWidth;
   final List<DecodedEmote> overlays;
   final EmoteEffects effects;
+  final Object? hoverData;
 
   @override
   RenderAnimatedEmote createRenderObject(BuildContext context) {
@@ -96,8 +100,10 @@ class AnimatedEmoteWidget extends LeafRenderObjectWidget {
       emote: emote,
       clock: clock,
       emoteHeight: height,
+      maxWidth: maxWidth,
       overlays: overlays,
       effects: effects,
+      hoverData: hoverData,
     );
   }
 
@@ -110,8 +116,10 @@ class AnimatedEmoteWidget extends LeafRenderObjectWidget {
       ..emote = emote
       ..clock = clock
       ..emoteHeight = height
+      ..maxWidth = maxWidth
       ..overlays = overlays
-      ..effects = effects;
+      ..effects = effects
+      ..hoverData = hoverData;
   }
 }
 
@@ -120,15 +128,45 @@ class RenderAnimatedEmote extends RenderBox {
     required this._emote,
     required this._clock,
     required this._emoteHeight,
+    required this._maxWidth,
     required this._overlays,
     required this._effects,
+    this.hoverData,
   });
 
   DecodedEmote _emote;
   SharedEmoteClock _clock;
   double _emoteHeight;
+  double _maxWidth;
   List<DecodedEmote> _overlays;
   EmoteEffects _effects;
+  Object? hoverData;
+
+  set maxWidth(double value) {
+    if (_maxWidth == value) return;
+    _maxWidth = value;
+    markNeedsLayout();
+  }
+
+  /// Resolves the topmost zero-width overlay index covering [localPosition],
+  /// or `-1` if [localPosition] hits the base emote.
+  int resolveOverlayIndexAt(Offset localPosition) {
+    if (_overlays.isEmpty || !hasSize) return -1;
+    final center = (Offset.zero & size).center;
+    for (var i = _overlays.length - 1; i >= 0; i--) {
+      final overlay = _overlays[i];
+      if (overlay.isDisposed) continue;
+      final oAspect = overlay.aspectRatio.clamp(0.4, 4.0);
+      final oH = size.height;
+      final oW = math.min(size.width * 1.35, oH * oAspect);
+      final oRect = Rect.fromCenter(center: center, width: oW, height: oH);
+      if (oRect.contains(localPosition)) return i;
+    }
+    return -1;
+  }
+
+  @override
+  bool hitTestSelf(Offset position) => hoverData != null;
 
   bool _subscribed = false;
   bool _retained = false;
@@ -283,7 +321,7 @@ class RenderAnimatedEmote extends RenderBox {
   Size computeDryLayout(BoxConstraints constraints) {
     final aspect = _emote.aspectRatio.clamp(0.4, 4.5);
     final wideScale = _effects.wide ? 1.85 : 1.0;
-    final w = (_emoteHeight * aspect * wideScale).clamp(12.0, 140.0);
+    final w = (_emoteHeight * aspect * wideScale).clamp(12.0, _maxWidth);
     return constraints.constrain(Size(w, _emoteHeight));
   }
 
@@ -392,10 +430,12 @@ class CachedEmoteWidget extends StatefulWidget {
     required this.cache,
     required this.clock,
     this.height = 28.0,
+    this.maxWidth = 140.0,
     this.aspectRatio,
     this.overlaySpecs = const <({String key, String url})>[],
     this.effects = EmoteEffects.none,
     this.tooltip,
+    this.hoverData,
   });
 
   final String url;
@@ -404,10 +444,12 @@ class CachedEmoteWidget extends StatefulWidget {
   final EmoteCache cache;
   final SharedEmoteClock clock;
   final double height;
+  final double maxWidth;
   final double? aspectRatio;
   final List<({String key, String url})> overlaySpecs;
   final EmoteEffects effects;
   final String? tooltip;
+  final Object? hoverData;
 
   @override
   State<CachedEmoteWidget> createState() => _CachedEmoteWidgetState();
@@ -509,7 +551,7 @@ class _CachedEmoteWidgetState extends State<CachedEmoteWidget> {
         112.0,
       );
       if (_failed && widget.fallbackCode.isNotEmpty) {
-        return SizedBox(
+        Widget fallback = SizedBox(
           height: widget.height,
           child: Center(
             widthFactor: 1,
@@ -522,9 +564,17 @@ class _CachedEmoteWidgetState extends State<CachedEmoteWidget> {
             ),
           ),
         );
+        if (widget.hoverData != null) {
+          fallback = MetaData(
+            metaData: widget.hoverData,
+            behavior: HitTestBehavior.translucent,
+            child: fallback,
+          );
+        }
+        return fallback;
       }
       // Fixed-size soft placeholder prevents layout jumping while decoding.
-      return SizedBox(
+      Widget placeholder = SizedBox(
         width: reservedWidth,
         height: widget.height,
         child: Padding(
@@ -539,14 +589,24 @@ class _CachedEmoteWidgetState extends State<CachedEmoteWidget> {
           ),
         ),
       );
+      if (widget.hoverData != null) {
+        placeholder = MetaData(
+          metaData: widget.hoverData,
+          behavior: HitTestBehavior.translucent,
+          child: placeholder,
+        );
+      }
+      return placeholder;
     }
 
     final emoteWidget = AnimatedEmoteWidget(
       emote: primary,
       clock: widget.clock,
       height: widget.height,
+      maxWidth: widget.maxWidth,
       overlays: _overlays,
       effects: widget.effects,
+      hoverData: widget.hoverData,
     );
 
     if (widget.tooltip == null) return emoteWidget;

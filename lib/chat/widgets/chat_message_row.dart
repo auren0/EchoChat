@@ -243,6 +243,7 @@ class ChatMessageRow extends StatelessWidget {
                         emote: cachedBadge,
                         clock: emoteClock,
                         height: badgeHeight,
+                        hoverData: badge,
                       )
                     : CachedEmoteWidget(
                         url: badge.url,
@@ -251,6 +252,7 @@ class ChatMessageRow extends StatelessWidget {
                         cache: emoteCache,
                         clock: emoteClock,
                         height: badgeHeight,
+                        hoverData: badge,
                       ),
               ),
             ),
@@ -372,6 +374,7 @@ class ChatMessageRow extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 1.5),
                   child: _buildInlineEmote(
+                    segment: seg,
                     emote: emote,
                     overlays: overlays,
                     effects: effects,
@@ -586,6 +589,7 @@ class ChatMessageRow extends StatelessWidget {
   }
 
   Widget _buildInlineEmote({
+    required EmoteSegment segment,
     required ChatEmote emote,
     required List<ChatEmote> overlays,
     required EmoteEffects effects,
@@ -599,6 +603,7 @@ class ChatMessageRow extends StatelessWidget {
           clock: emoteClock,
           height: height,
           effects: effects,
+          hoverData: segment,
         );
       }
       final cachedOverlays = <DecodedEmote>[];
@@ -618,6 +623,7 @@ class ChatMessageRow extends StatelessWidget {
           height: height,
           overlays: cachedOverlays,
           effects: effects,
+          hoverData: segment,
         );
       }
     }
@@ -637,6 +643,7 @@ class ChatMessageRow extends StatelessWidget {
       aspectRatio: emote.aspectRatio,
       overlaySpecs: overlaySpecs,
       effects: effects,
+      hoverData: segment,
     );
   }
 

@@ -19,6 +19,10 @@ enum ChatPauseMode { onHover, onlyWhenScrolledUp }
 
 enum SmoothScrollMode { off, smooth, verySmooth }
 
+enum EmotePreviewSize { small, medium, large }
+
+enum EmotePreviewDelay { instant, short, normal }
+
 @immutable
 class AuthAccount {
   const AuthAccount({
@@ -187,6 +191,9 @@ class AppSettings {
     this.showReplyThreads = true,
     this.mentionSoundEnabled = true,
     this.closeEmotePickerOnOutsideClick = false,
+    this.emoteHoverPreview = true,
+    this.emotePreviewSize = EmotePreviewSize.medium,
+    this.emotePreviewDelay = EmotePreviewDelay.short,
     this.showModButtons = false,
     this.deletedMessageMode = DeletedMessageMode.strikeThrough,
     this.clearedChatMessageMode = DeletedMessageMode.strikeThrough,
@@ -232,6 +239,9 @@ class AppSettings {
   final bool showReplyThreads;
   final bool mentionSoundEnabled;
   final bool closeEmotePickerOnOutsideClick;
+  final bool emoteHoverPreview;
+  final EmotePreviewSize emotePreviewSize;
+  final EmotePreviewDelay emotePreviewDelay;
   final bool showModButtons;
   final DeletedMessageMode deletedMessageMode;
   final DeletedMessageMode clearedChatMessageMode;
@@ -269,6 +279,9 @@ class AppSettings {
     bool? showReplyThreads,
     bool? mentionSoundEnabled,
     bool? closeEmotePickerOnOutsideClick,
+    bool? emoteHoverPreview,
+    EmotePreviewSize? emotePreviewSize,
+    EmotePreviewDelay? emotePreviewDelay,
     bool? showModButtons,
     DeletedMessageMode? deletedMessageMode,
     DeletedMessageMode? clearedChatMessageMode,
@@ -309,6 +322,9 @@ class AppSettings {
       mentionSoundEnabled: mentionSoundEnabled ?? this.mentionSoundEnabled,
       closeEmotePickerOnOutsideClick:
           closeEmotePickerOnOutsideClick ?? this.closeEmotePickerOnOutsideClick,
+      emoteHoverPreview: emoteHoverPreview ?? this.emoteHoverPreview,
+      emotePreviewSize: emotePreviewSize ?? this.emotePreviewSize,
+      emotePreviewDelay: emotePreviewDelay ?? this.emotePreviewDelay,
       showModButtons: showModButtons ?? this.showModButtons,
       deletedMessageMode: deletedMessageMode ?? this.deletedMessageMode,
       clearedChatMessageMode:
@@ -343,6 +359,9 @@ class AppSettings {
     'showReplyThreads': showReplyThreads,
     'mentionSoundEnabled': mentionSoundEnabled,
     'closeEmotePickerOnOutsideClick': closeEmotePickerOnOutsideClick,
+    'emoteHoverPreview': emoteHoverPreview,
+    'emotePreviewSize': emotePreviewSize.name,
+    'emotePreviewDelay': emotePreviewDelay.name,
     'showModButtons': showModButtons,
     'deletedMessageMode': deletedMessageMode.name,
     'clearedChatMessageMode': clearedChatMessageMode.name,
@@ -422,6 +441,15 @@ class AppSettings {
       mentionSoundEnabled: (json['mentionSoundEnabled'] as bool?) ?? true,
       closeEmotePickerOnOutsideClick:
           (json['closeEmotePickerOnOutsideClick'] as bool?) ?? false,
+      emoteHoverPreview: (json['emoteHoverPreview'] as bool?) ?? true,
+      emotePreviewSize: EmotePreviewSize.values.firstWhere(
+        (s) => s.name == json['emotePreviewSize'],
+        orElse: () => EmotePreviewSize.medium,
+      ),
+      emotePreviewDelay: EmotePreviewDelay.values.firstWhere(
+        (d) => d.name == json['emotePreviewDelay'],
+        orElse: () => EmotePreviewDelay.short,
+      ),
       showModButtons: (json['showModButtons'] as bool?) ?? false,
       deletedMessageMode: DeletedMessageMode.values.firstWhere(
         (m) => m.name == json['deletedMessageMode'],
