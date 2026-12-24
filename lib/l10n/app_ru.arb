@@ -267,5 +267,10 @@
   "hotkeyResetAll": "Сбросить все",
   "hotkeyFixedShortcuts": "Встроенные сочетания",
   "closeEmotePickerOutside": "Закрывать выбор эмоутов при клике снаружи",
-  "closeEmotePickerOutsideDesc": "Автоматически закрывать окно эмоутов при клике в любом месте за его пределами"
+  "closeEmotePickerOutsideDesc": "Автоматически закрывать окно эмоутов при клике в любом месте за его пределами",
+  "smoothScrollingLabel": "Плавная прокрутка",
+  "smoothScrollingDesc": "Сглаживает прокрутку колесом мыши, клавишами и автопрокрутку. Тачпад и перетаскивание ползунка остаются прямыми.",
+  "smoothScrollingOff": "Выкл",
+  "smoothScrollingSmooth": "Плавная",
+  "smoothScrollingVerySmooth": "Очень плавная"
 }

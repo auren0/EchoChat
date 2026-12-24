@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'chat/screens/home_screen.dart';
+import 'core/motion/smooth_scroll.dart';
+import 'core/storage/app_storage.dart';
 import 'l10n/l10n.dart';
 import 'theme/echochat_theme.dart';
 
@@ -51,6 +53,21 @@ class LocaleCodeNotifier extends Notifier<String?> {
   void setLocaleCode(String? code) => state = code;
 }
 
+final smoothScrollModeProvider =
+    NotifierProvider<SmoothScrollModeNotifier, SmoothScrollMode>(
+      SmoothScrollModeNotifier.new,
+    );
+
+class SmoothScrollModeNotifier extends Notifier<SmoothScrollMode> {
+  @override
+  SmoothScrollMode build() => SmoothScrollMode.smooth;
+
+  void setMode(SmoothScrollMode mode) {
+    SmoothScrollSettings.mode = mode;
+    state = mode;
+  }
+}
+
 /// Resolves a device/requested locale against [supportedLocales], falling back
 /// to English (`en`) when the system language is unsupported.
 Locale resolveEchoChatLocale(
@@ -77,22 +94,36 @@ class EchoChatApp extends ConsumerWidget {
     final choice = ref.watch(themeChoiceProvider);
     final seed = ref.watch(seedColorProvider);
     final localeCode = ref.watch(localeCodeProvider);
+    final smoothScrollMode = ref.watch(smoothScrollModeProvider);
 
-    return MaterialApp(
-      title: 'EchoChat',
-      debugShowCheckedModeBanner: false,
-      locale: localeCode == null ? null : Locale(localeCode),
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      localeResolutionCallback: resolveEchoChatLocale,
-      themeMode: choice.themeMode,
-      theme: EchoChatTheme.build(brightness: Brightness.light, seedColor: seed),
-      darkTheme: EchoChatTheme.build(
-        brightness: Brightness.dark,
-        seedColor: seed,
-        oled: choice.isOled,
+    return SmoothScrollScope(
+      mode: smoothScrollMode,
+      child: MaterialApp(
+        title: 'EchoChat',
+        debugShowCheckedModeBanner: false,
+        scrollBehavior: const EchoChatScrollBehavior(),
+        shortcuts: <ShortcutActivator, Intent>{
+          ...WidgetsApp.defaultShortcuts,
+          ...echoChatScrollShortcuts,
+        },
+        actions: <Type, Action<Intent>>{
+          ...WidgetsApp.defaultActions,
+          ScrollIntent: SmoothScrollAction(),
+          ScrollToEdgeIntent: ScrollToEdgeAction(),
+        },
+        locale: localeCode == null ? null : Locale(localeCode),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localeResolutionCallback: resolveEchoChatLocale,
+        themeMode: choice.themeMode,
+        theme: EchoChatTheme.build(brightness: Brightness.light, seedColor: seed),
+        darkTheme: EchoChatTheme.build(
+          brightness: Brightness.dark,
+          seedColor: seed,
+          oled: choice.isOled,
+        ),
+        home: home ?? const HomeScreen(),
       ),
-      home: home ?? const HomeScreen(),
     );
   }
 }

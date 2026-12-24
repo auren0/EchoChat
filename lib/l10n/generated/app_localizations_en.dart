@@ -894,4 +894,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get closeEmotePickerOutsideDesc =>
       'Automatically close the emote picker when you click anywhere outside it';
+
+  @override
+  String get smoothScrollingLabel => 'Smooth scrolling';
+
+  @override
+  String get smoothScrollingDesc =>
+      'Interpolate mouse-wheel, keyboard, and auto-scroll motion. Touchpad scrolling and scrollbar dragging stay direct.';
+
+  @override
+  String get smoothScrollingOff => 'Off';
+
+  @override
+  String get smoothScrollingSmooth => 'Smooth';
+
+  @override
+  String get smoothScrollingVerySmooth => 'Very smooth';
 }

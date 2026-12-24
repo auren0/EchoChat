@@ -155,7 +155,7 @@ class ChatterListPanel extends ConsumerStatefulWidget {
 
 class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
   final TextEditingController _searchCtrl = TextEditingController();
-  final ScrollController _scrollCtrl = ScrollController();
+  final SmoothScrollController _scrollCtrl = SmoothScrollController();
 
   ChatterListSnapshot? _snapshot;
   bool _loading = false;

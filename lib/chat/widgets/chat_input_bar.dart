@@ -6,6 +6,7 @@ import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
 import '../../core/hotkeys/echochat_hotkeys.dart';
+import '../../core/motion/smooth_scroll.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
@@ -338,9 +339,11 @@ class _ChatInputBarState extends State<ChatInputBar> {
                         color: scheme.outlineVariant.withValues(alpha: 0.45),
                       ),
                     ),
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: _suggestions.length,
+                    child: SmoothScrollControllerBuilder(
+                      builder: (context, scrollCtrl) => ListView.builder(
+                        controller: scrollCtrl,
+                        shrinkWrap: true,
+                        itemCount: _suggestions.length,
                       itemBuilder: (context, i) {
                         final cmd = _suggestions[i].command!;
                         final selected = i == _selectedSuggestion;
@@ -389,6 +392,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                           ),
                         );
                       },
+                      ),
                     ),
                   )
                 : _suggestions.isNotEmpty

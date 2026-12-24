@@ -1,6 +1,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/motion/smooth_scroll.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/moderation.dart';
@@ -93,10 +94,12 @@ class _AutoModQueueBannerState extends State<AutoModQueueBanner> {
                     const SizedBox(height: 6),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 160),
-                      child: ListView.separated(
-                        shrinkWrap: true,
-                        itemCount: items.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 6),
+                      child: SmoothScrollControllerBuilder(
+                        builder: (context, scrollCtrl) => ListView.separated(
+                          controller: scrollCtrl,
+                          shrinkWrap: true,
+                          itemCount: items.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 6),
                         itemBuilder: (context, index) {
                           final held = items[index];
                           return Container(
@@ -209,6 +212,7 @@ class _AutoModQueueBannerState extends State<AutoModQueueBanner> {
                             ),
                           );
                         },
+                        ),
                       ),
                     ),
                   ],

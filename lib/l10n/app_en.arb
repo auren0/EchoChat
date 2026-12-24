@@ -398,5 +398,10 @@
   "hotkeyResetAll": "Reset all",
   "hotkeyFixedShortcuts": "Built-in shortcuts",
   "closeEmotePickerOutside": "Close emote picker when clicking outside",
-  "closeEmotePickerOutsideDesc": "Automatically close the emote picker when you click anywhere outside it"
+  "closeEmotePickerOutsideDesc": "Automatically close the emote picker when you click anywhere outside it",
+  "smoothScrollingLabel": "Smooth scrolling",
+  "smoothScrollingDesc": "Interpolate mouse-wheel, keyboard, and auto-scroll motion. Touchpad scrolling and scrollbar dragging stay direct.",
+  "smoothScrollingOff": "Off",
+  "smoothScrollingSmooth": "Smooth",
+  "smoothScrollingVerySmooth": "Very smooth"
 }

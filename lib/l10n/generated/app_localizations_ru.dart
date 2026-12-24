@@ -897,4 +897,20 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get closeEmotePickerOutsideDesc =>
       'Автоматически закрывать окно эмоутов при клике в любом месте за его пределами';
+
+  @override
+  String get smoothScrollingLabel => 'Плавная прокрутка';
+
+  @override
+  String get smoothScrollingDesc =>
+      'Сглаживает прокрутку колесом мыши, клавишами и автопрокрутку. Тачпад и перетаскивание ползунка остаются прямыми.';
+
+  @override
+  String get smoothScrollingOff => 'Выкл';
+
+  @override
+  String get smoothScrollingSmooth => 'Плавная';
+
+  @override
+  String get smoothScrollingVerySmooth => 'Очень плавная';
 }

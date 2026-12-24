@@ -267,5 +267,10 @@
   "hotkeyResetAll": "Atstatyti visus",
   "hotkeyFixedShortcuts": "Integruotos kombinacijos",
   "closeEmotePickerOutside": "Uždaryti jaustukų pasirinkimą spustelėjus išorėje",
-  "closeEmotePickerOutsideDesc": "Automatiškai uždaryti jaustukų langą spustelėjus bet kur už jo ribų"
+  "closeEmotePickerOutsideDesc": "Automatiškai uždaryti jaustukų langą spustelėjus bet kur už jo ribų",
+  "smoothScrollingLabel": "Sklandus slinkimas",
+  "smoothScrollingDesc": "Sušvelnina pelės ratuko, klaviatūros ir automatinį slinkimą. Jutiklinis kilimėlis ir slankjuostės tempimas išlieka tiesioginiai.",
+  "smoothScrollingOff": "Išjungta",
+  "smoothScrollingSmooth": "Sklandus",
+  "smoothScrollingVerySmooth": "Labai sklandus"
 }

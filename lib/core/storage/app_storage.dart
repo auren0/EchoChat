@@ -17,6 +17,8 @@ enum TimestampFormat { off, hhmm, hhmmss, h12mm }
 
 enum ChatPauseMode { onHover, onlyWhenScrolledUp }
 
+enum SmoothScrollMode { off, smooth, verySmooth }
+
 @immutable
 class AuthAccount {
   const AuthAccount({
@@ -179,6 +181,7 @@ class AppSettings {
     this.timestampFormat = TimestampFormat.hhmm,
     this.alternatingRows = true,
     this.chatPauseMode = ChatPauseMode.onHover,
+    this.smoothScrollMode = SmoothScrollMode.smooth,
     this.showBadges = true,
     this.messageLimit = 5000,
     this.showReplyThreads = true,
@@ -223,6 +226,7 @@ class AppSettings {
   final TimestampFormat timestampFormat;
   final bool alternatingRows;
   final ChatPauseMode chatPauseMode;
+  final SmoothScrollMode smoothScrollMode;
   final bool showBadges;
   final int messageLimit;
   final bool showReplyThreads;
@@ -259,6 +263,7 @@ class AppSettings {
     bool? alternatingRows,
     ChatPauseMode? chatPauseMode,
     bool? pauseOnHover,
+    SmoothScrollMode? smoothScrollMode,
     bool? showBadges,
     int? messageLimit,
     bool? showReplyThreads,
@@ -297,6 +302,7 @@ class AppSettings {
               : (pauseOnHover
                     ? ChatPauseMode.onHover
                     : ChatPauseMode.onlyWhenScrolledUp)),
+      smoothScrollMode: smoothScrollMode ?? this.smoothScrollMode,
       showBadges: showBadges ?? this.showBadges,
       messageLimit: messageLimit ?? this.messageLimit,
       showReplyThreads: showReplyThreads ?? this.showReplyThreads,
@@ -331,6 +337,7 @@ class AppSettings {
     'alternatingRows': alternatingRows,
     'chatPauseMode': chatPauseMode.name,
     'pauseOnHover': pauseOnHover,
+    'smoothScrollMode': smoothScrollMode.name,
     'showBadges': showBadges,
     'messageLimit': messageLimit,
     'showReplyThreads': showReplyThreads,
@@ -402,6 +409,10 @@ class AppSettings {
           : ((json['pauseOnHover'] as bool?) ?? true)
           ? ChatPauseMode.onHover
           : ChatPauseMode.onlyWhenScrolledUp,
+      smoothScrollMode: SmoothScrollMode.values.firstWhere(
+        (m) => m.name == json['smoothScrollMode'],
+        orElse: () => SmoothScrollMode.smooth,
+      ),
       showBadges: (json['showBadges'] as bool?) ?? true,
       messageLimit: ((json['messageLimit'] as num?)?.toInt() ?? 5000).clamp(
         500,

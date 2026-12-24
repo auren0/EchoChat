@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/emote_engine/animated_emote_widget.dart';
+import '../../core/motion/smooth_scroll.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
@@ -54,6 +55,7 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
   bool _busyMod = false;
   String? _modStatus;
   bool _modError = false;
+  final SmoothScrollController _historyScrollCtrl = SmoothScrollController();
 
   @override
   void initState() {
@@ -69,6 +71,7 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
   @override
   void dispose() {
     _reasonCtrl.dispose();
+    _historyScrollCtrl.dispose();
     super.dispose();
   }
 
@@ -531,6 +534,7 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                       ),
                     )
                   : ListView.builder(
+                      controller: _historyScrollCtrl,
                       itemCount: history.length,
                       itemBuilder: (context, index) {
                         final msg = history[index];

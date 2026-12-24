@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/motion/smooth_scroll.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
@@ -75,6 +76,7 @@ class QuickSwitcherDialog extends StatefulWidget {
 
 class _QuickSwitcherDialogState extends State<QuickSwitcherDialog> {
   final TextEditingController _queryCtrl = TextEditingController();
+  final SmoothScrollController _listScrollCtrl = SmoothScrollController();
   final FocusNode _inputFocus = FocusNode();
   int _selected = 0;
 
@@ -89,6 +91,7 @@ class _QuickSwitcherDialogState extends State<QuickSwitcherDialog> {
   @override
   void dispose() {
     _queryCtrl.dispose();
+    _listScrollCtrl.dispose();
     _inputFocus.dispose();
     super.dispose();
   }
@@ -212,6 +215,7 @@ class _QuickSwitcherDialogState extends State<QuickSwitcherDialog> {
                         ),
                       )
                     : ListView.builder(
+                        controller: _listScrollCtrl,
                         shrinkWrap: true,
                         padding: const EdgeInsets.all(8),
                         itemCount: totalOptions,

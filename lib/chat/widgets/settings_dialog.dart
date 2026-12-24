@@ -40,6 +40,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   late final TextEditingController _clientIdCtrl;
   final TextEditingController _manualTokenCtrl = TextEditingController();
   final TextEditingController _searchCtrl = TextEditingController();
+  final SmoothScrollController _navScrollCtrl = SmoothScrollController();
   final FocusNode _hotkeyCaptureFocus = FocusNode(
     debugLabel: 'SettingsHotkeyRecorder',
   );
@@ -75,6 +76,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     _clientIdCtrl.dispose();
     _manualTokenCtrl.dispose();
     _searchCtrl.dispose();
+    _navScrollCtrl.dispose();
     _hotkeyCaptureFocus.dispose();
     super.dispose();
   }
@@ -240,7 +242,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       selectedIcon: FluentIcons.chat_20_filled,
       title: l10n.sectionChat,
       keywords:
-          'timestamps rows shading hover badges limit deleted reply threads mention sound emote picker outside',
+          'timestamps rows shading hover badges limit deleted reply threads mention sound emote picker outside smooth scroll wheel momentum inertia',
     ),
     _NavPageSpec(
       page: SettingsPage.moderation,
@@ -399,6 +401,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                             ),
                             Expanded(
                               child: ListView.separated(
+                                controller: _navScrollCtrl,
                                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
                                 itemCount: visiblePages.length,
                                 separatorBuilder: (_, _) =>
@@ -453,16 +456,19 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                         child: AnimatedSwitcher(
                           duration: ext.motionFast,
                           switchInCurve: ext.motionCurve,
-                          child: ListView(
+                          child: SmoothScrollControllerBuilder(
                             key: ValueKey<SettingsPage>(_page),
-                            padding: const EdgeInsets.all(20),
-                            children: _buildPageContent(
-                              context: context,
-                              page: _page,
-                              settings: settings,
-                              notifier: notifier,
-                              sysAccent: sysAccent,
-                              l10n: l10n,
+                            builder: (context, scrollCtrl) => ListView(
+                              controller: scrollCtrl,
+                              padding: const EdgeInsets.all(20),
+                              children: _buildPageContent(
+                                context: context,
+                                page: _page,
+                                settings: settings,
+                                notifier: notifier,
+                                sysAccent: sysAccent,
+                                l10n: l10n,
+                              ),
                             ),
                           ),
                         ),
@@ -1066,6 +1072,48 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
         const SizedBox(height: 6),
         Text(
           l10n.chatPauseModeDesc,
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+        ),
+        _sectionDivider(scheme),
+        _SettingRowLabel(
+          icon: FluentIcons.arrow_sort_20_regular,
+          label: l10n.smoothScrollingLabel,
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            ChoiceChip(
+              avatar: const Icon(FluentIcons.prohibited_20_regular, size: 16),
+              showCheckmark: false,
+              label: Text(l10n.smoothScrollingOff),
+              selected: settings.smoothScrollMode == SmoothScrollMode.off,
+              onSelected: (_) =>
+                  notifier.setSmoothScrollMode(SmoothScrollMode.off),
+            ),
+            ChoiceChip(
+              avatar: const Icon(FluentIcons.arrow_sort_20_regular, size: 16),
+              showCheckmark: false,
+              label: Text(l10n.smoothScrollingSmooth),
+              selected: settings.smoothScrollMode == SmoothScrollMode.smooth,
+              onSelected: (_) =>
+                  notifier.setSmoothScrollMode(SmoothScrollMode.smooth),
+            ),
+            ChoiceChip(
+              avatar: const Icon(FluentIcons.sparkle_20_regular, size: 16),
+              showCheckmark: false,
+              label: Text(l10n.smoothScrollingVerySmooth),
+              selected:
+                  settings.smoothScrollMode == SmoothScrollMode.verySmooth,
+              onSelected: (_) =>
+                  notifier.setSmoothScrollMode(SmoothScrollMode.verySmooth),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          l10n.smoothScrollingDesc,
           style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
         ),
         _sectionDivider(scheme),

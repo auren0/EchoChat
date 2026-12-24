@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/motion/smooth_scroll.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/moderation.dart';
@@ -90,21 +91,24 @@ class ModLogDialog extends ConsumerWidget {
                         style: TextStyle(color: scheme.onSurfaceVariant),
                       ),
                     )
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(12),
-                      itemCount: log.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 4),
-                      itemBuilder: (context, index) {
-                        final entry = log[index];
-                        return _ModLogTile(
-                          entry: entry,
-                          onUndo: entry.canUndo
-                              ? () => ref
-                                    .read(chatSessionProvider.notifier)
-                                    .undoModLogEntry(entry)
-                              : null,
-                        );
-                      },
+                  : SmoothScrollControllerBuilder(
+                      builder: (context, scrollCtrl) => ListView.separated(
+                        controller: scrollCtrl,
+                        padding: const EdgeInsets.all(12),
+                        itemCount: log.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 4),
+                        itemBuilder: (context, index) {
+                          final entry = log[index];
+                          return _ModLogTile(
+                            entry: entry,
+                            onUndo: entry.canUndo
+                                ? () => ref
+                                      .read(chatSessionProvider.notifier)
+                                      .undoModLogEntry(entry)
+                                : null,
+                          );
+                        },
+                      ),
                     ),
             ),
           ],

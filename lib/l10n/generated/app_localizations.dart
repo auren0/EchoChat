@@ -1706,6 +1706,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Automatically close the emote picker when you click anywhere outside it'**
   String get closeEmotePickerOutsideDesc;
+
+  /// No description provided for @smoothScrollingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth scrolling'**
+  String get smoothScrollingLabel;
+
+  /// No description provided for @smoothScrollingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Interpolate mouse-wheel, keyboard, and auto-scroll motion. Touchpad scrolling and scrollbar dragging stay direct.'**
+  String get smoothScrollingDesc;
+
+  /// No description provided for @smoothScrollingOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get smoothScrollingOff;
+
+  /// No description provided for @smoothScrollingSmooth.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth'**
+  String get smoothScrollingSmooth;
+
+  /// No description provided for @smoothScrollingVerySmooth.
+  ///
+  /// In en, this message translates to:
+  /// **'Very smooth'**
+  String get smoothScrollingVerySmooth;
 }
 
 class _AppLocalizationsDelegate

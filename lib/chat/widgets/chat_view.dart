@@ -44,6 +44,7 @@ class ChatView extends StatefulWidget {
     this.onCopyMessage,
     this.searchQuery,
     this.highlightedMessageId,
+    this.smoothScrollMode,
   });
 
   final MessageBuffer buffer;
@@ -68,13 +69,14 @@ class ChatView extends StatefulWidget {
   final CopyMessageCallback? onCopyMessage;
   final String? searchQuery;
   final String? highlightedMessageId;
+  final SmoothScrollMode? smoothScrollMode;
 
   @override
   State<ChatView> createState() => _ChatViewState();
 }
 
 class _ChatViewState extends State<ChatView> {
-  final ScrollController _scrollController = ScrollController();
+  final SmoothScrollController _scrollController = SmoothScrollController();
   final GlobalKey<SelectionAreaState> _selectionAreaKey =
       GlobalKey<SelectionAreaState>();
   final FocusNode _selectionFocusNode = FocusNode(
@@ -89,6 +91,7 @@ class _ChatViewState extends State<ChatView> {
   String _selectedText = '';
   bool _pillEverShown = false;
   int _highestSeenAbsIdx = -1;
+  int _lastBufferCursor = 0;
   ChatMessage? _rightClickedMessage;
   Offset? _secondaryDownPosition;
 
@@ -98,13 +101,16 @@ class _ChatViewState extends State<ChatView> {
   void initState() {
     super.initState();
     _highestSeenAbsIdx = widget.buffer.visibleCursor - 1;
+    _lastBufferCursor = widget.buffer.visibleCursor;
     _scrollController.addListener(_onScroll);
+    widget.buffer.addListener(_onBufferChanged);
   }
 
   @override
   void didUpdateWidget(ChatView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.buffer, widget.buffer)) {
+      oldWidget.buffer.removeListener(_onBufferChanged);
       oldWidget.buffer.setPaused(false);
       _hovered = false;
       _scrolledUp = false;
@@ -114,6 +120,8 @@ class _ChatViewState extends State<ChatView> {
       _secondaryDownPosition = null;
       _clearSelection();
       _highestSeenAbsIdx = widget.buffer.visibleCursor - 1;
+      _lastBufferCursor = widget.buffer.visibleCursor;
+      widget.buffer.addListener(_onBufferChanged);
       if (_scrollController.hasClients) {
         _scrollController.jumpTo(0);
       }
@@ -127,6 +135,45 @@ class _ChatViewState extends State<ChatView> {
     }
   }
 
+  void _onBufferChanged() {
+    final cursor = widget.buffer.visibleCursor;
+    final deltaCount = cursor - _lastBufferCursor;
+    _lastBufferCursor = cursor;
+    if (!_scrollController.hasClients) return;
+
+    final burst = widget.buffer.isHighVelocityBurst;
+    if (burst) {
+      if (_isAnimatingToBottom && !_scrolledUp) {
+        _scrollController.jumpTo(0);
+        _isAnimatingToBottom = false;
+      }
+      return;
+    }
+
+    if (widget.buffer.isPaused || _scrolledUp) return;
+    if (deltaCount <= 0 || deltaCount > 3) return;
+    if (cursor <= widget.buffer.preloadWatermark) return;
+
+    final pos = _scrollController.smoothPosition;
+    if (pos == null ||
+        pos.effectiveMode == SmoothScrollMode.off ||
+        pos.maxScrollExtent <= 0 ||
+        pos.pixels > 24.0) {
+      return;
+    }
+
+    final shift = (deltaCount * (widget.fontSize * 1.95)).clamp(16.0, 96.0);
+    _isAnimatingToBottom = true;
+    _scrollController.prepareIncomingAutoScroll(
+      shift,
+      onComplete: () {
+        if (!mounted) return;
+        _isAnimatingToBottom = false;
+        _onScroll();
+      },
+    );
+  }
+
   void _scrollToMessageId(String messageId) {
     if (!_scrollController.hasClients) return;
     final len = widget.buffer.visibleLength;
@@ -137,15 +184,29 @@ class _ChatViewState extends State<ChatView> {
           0.0,
           _scrollController.position.maxScrollExtent,
         );
-        // ignore: unawaited_futures
-        _scrollController.animateTo(
-          approxOffset,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-        );
+        _scrollController.smoothScrollTo(approxOffset);
         return;
       }
     }
+  }
+
+  void _scrollByPage(double direction) {
+    if (!_scrollController.hasClients) return;
+    final step = _scrollController.position.viewportDimension * 0.85 * direction;
+    _scrollController.smoothScrollBy(step);
+  }
+
+  void _scrollByLine(double direction) {
+    if (!_scrollController.hasClients) return;
+    _scrollController.smoothScrollBy(60.0 * direction);
+  }
+
+  void _scrollToTop() {
+    if (!_scrollController.hasClients) return;
+    _scrollController.smoothScrollTo(
+      _scrollController.position.maxScrollExtent,
+      isUser: true,
+    );
   }
 
   void _onScroll() {
@@ -366,28 +427,37 @@ class _ChatViewState extends State<ChatView> {
     }
     widget.buffer.setPaused(false);
     if (_scrollController.hasClients && _scrollController.offset > 0) {
-      _isAnimatingToBottom = true;
-      // Clamp very long jumps so the smooth ease-to-bottom stays crisp.
-      if (_scrollController.offset > 1400) {
-        _scrollController.jumpTo(1400);
-      }
-      _scrollController
-          .animateTo(
-            0,
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-          )
-          .whenComplete(() {
+      final burst = widget.buffer.isHighVelocityBurst;
+      final mode =
+          _scrollController.smoothPosition?.effectiveMode ??
+          SmoothScrollSettings.mode;
+      if (burst || mode == SmoothScrollMode.off) {
+        _isAnimatingToBottom = true;
+        _scrollController.jumpTo(0);
+        _isAnimatingToBottom = false;
+      } else {
+        _isAnimatingToBottom = true;
+        // Clamp very long jumps so the smooth ease-to-bottom stays crisp.
+        final clampAt = mode == SmoothScrollMode.verySmooth ? 1800.0 : 1400.0;
+        if (_scrollController.offset > clampAt) {
+          _scrollController.jumpTo(clampAt);
+        }
+        _scrollController.smoothScrollTo(
+          0,
+          onComplete: () {
             if (!mounted) return;
             _isAnimatingToBottom = false;
             _onScroll();
-          });
+          },
+        );
+      }
     }
     setState(() {});
   }
 
   @override
   void dispose() {
+    widget.buffer.removeListener(_onBufferChanged);
     _scrollController
       ..removeListener(_onScroll)
       ..dispose();
@@ -421,12 +491,21 @@ class _ChatViewState extends State<ChatView> {
       child: Stack(
         children: <Widget>[
           CallbackShortcuts(
-            bindings: _hasSelection
-                ? <ShortcutActivator, VoidCallback>{
-                    const SingleActivator(LogicalKeyboardKey.escape):
-                        _clearSelection,
-                  }
-                : const <ShortcutActivator, VoidCallback>{},
+            bindings: <ShortcutActivator, VoidCallback>{
+              if (_hasSelection)
+                const SingleActivator(LogicalKeyboardKey.escape):
+                    _clearSelection,
+              const SingleActivator(LogicalKeyboardKey.pageUp): () =>
+                  _scrollByPage(1.0),
+              const SingleActivator(LogicalKeyboardKey.pageDown): () =>
+                  _scrollByPage(-1.0),
+              const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                  _scrollByLine(1.0),
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                  _scrollByLine(-1.0),
+              const SingleActivator(LogicalKeyboardKey.home): _scrollToTop,
+              const SingleActivator(LogicalKeyboardKey.end): _resumeToBottom,
+            },
             child: TapRegion(
               groupId: _selectionTapGroupId,
               onTapOutside: (_) {
@@ -482,6 +561,70 @@ class _ChatViewState extends State<ChatView> {
                     if (cursor - 1 > _highestSeenAbsIdx) {
                       _highestSeenAbsIdx = cursor - 1;
                     }
+                    final innerList = ListView.builder(
+                      controller: _scrollController,
+                      reverse: true,
+                      // Tight cacheExtent keeps off-screen emotes detached.
+                      scrollCacheExtent: const ScrollCacheExtent.pixels(40),
+                      addAutomaticKeepAlives: false,
+                      addRepaintBoundaries: false,
+                      addSemanticIndexes: false,
+                      itemCount: count,
+                      findChildIndexCallback: (Key key) {
+                        if (key is ValueKey<int>) {
+                          final idx = cursor - 1 - key.value;
+                          if (idx >= 0 && idx < count) return idx;
+                        }
+                        return null;
+                      },
+                      itemBuilder: (context, index) {
+                        final absIdx = cursor - 1 - index;
+                        final msg = widget.buffer.messageAtReverseIndex(index);
+                        if (msg == null) {
+                          return const SizedBox.shrink();
+                        }
+                        final shouldAnimateIn =
+                            !burst &&
+                            index < 4 &&
+                            absIdx > animateThreshold &&
+                            absIdx >= widget.buffer.preloadWatermark;
+                        final isSearchFocused =
+                            widget.highlightedMessageId != null &&
+                            msg.id == widget.highlightedMessageId;
+                        final row = _MemoizedChatRow(
+                          message: msg,
+                          rowIndex: absIdx & 1,
+                          emoteCache: widget.emoteCache,
+                          emoteClock: widget.emoteClock,
+                          fontSize: widget.fontSize,
+                          emoteScale: widget.emoteScale,
+                          showTimestamps: widget.showTimestamps,
+                          timestampFormat: widget.timestampFormat,
+                          alternatingRows: widget.alternatingRows,
+                          showBadges: widget.showBadges,
+                          showReplyThreads: widget.showReplyThreads,
+                          showModButtons: widget.showModButtons,
+                          modButtons: widget.modButtons,
+                          deletedMessageMode: widget.deletedMessageMode,
+                          clearedChatMessageMode: widget.clearedChatMessageMode,
+                          isSearchFocused: isSearchFocused,
+                          selectionEnabled: selectionEnabled,
+                          onUserTap: widget.onUserTap,
+                          onLinkTap: widget.onLinkTap,
+                          onModAction: widget.onModAction,
+                          onReplyTap: widget.onReplyTap,
+                          onCopyMessage: widget.onCopyMessage,
+                          onSecondaryMessagePointerDown: (m) =>
+                              _rightClickedMessage = m,
+                        );
+                        return KeyedSubtree(
+                          key: ValueKey<int>(absIdx),
+                          child: shouldAnimateIn
+                              ? _MessageEntrance(child: row)
+                              : row,
+                        );
+                      },
+                    );
                     final listView = RepaintBoundary(
                       child: NotificationListener<UserScrollNotification>(
                         onNotification: (notification) {
@@ -496,78 +639,15 @@ class _ChatViewState extends State<ChatView> {
                           reverse: true,
                           child: Scrollbar(
                             controller: _scrollController,
-                            child: ListView.builder(
-                            controller: _scrollController,
-                            reverse: true,
-                            // Tight cacheExtent keeps off-screen emotes detached.
-                            scrollCacheExtent: const ScrollCacheExtent.pixels(
-                              40,
-                            ),
-                            addAutomaticKeepAlives: false,
-                            addRepaintBoundaries: false,
-                            addSemanticIndexes: false,
-                            itemCount: count,
-                            findChildIndexCallback: (Key key) {
-                              if (key is ValueKey<int>) {
-                                final idx = cursor - 1 - key.value;
-                                if (idx >= 0 && idx < count) return idx;
-                              }
-                              return null;
-                            },
-                            itemBuilder: (context, index) {
-                              final absIdx = cursor - 1 - index;
-                              final msg = widget.buffer.messageAtReverseIndex(
-                                index,
-                              );
-                              if (msg == null) {
-                                return const SizedBox.shrink();
-                              }
-                              final shouldAnimateIn =
-                                  !burst &&
-                                  index < 4 &&
-                                  absIdx > animateThreshold &&
-                                  absIdx >= widget.buffer.preloadWatermark;
-                              final isSearchFocused =
-                                  widget.highlightedMessageId != null &&
-                                  msg.id == widget.highlightedMessageId;
-                              final row = _MemoizedChatRow(
-                                message: msg,
-                                rowIndex: absIdx & 1,
-                                emoteCache: widget.emoteCache,
-                                emoteClock: widget.emoteClock,
-                                fontSize: widget.fontSize,
-                                emoteScale: widget.emoteScale,
-                                showTimestamps: widget.showTimestamps,
-                                timestampFormat: widget.timestampFormat,
-                                alternatingRows: widget.alternatingRows,
-                                showBadges: widget.showBadges,
-                                showReplyThreads: widget.showReplyThreads,
-                                showModButtons: widget.showModButtons,
-                                modButtons: widget.modButtons,
-                                deletedMessageMode: widget.deletedMessageMode,
-                                clearedChatMessageMode:
-                                    widget.clearedChatMessageMode,
-                                isSearchFocused: isSearchFocused,
-                                selectionEnabled: selectionEnabled,
-                                onUserTap: widget.onUserTap,
-                                onLinkTap: widget.onLinkTap,
-                                onModAction: widget.onModAction,
-                                onReplyTap: widget.onReplyTap,
-                                onCopyMessage: widget.onCopyMessage,
-                                onSecondaryMessagePointerDown: (m) =>
-                                    _rightClickedMessage = m,
-                              );
-                              return KeyedSubtree(
-                                key: ValueKey<int>(absIdx),
-                                child: shouldAnimateIn
-                                    ? _MessageEntrance(child: row)
-                                    : row,
-                              );
-                            },
+                            child: widget.smoothScrollMode != null
+                                ? SmoothScrollScope(
+                                    mode: widget.smoothScrollMode!,
+                                    child: innerList,
+                                  )
+                                : innerList,
                           ),
                         ),
                       ),
-                    ),
                     );
                     return selectionEnabled
                         ? _ChatSelectionContainer(child: listView)

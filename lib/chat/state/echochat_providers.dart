@@ -117,6 +117,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
     ref.read(themeChoiceProvider.notifier).setChoice(loaded.themeChoice);
     _applyEffectiveSeed(loaded, sysAccent);
     ref.read(localeCodeProvider.notifier).setLocaleCode(loaded.localeCode);
+    ref
+        .read(smoothScrollModeProvider.notifier)
+        .setMode(loaded.smoothScrollMode);
 
     final account = loaded.account;
     if (account != null) {
@@ -225,6 +228,11 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   void setChatPauseMode(ChatPauseMode mode) =>
       _update(state.copyWith(chatPauseMode: mode));
+
+  void setSmoothScrollMode(SmoothScrollMode mode) {
+    ref.read(smoothScrollModeProvider.notifier).setMode(mode);
+    _update(state.copyWith(smoothScrollMode: mode));
+  }
 
   void setPauseOnHover(bool v) => _update(state.copyWith(pauseOnHover: v));
 

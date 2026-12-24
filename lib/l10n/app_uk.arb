@@ -267,5 +267,10 @@
   "hotkeyResetAll": "Скинути всі",
   "hotkeyFixedShortcuts": "Вбудовані поєднання",
   "closeEmotePickerOutside": "Закривати вибір емоутів при кліку зовні",
-  "closeEmotePickerOutsideDesc": "Автоматично закривати вікно емоутів при кліку будь-де за його межами"
+  "closeEmotePickerOutsideDesc": "Автоматично закривати вікно емоутів при кліку будь-де за його межами",
+  "smoothScrollingLabel": "Плавна прокрутка",
+  "smoothScrollingDesc": "Згладжує прокрутку колесом миші, клавішами та автопрокрутку. Тачпад і перетягування повзунка залишаються прямими.",
+  "smoothScrollingOff": "Вимк",
+  "smoothScrollingSmooth": "Плавна",
+  "smoothScrollingVerySmooth": "Дуже плавна"
 }

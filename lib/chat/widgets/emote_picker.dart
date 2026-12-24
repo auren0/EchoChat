@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../core/motion/smooth_scroll.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/emote.dart';
@@ -44,7 +45,8 @@ enum _PickerTab { favorites, channel, personal, sevenTv, bttv, ffz, twitch }
 
 class _EmotePickerState extends State<EmotePicker> {
   final TextEditingController _searchCtrl = TextEditingController();
-  final ScrollController _chipScrollCtrl = ScrollController();
+  final SmoothScrollController _chipScrollCtrl = SmoothScrollController();
+  final SmoothScrollController _gridScrollCtrl = SmoothScrollController();
   final Map<_PickerTab, GlobalKey> _chipKeys = <_PickerTab, GlobalKey>{
     for (final tab in _PickerTab.values) tab: GlobalKey(),
   };
@@ -68,6 +70,7 @@ class _EmotePickerState extends State<EmotePicker> {
     _chipScrollCtrl
       ..removeListener(_updateChipScrollHints)
       ..dispose();
+    _gridScrollCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -398,6 +401,7 @@ class _EmotePickerState extends State<EmotePicker> {
                       ),
                     )
                   : GridView.builder(
+                      controller: _gridScrollCtrl,
                       padding: const EdgeInsets.all(8),
                       gridDelegate:
                           const SliverGridDelegateWithMaxCrossAxisExtent(

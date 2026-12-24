@@ -905,4 +905,20 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get closeEmotePickerOutsideDesc =>
       'Automatiškai uždaryti jaustukų langą spustelėjus bet kur už jo ribų';
+
+  @override
+  String get smoothScrollingLabel => 'Sklandus slinkimas';
+
+  @override
+  String get smoothScrollingDesc =>
+      'Sušvelnina pelės ratuko, klaviatūros ir automatinį slinkimą. Jutiklinis kilimėlis ir slankjuostės tempimas išlieka tiesioginiai.';
+
+  @override
+  String get smoothScrollingOff => 'Išjungta';
+
+  @override
+  String get smoothScrollingSmooth => 'Sklandus';
+
+  @override
+  String get smoothScrollingVerySmooth => 'Labai sklandus';
 }
