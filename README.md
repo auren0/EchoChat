@@ -23,15 +23,15 @@ EchoChat is a native desktop chat client built with Flutter for **Windows** and 
 
 ## Features
 
-- **Full Emote Ecosystem** — Native rendering and picker support for **Twitch**, **7TV**, **BetterTTV (BTTV)**, and **FrankerFaceZ (FFZ)** global and channel emotes (static & animated), plus **7TV username paints** and channel/global **badges**.
-- **Twitch + Kick Multi-Tab Chat** — Follow multiple Twitch and Kick channels side by side in tabs with quick switching and selectable chat text (copying emotes by name).
+- **Full Emote Ecosystem & Hover Preview** — Native rendering and picker support for **Twitch**, **7TV**, **BetterTTV (BTTV)**, and **FrankerFaceZ (FFZ)** global and channel emotes (static & animated), **7TV username paints**, channel/global **badges**, and Chatterino-style **emote & badge hover previews** (high-res preview, provider, author, and zero-width details in both chat and the emote picker).
+- **Twitch + Kick Multi-Tab Chat** — Follow multiple Twitch and Kick channels side by side in tabs with quick switching, selectable chat text (copying emotes by name), and configurable **chat pause modes** (pause on hover or only when scrolled up).
 - **Moderation Tools & Hover Toolbar** — Floating hover moderation toolbar (delete, timeout, ban), user card with message history, AutoMod/Helix integration, and built-in **slash commands** (`/ban`, `/timeout`, `/delete`, `/slow`, `/announce`, `/raid`, and more).
 - **Filters & Banwords** — Custom highlight keywords, ignore lists, and local banword filtering.
 - **Chatter List & Pinned Messages** — Slide-out chatter list grouped by role (broadcaster, moderators, VIPs, viewers) and live pinned message banners.
 - **Customizable Hotkeys** — Rebindable keyboard shortcuts with conflict detection, live tooltip updates, and one-click reset.
 - **Themes & Personalization** — **System**, **Dark**, **OLED** (pure black), and **Light** themes with customizable **accent color**.
 - **Multilingual UI** — Built-in translations for **English (`en`)**, **Russian (`ru`)**, **Ukrainian (`uk`)**, and **Lithuanian (`lt`)**.
-- **Smooth Motion & High Performance** — Tasteful desktop animations that stay out of the way during chat floods. Benchmarked at **p95 build and raster frame times under 4 ms at 100 msg/s** sustained throughput (automatically bypassing per-message entry animations during bursts > ~15 msg/s).
+- **Smooth Scrolling & High Performance** — Custom desktop **smooth scrolling engine** (toggleable in Settings) and tasteful animations that stay out of the way during chat floods. Benchmarked at **p95 build and raster frame times under 4 ms at 100 msg/s** sustained throughput (automatically bypassing per-message entry animations during bursts > ~15 msg/s).
 
 ## Screenshots
 

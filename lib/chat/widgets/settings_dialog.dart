@@ -1784,7 +1784,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'v0.1.0 · Windows & Linux Desktop',
+                      'v0.2.0 · Windows & Linux Desktop',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: scheme.onSurfaceVariant,
