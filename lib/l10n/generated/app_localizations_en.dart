@@ -103,34 +103,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get advanced => 'Advanced (usually not needed)';
 
   @override
-  String get advancedDesc =>
-      'Custom Client ID, manual token, and sign-in diagnostics';
-
-  @override
-  String get twitchClientIdLabel => 'Twitch Client ID (optional override)';
-
-  @override
-  String get twitchClientIdHint =>
-      'Leave blank to use EchoChat\'s built-in Client ID';
-
-  @override
-  String get manualTokenLabel => 'Paste OAuth access token';
-
-  @override
-  String get manualTokenHint => 'oauth:xxxxxxxx…';
-
-  @override
-  String get useToken => 'Use Token';
-
-  @override
   String get cancel => 'Cancel';
 
   @override
   String get waitingForBrowserLogin =>
       'Waiting for browser login on http://localhost:3000…';
-
-  @override
-  String get validatingToken => 'Validating token…';
 
   @override
   String signedInAs(String login) {
@@ -1029,31 +1006,4 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get authErrRefreshFailed =>
       'Your Twitch session expired. Please sign in again.';
-
-  @override
-  String get manualTokenWarning =>
-      'Don\'t get tokens from third-party websites. Use the Sign in button.';
-
-  @override
-  String get authDiagnosticsTitle => 'Diagnostics';
-
-  @override
-  String authDiagnosticsClientId(String maskedId) {
-    return 'Active Client ID: $maskedId';
-  }
-
-  @override
-  String authDiagnosticsLastError(String error) {
-    return 'Last error: $error';
-  }
-
-  @override
-  String get authDiagnosticsNoError => 'Last error: None';
-
-  @override
-  String get authDiagnosticsTestButton => 'Test sign-in';
-
-  @override
-  String get authDiagnosticsTestOk =>
-      'Twitch accepted the Client ID (device code ready).';
 }

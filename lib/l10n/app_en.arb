@@ -29,19 +29,14 @@
   "connected": "Connected",
   "signOut": "Sign out",
   "advanced": "Advanced (usually not needed)",
-  "advancedDesc": "Custom Client ID, manual token, and sign-in diagnostics",
-  "twitchClientIdLabel": "Twitch Client ID (optional override)",
-  "twitchClientIdHint": "Leave blank to use EchoChat's built-in Client ID",
-  "manualTokenLabel": "Paste OAuth access token",
-  "manualTokenHint": "oauth:xxxxxxxx…",
-  "useToken": "Use Token",
   "cancel": "Cancel",
   "waitingForBrowserLogin": "Waiting for browser login on http://localhost:3000…",
-  "validatingToken": "Validating token…",
   "signedInAs": "Signed in as {login}",
   "@signedInAs": {
     "placeholders": {
-      "login": { "type": "String" }
+      "login": {
+        "type": "String"
+      }
     }
   },
   "loginCancelled": "Login cancelled.",
@@ -74,28 +69,38 @@
   "sendMessageHint": "Send a message to #{channel}… (Tab for emotes/@user)",
   "@sendMessageHint": {
     "placeholders": {
-      "channel": { "type": "String" }
+      "channel": {
+        "type": "String"
+      }
     }
   },
   "readOnlySignInHint": "Read-only — sign in to Twitch to chat in #{channel}",
   "@readOnlySignInHint": {
     "placeholders": {
-      "channel": { "type": "String" }
+      "channel": {
+        "type": "String"
+      }
     }
   },
   "tabToComplete": "Tab to complete",
   "replyingTo": "Replying to @{user}: {body}",
   "@replyingTo": {
     "placeholders": {
-      "user": { "type": "String" },
-      "body": { "type": "String" }
+      "user": {
+        "type": "String"
+      },
+      "body": {
+        "type": "String"
+      }
     }
   },
   "waitingForMessages": "Waiting for messages…",
   "newMessagesCount": "{count, plural, =1{1 new message} other{{count} new messages}}",
   "@newMessagesCount": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "scrollToBottom": "Scroll to bottom",
@@ -118,7 +123,9 @@
   "channelHistory": "Channel History ({count})",
   "@channelHistory": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "noMessagesInSession": "No messages recorded in this session.",
@@ -126,13 +133,17 @@
   "timeoutLabel": "Timeout: {duration}",
   "@timeoutLabel": {
     "placeholders": {
-      "duration": { "type": "String" }
+      "duration": {
+        "type": "String"
+      }
     }
   },
   "timeoutAction": "Timeout {duration}",
   "@timeoutAction": {
     "placeholders": {
-      "duration": { "type": "String" }
+      "duration": {
+        "type": "String"
+      }
     }
   },
   "firstTimeChatter": "First time chatter",
@@ -145,7 +156,9 @@
   "pinnedByLabel": "Pinned by {user}",
   "@pinnedByLabel": {
     "placeholders": {
-      "user": { "type": "String" }
+      "user": {
+        "type": "String"
+      }
     }
   },
   "collapsePinnedTooltip": "Collapse pinned message",
@@ -157,7 +170,9 @@
   "quickSwitcherJoinChannel": "Join #{channel}",
   "@quickSwitcherJoinChannel": {
     "placeholders": {
-      "channel": { "type": "String" }
+      "channel": {
+        "type": "String"
+      }
     }
   },
   "searchChatHint": "Search messages or usernames…",
@@ -184,7 +199,9 @@
   "autoModQueueHeader": "AutoMod queue ({count})",
   "@autoModQueueHeader": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "autoModApprove": "Approve",
@@ -198,7 +215,9 @@
   "reloginRequiredScopes": "Re-login required — missing Twitch scopes: {scopes}",
   "@reloginRequiredScopes": {
     "placeholders": {
-      "scopes": { "type": "String" }
+      "scopes": {
+        "type": "String"
+      }
     }
   },
   "reloginAction": "Re-login",
@@ -214,31 +233,41 @@
   "cmdUnknown": "Unknown command: {cmd}",
   "@cmdUnknown": {
     "placeholders": {
-      "cmd": { "type": "String" }
+      "cmd": {
+        "type": "String"
+      }
     }
   },
   "cmdUsageError": "Usage: {usage}",
   "@cmdUsageError": {
     "placeholders": {
-      "usage": { "type": "String" }
+      "usage": {
+        "type": "String"
+      }
     }
   },
   "cmdUserNotFound": "User \"{user}\" not found.",
   "@cmdUserNotFound": {
     "placeholders": {
-      "user": { "type": "String" }
+      "user": {
+        "type": "String"
+      }
     }
   },
   "cmdSuccess": "Command {cmd} succeeded.",
   "@cmdSuccess": {
     "placeholders": {
-      "cmd": { "type": "String" }
+      "cmd": {
+        "type": "String"
+      }
     }
   },
   "cmdFailed": "Command failed: {error}",
   "@cmdFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "cmdDescBan": "Permanently ban a user",
@@ -465,7 +494,9 @@
   "deviceLoginExpiresIn": "Expires in {time}",
   "@deviceLoginExpiresIn": {
     "placeholders": {
-      "time": { "type": "String" }
+      "time": {
+        "type": "String"
+      }
     }
   },
   "deviceLoginTryAgain": "Try again",
@@ -476,22 +507,5 @@
   "authErrAccessDenied": "Authorization was denied on Twitch.",
   "authErrInvalidClientId": "Twitch rejected the Client ID. Check that the Client ID is registered as a Public client.",
   "authErrUnexpected": "Twitch returned an unexpected response.",
-  "authErrRefreshFailed": "Your Twitch session expired. Please sign in again.",
-  "manualTokenWarning": "Don't get tokens from third-party websites. Use the Sign in button.",
-  "authDiagnosticsTitle": "Diagnostics",
-  "authDiagnosticsClientId": "Active Client ID: {maskedId}",
-  "@authDiagnosticsClientId": {
-    "placeholders": {
-      "maskedId": { "type": "String" }
-    }
-  },
-  "authDiagnosticsLastError": "Last error: {error}",
-  "@authDiagnosticsLastError": {
-    "placeholders": {
-      "error": { "type": "String" }
-    }
-  },
-  "authDiagnosticsNoError": "Last error: None",
-  "authDiagnosticsTestButton": "Test sign-in",
-  "authDiagnosticsTestOk": "Twitch accepted the Client ID (device code ready)."
+  "authErrRefreshFailed": "Your Twitch session expired. Please sign in again."
 }

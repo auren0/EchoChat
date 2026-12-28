@@ -1,4 +1,5 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -209,6 +210,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _openBenchmark() {
+    if (kReleaseMode) return;
     // ignore: unawaited_futures
     Navigator.of(
       context,
@@ -457,7 +459,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 onOpenQuickSwitcher: _openQuickSwitcher,
                 onAddChannel: _openAddChannel,
                 onOpenSettings: _openSettings,
-                onOpenBenchmark: _openBenchmark,
+                onOpenBenchmark: kReleaseMode ? null : _openBenchmark,
               ),
               Expanded(
                 child: activeTab == null
@@ -465,7 +467,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         hotkeys: hotkeys,
                         onAddChannel: _openAddChannel,
                         onOpenSettings: _openSettings,
-                        onOpenBenchmark: _openBenchmark,
+                        onOpenBenchmark: kReleaseMode ? null : _openBenchmark,
                       )
                     : Stack(
                         children: <Widget>[
@@ -774,13 +776,13 @@ class _EmptyWelcome extends StatelessWidget {
     this.hotkeys = const HotkeyBindings(),
     required this.onAddChannel,
     required this.onOpenSettings,
-    required this.onOpenBenchmark,
+    this.onOpenBenchmark,
   });
 
   final HotkeyBindings hotkeys;
   final VoidCallback onAddChannel;
   final VoidCallback onOpenSettings;
-  final VoidCallback onOpenBenchmark;
+  final VoidCallback? onOpenBenchmark;
 
   @override
   Widget build(BuildContext context) {
@@ -847,14 +849,15 @@ class _EmptyWelcome extends StatelessWidget {
                       ),
                       label: Text(l10n.twitchLogin),
                     ),
-                    OutlinedButton.icon(
-                      onPressed: onOpenBenchmark,
-                      icon: const Icon(
-                        FluentIcons.top_speed_20_regular,
-                        size: 20,
+                    if (!kReleaseMode && onOpenBenchmark != null)
+                      OutlinedButton.icon(
+                        onPressed: onOpenBenchmark,
+                        icon: const Icon(
+                          FluentIcons.top_speed_20_regular,
+                          size: 20,
+                        ),
+                        label: Text(l10n.benchmarkSpike),
                       ),
-                      label: Text(l10n.benchmarkSpike),
-                    ),
                   ],
                 ),
               ],

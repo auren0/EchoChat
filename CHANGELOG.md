@@ -9,8 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Simpler, reliable Twitch sign-in (Device Code Grant):** Replaced the fragile `localhost:3000` redirect server with Twitch's public-client Device Code Grant flow (`twitch.tv/activate`), complete with automatic code copy, live countdown, animated waiting indicator, secure storage of access and refresh tokens (Windows DPAPI / Linux `0600`), and automatic token refresh before expiry and on HTTP 401.
-- **Built-in Client ID & cleaner Account UI:** Guaranteed the built-in Twitch Client ID is compiled into all release/installer builds without `--dart-define`, simplified the signed-out Account card to a single primary Sign in button, and moved manual token paste (with third-party warning) and sign-in diagnostics into the collapsed Advanced section.
-- **Clearer localized auth errors:** Added specific localized messages (`en`, `ru`, `uk`, `lt`) with "Try again" and safe "Copy details" actions for network errors, expired codes, denied access, rejected Client IDs, and unexpected responses.
+- **Built-in Client ID & streamlined Account UI:** Compiled the built-in Twitch Client ID into all release/installer builds without `--dart-define` and removed the manual OAuth token and Client ID override fields from Settings → Account (developers building from source can still override via `--dart-define=ECHOCHAT_TWITCH_CLIENT_ID=...`).
+- **Clearer localized auth errors:** Added specific localized messages (`en`, `ru`, `uk`, `lt`) with "Try again" and safe "Copy details" actions inside the sign-in dialog for network errors, expired codes, denied access, rejected Client IDs, and unexpected responses.
+
+### Changed
+- **Cleaner release builds:** Excluded the internal benchmark button, benchmark HUD screen, and `--profile-bench` / `--home-bench` harnesses from release builds (kept available in debug and profile builds for development).
 
 ## [0.2.0] - 2026-12-24
 

@@ -93,19 +93,6 @@ class AuthNeedsReloginNotifier extends Notifier<bool> {
   void setNeedsRelogin(bool value) => state = value;
 }
 
-/// Stores the most recent safe Twitch auth diagnostic error (never includes
-/// tokens) for display in Settings -> Account -> Advanced -> Diagnostics.
-final lastAuthErrorProvider = NotifierProvider<LastAuthErrorNotifier, String?>(
-  LastAuthErrorNotifier.new,
-);
-
-class LastAuthErrorNotifier extends Notifier<String?> {
-  @override
-  String? build() => null;
-
-  void setError(String? details) => state = details;
-}
-
 /// Precompiled filter & banword engine that recompiles only when [AppSettings.filters]
 /// changes, keeping per-message ingestion fast at 100+ msg/s.
 final filterEngineProvider = Provider<CompiledFilterEngine>((ref) {
@@ -337,9 +324,6 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void resetAllHotkeys() =>
       _update(state.copyWith(hotkeys: state.hotkeys.resetAll()));
 
-  void setTwitchClientId(String id) =>
-      _update(state.copyWith(twitchClientId: id.trim()));
-
   void setModButtons(List<PersistedModButton> buttons) =>
       _update(state.copyWith(modButtons: buttons));
 
@@ -402,9 +386,6 @@ class SettingsNotifier extends Notifier<AppSettings> {
     if (!force && !account.isExpiringSoon()) return account;
     if (!account.canRefresh) {
       if (force) {
-        ref
-            .read(lastAuthErrorProvider.notifier)
-            .setError('Session expired (no refresh token). Please sign in again.');
         ref.read(authNeedsReloginProvider.notifier).setNeedsRelogin(true);
         await signOut();
       }
@@ -414,32 +395,25 @@ class SettingsNotifier extends Notifier<AppSettings> {
     try {
       final refreshed = await ref
           .read(twitchAuthServiceProvider)
-          .refreshAccountToken(
-            account,
-            customClientIdOverride: state.twitchClientId,
-          );
+          .refreshAccountToken(account);
       if (!ref.mounted) return null;
       await setAccount(refreshed);
       return refreshed;
     } on TwitchAuthException catch (e) {
       if (!ref.mounted) return null;
-      ref.read(lastAuthErrorProvider.notifier).setError(e.debugDetails);
       if (e.code == TwitchAuthErrorCode.refreshFailed ||
           e.code == TwitchAuthErrorCode.invalidClientId) {
         ref.read(authNeedsReloginProvider.notifier).setNeedsRelogin(true);
         await signOut();
       }
       return null;
-    } catch (e) {
-      if (!ref.mounted) return null;
-      ref.read(lastAuthErrorProvider.notifier).setError('Refresh error: $e');
+    } catch (_) {
       return null;
     }
   }
 
   Future<void> setAccount(AuthAccount account) async {
     ref.read(authNeedsReloginProvider.notifier).setNeedsRelogin(false);
-    ref.read(lastAuthErrorProvider.notifier).setError(null);
     _update(state.copyWith(account: account));
     _scheduleProactiveRefresh(account);
     await ref

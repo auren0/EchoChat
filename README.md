@@ -31,7 +31,7 @@ EchoChat is a native desktop chat client built with Flutter for **Windows** and 
 - **Customizable Hotkeys** — Rebindable keyboard shortcuts with conflict detection, live tooltip updates, and one-click reset.
 - **Themes & Personalization** — **System**, **Dark**, **OLED** (pure black), and **Light** themes with customizable **accent color**.
 - **Multilingual UI** — Built-in translations for **English (`en`)**, **Russian (`ru`)**, **Ukrainian (`uk`)**, and **Lithuanian (`lt`)**.
-- **Smooth Scrolling & High Performance** — Custom desktop **smooth scrolling engine** (toggleable in Settings) and tasteful animations that stay out of the way during chat floods. Benchmarked at **p95 build and raster frame times under 4 ms at 100 msg/s** sustained throughput (automatically bypassing per-message entry animations during bursts > ~15 msg/s).
+- **Smooth Scrolling & High Performance** — Custom desktop **smooth scrolling engine** (toggleable in Settings) and tasteful animations that stay out of the way during chat floods. Measured in profile builds at **p95 build and raster frame times under 4 ms at 100 msg/s** sustained throughput (automatically bypassing per-message entry animations during bursts > ~15 msg/s).
 
 ## Screenshots
 
@@ -74,8 +74,6 @@ EchoChat includes a built-in Twitch Public Client ID and uses Twitch's **Device 
 
 > Reading chat works without signing in. Sign in to send messages and use moderation tools. Tokens are stored securely and refreshed automatically.
 
-**Advanced (optional):** If you want to use your own Twitch Developer application, register it as a **Public** client at [dev.twitch.tv/console](https://dev.twitch.tv/console) and enter its Client ID under **Settings → Account → Advanced (usually not needed)** (or pass `--dart-define=ECHOCHAT_TWITCH_CLIENT_ID=<your-client-id>` when building).
-
 ## Build from Source
 
 ### Prerequisites
@@ -101,7 +99,7 @@ flutter run -d linux
 
 # Build release binary
 flutter build windows --release
-# or with a custom Twitch Client ID
+# or override the built-in Twitch Client ID with your own Public client from dev.twitch.tv/console
 flutter build windows --release --dart-define=ECHOCHAT_TWITCH_CLIENT_ID=your_client_id
 ```
 

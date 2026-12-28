@@ -119,14 +119,12 @@ class _TwitchDeviceLoginDialogState
         isCancelled: () => _cancelled || !mounted,
       );
       if (!mounted || _cancelled) return;
-      ref.read(lastAuthErrorProvider.notifier).setError(null);
       Navigator.of(context).pop<AuthAccount>(account);
     } on TwitchAuthException catch (e) {
       if (!mounted || _cancelled || e.code == TwitchAuthErrorCode.cancelled) {
         return;
       }
       _countdownTimer?.cancel();
-      ref.read(lastAuthErrorProvider.notifier).setError(e.debugDetails);
       setState(() {
         _requestingCode = false;
         _error = e;
@@ -138,7 +136,6 @@ class _TwitchDeviceLoginDialogState
         code: TwitchAuthErrorCode.unexpectedResponse,
         debugDetails: 'Unexpected sign-in failure: $e',
       );
-      ref.read(lastAuthErrorProvider.notifier).setError(wrapped.debugDetails);
       setState(() {
         _requestingCode = false;
         _error = wrapped;

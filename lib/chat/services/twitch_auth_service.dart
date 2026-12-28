@@ -117,11 +117,10 @@ class TwitchAuthService {
     defaultValue: defaultClientId,
   );
 
-  /// Resolves the active Client ID from an optional runtime override,
-  /// guaranteeing a non-empty built-in Client ID in all builds.
-  static String resolveClientId(String customOverride) {
-    final trimmed = customOverride.trim();
-    if (trimmed.isNotEmpty) return trimmed;
+  /// Resolves the active Client ID compiled into the app (defaulting to
+  /// [defaultClientId] unless overridden at build time via
+  /// `--dart-define=ECHOCHAT_TWITCH_CLIENT_ID=...`).
+  static String resolveClientId() {
     final envId = builtInClientId.trim();
     return envId.isNotEmpty ? envId : defaultClientId;
   }
@@ -443,10 +442,7 @@ class TwitchAuthService {
 
   /// Refreshes an expired or expiring access token using the stored
   /// `refresh_token` for a Public Twitch client (no client_secret required).
-  Future<AuthAccount> refreshAccountToken(
-    AuthAccount account, {
-    String customClientIdOverride = '',
-  }) async {
+  Future<AuthAccount> refreshAccountToken(AuthAccount account) async {
     final refreshToken = account.refreshToken?.trim() ?? '';
     if (refreshToken.isEmpty) {
       throw const TwitchAuthException(
@@ -457,7 +453,7 @@ class TwitchAuthService {
 
     final clientId = account.clientId.trim().isNotEmpty
         ? account.clientId.trim()
-        : resolveClientId(customClientIdOverride);
+        : resolveClientId();
 
     final http.Response resp;
     try {
@@ -674,12 +670,6 @@ class TwitchAuthService {
       expiresAt: expiresAt,
     );
   }
-
-  /// Diagnostic check: verifies that Twitch accepts the active Client ID for
-  /// Device Code Grant without signing in.
-  Future<DeviceCodeSession> testSignInConfiguration({
-    required String clientId,
-  }) => startDeviceCodeFlow(clientId: clientId);
 
   static Map<String, dynamic>? _tryDecodeJsonMap(String body) {
     try {

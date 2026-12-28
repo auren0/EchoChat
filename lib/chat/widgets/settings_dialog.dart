@@ -38,8 +38,6 @@ class SettingsDialog extends ConsumerStatefulWidget {
 
 class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   late SettingsPage _page = widget.initialPage;
-  late final TextEditingController _clientIdCtrl;
-  final TextEditingController _manualTokenCtrl = TextEditingController();
   final TextEditingController _searchCtrl = TextEditingController();
   final SmoothScrollController _navScrollCtrl = SmoothScrollController();
   final FocusNode _hotkeyCaptureFocus = FocusNode(
@@ -48,12 +46,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   HotkeyAction? _recordingHotkey;
   String? _hotkeyError;
   bool _signingIn = false;
-  bool _testingSignIn = false;
-  bool _advancedExpanded = false;
   String? _authMessage;
-  TwitchAuthException? _lastUiAuthError;
-  bool _authError = false;
-  bool _detailsCopied = false;
   String _searchQuery = '';
 
   static const List<Color> _seedSwatches = <Color>[
@@ -68,17 +61,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   static const List<int> _messageLimitOptions = <int>[1000, 2500, 5000, 10000];
 
   @override
-  void initState() {
-    super.initState();
-    _clientIdCtrl = TextEditingController(
-      text: ref.read(settingsProvider).twitchClientId,
-    );
-  }
-
-  @override
   void dispose() {
-    _clientIdCtrl.dispose();
-    _manualTokenCtrl.dispose();
     _searchCtrl.dispose();
     _navScrollCtrl.dispose();
     _hotkeyCaptureFocus.dispose();
@@ -160,15 +143,10 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
 
   Future<void> _startDeviceLogin() async {
     final l10n = context.l10n;
-    final customId = _clientIdCtrl.text.trim();
-    final effectiveClientId = TwitchAuthService.resolveClientId(customId);
-    ref.read(settingsProvider.notifier).setTwitchClientId(customId);
+    final effectiveClientId = TwitchAuthService.resolveClientId();
     setState(() {
       _signingIn = true;
-      _authError = false;
-      _lastUiAuthError = null;
       _authMessage = null;
-      _detailsCopied = false;
     });
 
     final account = await showDialog<AuthAccount>(
@@ -182,8 +160,6 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       if (!mounted) return;
       setState(() {
         _signingIn = false;
-        _authError = false;
-        _lastUiAuthError = null;
         _authMessage = l10n.signedInAs(account.displayName);
       });
     } else {
@@ -191,121 +167,6 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
         _signingIn = false;
       });
     }
-  }
-
-  Future<void> _applyManualToken() async {
-    final l10n = context.l10n;
-    final raw = _manualTokenCtrl.text.trim();
-    if (raw.isEmpty) return;
-    setState(() {
-      _signingIn = true;
-      _authError = false;
-      _lastUiAuthError = null;
-      _detailsCopied = false;
-      _authMessage = l10n.validatingToken;
-    });
-    try {
-      final account = await ref
-          .read(twitchAuthServiceProvider)
-          .validateToken(raw);
-      await ref.read(settingsProvider.notifier).setAccount(account);
-      _manualTokenCtrl.clear();
-      if (!mounted) return;
-      setState(() {
-        _signingIn = false;
-        _authError = false;
-        _lastUiAuthError = null;
-        _authMessage = l10n.signedInAs(account.login);
-      });
-    } on TwitchAuthException catch (e) {
-      ref.read(lastAuthErrorProvider.notifier).setError(e.debugDetails);
-      if (!mounted) return;
-      setState(() {
-        _signingIn = false;
-        _authError = true;
-        _lastUiAuthError = e;
-        _authMessage = localizedTwitchAuthError(l10n, e.code);
-      });
-    } catch (e) {
-      final wrapped = TwitchAuthException(
-        code: TwitchAuthErrorCode.unexpectedResponse,
-        debugDetails: 'Manual token validation error: $e',
-      );
-      ref.read(lastAuthErrorProvider.notifier).setError(wrapped.debugDetails);
-      if (!mounted) return;
-      setState(() {
-        _signingIn = false;
-        _authError = true;
-        _lastUiAuthError = wrapped;
-        _authMessage = localizedTwitchAuthError(l10n, wrapped.code);
-      });
-    }
-  }
-
-  Future<void> _testSignInDiagnostics() async {
-    final l10n = context.l10n;
-    final customId = _clientIdCtrl.text.trim();
-    final effectiveClientId = TwitchAuthService.resolveClientId(customId);
-    ref.read(settingsProvider.notifier).setTwitchClientId(customId);
-    setState(() {
-      _testingSignIn = true;
-      _authError = false;
-      _lastUiAuthError = null;
-      _detailsCopied = false;
-    });
-    try {
-      await ref
-          .read(twitchAuthServiceProvider)
-          .testSignInConfiguration(clientId: effectiveClientId);
-      ref.read(lastAuthErrorProvider.notifier).setError(null);
-      if (!mounted) return;
-      setState(() {
-        _testingSignIn = false;
-        _authError = false;
-        _lastUiAuthError = null;
-        _authMessage = l10n.authDiagnosticsTestOk;
-      });
-    } on TwitchAuthException catch (e) {
-      ref.read(lastAuthErrorProvider.notifier).setError(e.debugDetails);
-      if (!mounted) return;
-      setState(() {
-        _testingSignIn = false;
-        _authError = true;
-        _lastUiAuthError = e;
-        _authMessage = localizedTwitchAuthError(l10n, e.code);
-      });
-    } catch (e) {
-      final wrapped = TwitchAuthException(
-        code: TwitchAuthErrorCode.unexpectedResponse,
-        debugDetails: 'Test sign-in failed: $e',
-      );
-      ref.read(lastAuthErrorProvider.notifier).setError(wrapped.debugDetails);
-      if (!mounted) return;
-      setState(() {
-        _testingSignIn = false;
-        _authError = true;
-        _lastUiAuthError = wrapped;
-        _authMessage = localizedTwitchAuthError(l10n, wrapped.code);
-      });
-    }
-  }
-
-  Future<void> _copyAuthErrorDetails() async {
-    final err = _lastUiAuthError;
-    if (err == null) return;
-    final effectiveClientId = TwitchAuthService.resolveClientId(
-      _clientIdCtrl.text,
-    );
-    await Clipboard.setData(
-      ClipboardData(
-        text: formatAuthDiagnosticDetails(
-          clientId: effectiveClientId,
-          error: err,
-        ),
-      ),
-    );
-    if (!mounted) return;
-    setState(() => _detailsCopied = true);
   }
 
   void _addPresetModButton(AppSettings settings, PersistedModButton preset) {
@@ -319,7 +180,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       icon: FluentIcons.person_20_regular,
       selectedIcon: FluentIcons.person_20_filled,
       title: l10n.sectionAccount,
-      keywords: 'twitch login oauth token client scopes',
+      keywords: 'twitch login sign in account scopes',
     ),
     _NavPageSpec(
       page: SettingsPage.appearance,
@@ -879,269 +740,19 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: _authError
-                  ? scheme.errorContainer.withValues(alpha: 0.5)
-                  : scheme.primaryContainer.withValues(alpha: 0.45),
+              color: scheme.primaryContainer.withValues(alpha: 0.45),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  _authMessage!,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: _authError
-                        ? scheme.onErrorContainer
-                        : scheme.onPrimaryContainer,
-                  ),
-                ),
-                if (_authError && _lastUiAuthError != null) ...<Widget>[
-                  const SizedBox(height: 8),
-                  Row(
-                    children: <Widget>[
-                      OutlinedButton.icon(
-                        onPressed: _copyAuthErrorDetails,
-                        style: EchoChatSizing.rowButtonStyle(
-                          height: EchoChatSizing.compactHeight,
-                          radius: EchoChatSizing.compactRadius,
-                        ),
-                        icon: Icon(
-                          _detailsCopied
-                              ? FluentIcons.checkmark_20_regular
-                              : FluentIcons.copy_20_regular,
-                          size: 16,
-                        ),
-                        label: Text(
-                          _detailsCopied
-                              ? l10n.deviceLoginDetailsCopied
-                              : l10n.deviceLoginCopyDetails,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton.tonalIcon(
-                        onPressed: _signingIn ? null : _startDeviceLogin,
-                        style: EchoChatSizing.rowButtonStyle(
-                          height: EchoChatSizing.compactHeight,
-                          radius: EchoChatSizing.compactRadius,
-                        ),
-                        icon: const Icon(
-                          FluentIcons.arrow_clockwise_20_regular,
-                          size: 16,
-                        ),
-                        label: Text(l10n.deviceLoginTryAgain),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
+            child: Text(
+              _authMessage!,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onPrimaryContainer,
+              ),
             ),
           ),
         ],
-
-        const SizedBox(height: 10),
-        ListTile(
-          shape: EchoChatSizing.tileShape(),
-          contentPadding: EchoChatSizing.tilePadding,
-          leading: const EchoChatLeadingIcon(icon: FluentIcons.code_20_regular),
-          title: Text(
-            l10n.advanced,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-          ),
-          subtitle: Text(
-            l10n.advancedDesc,
-            style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
-          ),
-          trailing: AnimatedRotation(
-            turns: _advancedExpanded ? 0.5 : 0.0,
-            duration: ext.motionFast,
-            curve: ext.motionCurve,
-            child: const Icon(FluentIcons.chevron_down_20_regular, size: 20),
-          ),
-          onTap: () => setState(() => _advancedExpanded = !_advancedExpanded),
-        ),
-        AnimatedSize(
-          duration: ext.motionNormal,
-          curve: ext.motionCurve,
-          alignment: Alignment.topCenter,
-          child: _advancedExpanded
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      _SettingRowLabel(label: l10n.twitchClientIdLabel),
-                      const SizedBox(height: 6),
-                      EchoChatTextField(
-                        controller: _clientIdCtrl,
-                        hintText: l10n.twitchClientIdHint,
-                        onChanged: (value) {
-                          notifier.setTwitchClientId(value);
-                          setState(() {});
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                      _SettingRowLabel(label: l10n.manualTokenLabel),
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.tertiaryContainer.withValues(
-                            alpha: 0.45,
-                          ),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          children: <Widget>[
-                            Icon(
-                              FluentIcons.warning_20_regular,
-                              size: 18,
-                              color: scheme.onTertiaryContainer,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                l10n.manualTokenWarning,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: scheme.onTertiaryContainer,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: EchoChatTextField(
-                              controller: _manualTokenCtrl,
-                              obscureText: true,
-                              hintText: l10n.manualTokenHint,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          FilledButton.tonal(
-                            onPressed: _signingIn ? null : _applyManualToken,
-                            style: EchoChatSizing.rowButtonStyle(
-                              height: EchoChatSizing.inputHeight,
-                              radius: EchoChatSizing.inputRadius,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                            ),
-                            child: Text(l10n.useToken),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      // Diagnostics block
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHigh.withValues(
-                            alpha: 0.55,
-                          ),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: scheme.outlineVariant.withValues(
-                              alpha: 0.35,
-                            ),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            Row(
-                              children: <Widget>[
-                                Icon(
-                                  FluentIcons.stethoscope_20_regular,
-                                  size: 18,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    l10n.authDiagnosticsTitle,
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                FilledButton.tonalIcon(
-                                  onPressed: _testingSignIn
-                                      ? null
-                                      : _testSignInDiagnostics,
-                                  style: EchoChatSizing.rowButtonStyle(
-                                    height: EchoChatSizing.compactHeight,
-                                    radius: EchoChatSizing.compactRadius,
-                                  ),
-                                  icon: _testingSignIn
-                                      ? const SizedBox(
-                                          width: 14,
-                                          height: 14,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : const Icon(
-                                          FluentIcons.plug_connected_20_regular,
-                                          size: 16,
-                                        ),
-                                  label: Text(l10n.authDiagnosticsTestButton),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              l10n.authDiagnosticsClientId(
-                                TwitchAuthService.maskClientId(
-                                  TwitchAuthService.resolveClientId(
-                                    _clientIdCtrl.text,
-                                  ),
-                                ),
-                              ),
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Builder(
-                              builder: (_) {
-                                final lastErr = ref.watch(
-                                  lastAuthErrorProvider,
-                                );
-                                return Text(
-                                  lastErr == null || lastErr.isEmpty
-                                      ? l10n.authDiagnosticsNoError
-                                      : l10n.authDiagnosticsLastError(lastErr),
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: lastErr == null || lastErr.isEmpty
-                                        ? scheme.onSurfaceVariant
-                                        : scheme.error,
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
       ],
     );
   }

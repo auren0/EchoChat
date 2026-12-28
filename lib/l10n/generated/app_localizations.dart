@@ -273,42 +273,6 @@ abstract class AppLocalizations {
   /// **'Advanced (usually not needed)'**
   String get advanced;
 
-  /// No description provided for @advancedDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom Client ID, manual token, and sign-in diagnostics'**
-  String get advancedDesc;
-
-  /// No description provided for @twitchClientIdLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Twitch Client ID (optional override)'**
-  String get twitchClientIdLabel;
-
-  /// No description provided for @twitchClientIdHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Leave blank to use EchoChat\'s built-in Client ID'**
-  String get twitchClientIdHint;
-
-  /// No description provided for @manualTokenLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Paste OAuth access token'**
-  String get manualTokenLabel;
-
-  /// No description provided for @manualTokenHint.
-  ///
-  /// In en, this message translates to:
-  /// **'oauth:xxxxxxxx…'**
-  String get manualTokenHint;
-
-  /// No description provided for @useToken.
-  ///
-  /// In en, this message translates to:
-  /// **'Use Token'**
-  String get useToken;
-
   /// No description provided for @cancel.
   ///
   /// In en, this message translates to:
@@ -320,12 +284,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Waiting for browser login on http://localhost:3000…'**
   String get waitingForBrowserLogin;
-
-  /// No description provided for @validatingToken.
-  ///
-  /// In en, this message translates to:
-  /// **'Validating token…'**
-  String get validatingToken;
 
   /// No description provided for @signedInAs.
   ///
@@ -1934,48 +1892,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your Twitch session expired. Please sign in again.'**
   String get authErrRefreshFailed;
-
-  /// No description provided for @manualTokenWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Don\'t get tokens from third-party websites. Use the Sign in button.'**
-  String get manualTokenWarning;
-
-  /// No description provided for @authDiagnosticsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Diagnostics'**
-  String get authDiagnosticsTitle;
-
-  /// No description provided for @authDiagnosticsClientId.
-  ///
-  /// In en, this message translates to:
-  /// **'Active Client ID: {maskedId}'**
-  String authDiagnosticsClientId(String maskedId);
-
-  /// No description provided for @authDiagnosticsLastError.
-  ///
-  /// In en, this message translates to:
-  /// **'Last error: {error}'**
-  String authDiagnosticsLastError(String error);
-
-  /// No description provided for @authDiagnosticsNoError.
-  ///
-  /// In en, this message translates to:
-  /// **'Last error: None'**
-  String get authDiagnosticsNoError;
-
-  /// No description provided for @authDiagnosticsTestButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Test sign-in'**
-  String get authDiagnosticsTestButton;
-
-  /// No description provided for @authDiagnosticsTestOk.
-  ///
-  /// In en, this message translates to:
-  /// **'Twitch accepted the Client ID (device code ready).'**
-  String get authDiagnosticsTestOk;
 }
 
 class _AppLocalizationsDelegate

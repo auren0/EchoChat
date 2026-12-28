@@ -1,4 +1,5 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,7 +21,7 @@ class ChannelTabBar extends StatelessWidget {
     required this.onCloseTab,
     required this.onAddChannel,
     required this.onOpenSettings,
-    required this.onOpenBenchmark,
+    this.onOpenBenchmark,
     this.onReorderTabs,
     this.onOpenQuickSwitcher,
     this.hotkeys = const HotkeyBindings(),
@@ -34,7 +35,7 @@ class ChannelTabBar extends StatelessWidget {
   final ValueChanged<int> onCloseTab;
   final VoidCallback onAddChannel;
   final VoidCallback onOpenSettings;
-  final VoidCallback onOpenBenchmark;
+  final VoidCallback? onOpenBenchmark;
   final void Function(int oldIndex, int newIndex)? onReorderTabs;
   final VoidCallback? onOpenQuickSwitcher;
   final HotkeyBindings hotkeys;
@@ -261,12 +262,14 @@ class ChannelTabBar extends StatelessWidget {
           ],
           _ConnectionChip(status: twitchStatus, user: loggedInUser),
           const SizedBox(width: 4),
-          IconButton(
-            onPressed: onOpenBenchmark,
-            tooltip: l10n.benchmarkTooltip,
-            icon: const Icon(FluentIcons.top_speed_20_regular, size: 20),
-          ),
-          const SizedBox(width: 2),
+          if (!kReleaseMode && onOpenBenchmark != null) ...<Widget>[
+            IconButton(
+              onPressed: onOpenBenchmark,
+              tooltip: l10n.benchmarkTooltip,
+              icon: const Icon(FluentIcons.top_speed_20_regular, size: 20),
+            ),
+            const SizedBox(width: 2),
+          ],
           IconButton(
             onPressed: onOpenSettings,
             tooltip: EchoChatHotkeys.formatTooltip(

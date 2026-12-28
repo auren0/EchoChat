@@ -16,16 +16,8 @@ void main() {
       expect(TwitchAuthService.defaultClientId.trim(), isNotEmpty);
       expect(TwitchAuthService.builtInClientId.trim(), isNotEmpty);
       expect(
-        TwitchAuthService.resolveClientId(''),
+        TwitchAuthService.resolveClientId(),
         equals(TwitchAuthService.defaultClientId),
-      );
-      expect(
-        TwitchAuthService.resolveClientId('   '),
-        equals(TwitchAuthService.defaultClientId),
-      );
-      expect(
-        TwitchAuthService.resolveClientId('custom_client_id_123'),
-        equals('custom_client_id_123'),
       );
     });
 

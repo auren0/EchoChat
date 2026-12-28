@@ -103,34 +103,11 @@ class AppLocalizationsLt extends AppLocalizations {
   String get advanced => 'Išplėstiniai (paprastai nereikia)';
 
   @override
-  String get advancedDesc =>
-      'Savitas Client ID, rankinis prieigos raktas ir prisijungimo diagnostika';
-
-  @override
-  String get twitchClientIdLabel => 'Twitch Client ID (nebūtina)';
-
-  @override
-  String get twitchClientIdHint =>
-      'Palikite tuščią, kad būtų naudojamas EchoChat Client ID';
-
-  @override
-  String get manualTokenLabel => 'Įklijuokite OAuth prieigos raktą';
-
-  @override
-  String get manualTokenHint => 'oauth:xxxxxxxx…';
-
-  @override
-  String get useToken => 'Naudoti raktą';
-
-  @override
   String get cancel => 'Atšaukti';
 
   @override
   String get waitingForBrowserLogin =>
       'Laukiama prisijungimo naršyklėje (http://localhost:3000)…';
-
-  @override
-  String get validatingToken => 'Tikrinamas raktas…';
 
   @override
   String signedInAs(String login) {
@@ -1039,31 +1016,4 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get authErrRefreshFailed =>
       'Jūsų Twitch sesija pasibaigė. Prisijunkite iš naujo.';
-
-  @override
-  String get manualTokenWarning =>
-      'Neimkite prieigos raktų iš trečiųjų šalių svetainių. Naudokite mygtuką „Prisijungti per Twitch“.';
-
-  @override
-  String get authDiagnosticsTitle => 'Diagnostika';
-
-  @override
-  String authDiagnosticsClientId(String maskedId) {
-    return 'Aktyvus Client ID: $maskedId';
-  }
-
-  @override
-  String authDiagnosticsLastError(String error) {
-    return 'Paskutinė klaida: $error';
-  }
-
-  @override
-  String get authDiagnosticsNoError => 'Paskutinė klaida: nėra';
-
-  @override
-  String get authDiagnosticsTestButton => 'Tikrinti prisijungimą';
-
-  @override
-  String get authDiagnosticsTestOk =>
-      'Twitch priėmė Client ID (įrenginio kodas paruoštas).';
 }

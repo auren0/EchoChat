@@ -1,27 +1,25 @@
-# EchoChat v0.2.1
+## EchoChat v0.2.1
 
-## Fixes
+### What's New
+- **Simpler, reliable Twitch sign-in (Device Code Grant):** Replaced the local `localhost:3000` redirect server with Twitch's public-client Device Code Grant flow (`twitch.tv/activate`). Clicking **Sign in with Twitch** automatically copies your activation code, opens `twitch.tv/activate`, shows a live countdown and waiting indicator, stores tokens securely (Windows DPAPI / Linux `0600`), and refreshes them automatically before expiry and on HTTP 401.
+- **Built-in Client ID & cleaner Account UI:** The Twitch Public Client ID is compiled into release builds out of the box with no extra configuration. Removed the manual OAuth token and Client ID override fields from **Settings → Account** so signing in is a single button.
+- **Clearer localized auth errors:** Added clear localized messages (`en`, `ru`, `uk`, `lt`) inside the sign-in dialog with **Try again** and safe **Copy details** actions (never exposing tokens).
+- **Cleaner release builds:** Excluded internal benchmark UI and `--profile-bench` / `--home-bench` harnesses from release builds (still available in debug and profile builds for development).
 
-- **Simpler and more reliable Twitch sign-in (Device Code Grant):** Replaced the `localhost:3000` browser redirect flow with Twitch's public-client Device Code flow (`twitch.tv/activate`). Press **Sign in with Twitch**, click **Open twitch.tv/activate** (the code is copied automatically), authorize, and return to EchoChat. Access and refresh tokens are stored securely and refreshed automatically.
-- **Built-in Client ID:** Guaranteed EchoChat's built-in Twitch Client ID is compiled into all release and installer builds without extra build flags, with a simplified one-button signed-out Account screen and an optional collapsed **Advanced (usually not needed)** section.
-- **Clearer errors & diagnostics:** Added specific localized error messages (`en`, `ru`, `uk`, `lt`) with **Try again** and safe **Copy details** actions (no internet, expired code, access denied, rejected Client ID, unexpected response), plus sign-in diagnostics in Advanced.
-
-## Downloads
-
-- **Windows Installer (recommended):** `EchoChat-Setup-0.2.1.exe` (11.14 MB) — per-user install by default (no admin required), Start Menu & optional Desktop shortcut, bundled VC++ runtime DLLs.
-- **Windows Portable Zip:** `EchoChat-0.2.1-windows-portable.zip` (12.96 MB) — extract and run `echochat.exe`.
+### Downloads
+- **Windows Installer (recommended):** `EchoChat-Setup-0.2.1.exe`
+- **Windows Portable:** `EchoChat-0.2.1-windows-portable.zip`
 
 ---
 
-# EchoChat v0.2.1
+## EchoChat v0.2.1 (Русский)
 
-## Исправления
+### Что нового
+- **Простой и надёжный вход в Twitch (Device Code Grant):** Локальный сервер редиректа `localhost:3000` заменён на официальный поток Twitch Device Code Grant (`twitch.tv/activate`). При нажатии **Войти через Twitch** код активации копируется автоматически, открывается `twitch.tv/activate`, отображаются таймер и индикатор ожидания, а токены сохраняются защищённо (Windows DPAPI / Linux `0600`) и автоматически обновляются до истечения срока действия и при HTTP 401.
+- **Встроенный Client ID и чистый экран аккаунта:** Публичный Twitch Client ID встроен в релизные сборки по умолчанию без дополнительной настройки. Поля ручного ввода OAuth-токена и Client ID удалены из **Настройки → Аккаунт** — для входа осталась одна кнопка.
+- **Понятные локализованные ошибки входа:** Добавлены локализованные сообщения (`en`, `ru`, `uk`, `lt`) в диалоге входа с кнопками **Повторить** и безопасного **Копировать детали** (без утечки токенов).
+- **Чистые релизные сборки:** Внутренняя кнопка бенчмарка, экран HUD бенчмарка и флаги `--profile-bench` / `--home-bench` исключены из релизных сборок (сохранены в debug- и profile-сборках для разработки).
 
-- **Более простой и надёжный вход в Twitch (Device Code):** Локальный редирект `localhost:3000` заменён на официальный поток входа по коду устройства (`twitch.tv/activate`). Нажмите **Войти через Twitch**, затем **Открыть twitch.tv/activate** (код копируется автоматически), подтвердите вход и вернитесь в EchoChat. Токены доступа и обновления хранятся защищённо и обновляются автоматически.
-- **Встроенный Client ID:** Встроенный Twitch Client ID гарантированно включён во все релизные сборки и установщик; экран входа упрощён до одной основной кнопки, а ручной ввод токена и свой Client ID скрыты в свёрнутом разделе **Дополнительно (обычно не требуется)**.
-- **Понятные сообщения об ошибках и диагностика:** Добавлены локализованные сообщения об ошибках (`en`, `ru`, `uk`, `lt`) с кнопками **Повторить** и **Скопировать детали** (нет интернета, код истёк, доступ отклонён, отклонён Client ID, неожиданный ответ), а также блок диагностики в «Дополнительно».
-
-## Файлы для скачивания
-
-- **Установщик Windows (рекомендуется):** `EchoChat-Setup-0.2.1.exe` (11.14 МБ) — установка для текущего пользователя по умолчанию (без прав администратора), ярлык в меню «Пуск», опциональный ярлык на рабочем столе и встроенные DLL Visual C++.
-- **Портативный архив Windows:** `EchoChat-0.2.1-windows-portable.zip` (12.96 МБ) — распакуйте и запустите `echochat.exe`.
+### Загрузки
+- **Установщик Windows (рекомендуется):** `EchoChat-Setup-0.2.1.exe`
+- **Портативная версия Windows:** `EchoChat-0.2.1-windows-portable.zip`

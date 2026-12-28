@@ -213,7 +213,7 @@ void main() {
     expect(find.text('League of Legends'), findsOneWidget);
   });
 
-  testWidgets('SettingsDialog shows 7 pages, collapsed Advanced, inline language chips & no zero-padding ListTiles', (
+  testWidgets('SettingsDialog shows 7 pages, clean Account page, inline language chips & no zero-padding ListTiles', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1000, 760));
@@ -246,9 +246,9 @@ void main() {
     expect(find.text('Hotkeys'), findsOneWidget);
     expect(find.text('About'), findsOneWidget);
     expect(find.text('Sign in with Twitch'), findsOneWidget);
-    expect(find.text('Advanced (usually not needed)'), findsOneWidget);
-    // Client ID field is hidden until Advanced is expanded.
+    expect(find.text('Advanced (usually not needed)'), findsNothing);
     expect(find.text('Twitch Client ID (optional override)'), findsNothing);
+    expect(find.text('Paste OAuth access token'), findsNothing);
 
     // Switch to Appearance page and verify inline language ChoiceChips (no DropdownButton popup).
     await tester.tap(find.text('Appearance'));

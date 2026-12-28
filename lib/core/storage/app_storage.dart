@@ -237,7 +237,6 @@ class AppSettings {
     this.showModButtons = false,
     this.deletedMessageMode = DeletedMessageMode.strikeThrough,
     this.clearedChatMessageMode = DeletedMessageMode.strikeThrough,
-    this.twitchClientId = '',
     this.modButtons = defaultModButtons,
     this.favoriteEmotes = const <String>[],
     this.savedTabs = const <SavedChannelTab>[],
@@ -288,7 +287,6 @@ class AppSettings {
 
   bool get showTimestamps => timestampFormat != TimestampFormat.off;
   bool get pauseOnHover => chatPauseMode == ChatPauseMode.onHover;
-  final String twitchClientId;
   final List<PersistedModButton> modButtons;
   final List<String> favoriteEmotes;
   final List<SavedChannelTab> savedTabs;
@@ -325,7 +323,6 @@ class AppSettings {
     bool? showModButtons,
     DeletedMessageMode? deletedMessageMode,
     DeletedMessageMode? clearedChatMessageMode,
-    String? twitchClientId,
     List<PersistedModButton>? modButtons,
     List<String>? favoriteEmotes,
     List<SavedChannelTab>? savedTabs,
@@ -369,7 +366,6 @@ class AppSettings {
       deletedMessageMode: deletedMessageMode ?? this.deletedMessageMode,
       clearedChatMessageMode:
           clearedChatMessageMode ?? this.clearedChatMessageMode,
-      twitchClientId: twitchClientId ?? this.twitchClientId,
       modButtons: modButtons ?? this.modButtons,
       favoriteEmotes: favoriteEmotes ?? this.favoriteEmotes,
       savedTabs: savedTabs ?? this.savedTabs,
@@ -405,7 +401,6 @@ class AppSettings {
     'showModButtons': showModButtons,
     'deletedMessageMode': deletedMessageMode.name,
     'clearedChatMessageMode': clearedChatMessageMode.name,
-    'twitchClientId': twitchClientId,
     'modButtons': modButtons.map((b) => b.toJson()).toList(),
     'favoriteEmotes': favoriteEmotes,
     'savedTabs': savedTabs.map((t) => t.toJson()).toList(),
@@ -502,7 +497,6 @@ class AppSettings {
         (m) => m.name == json['clearedChatMessageMode'],
         orElse: () => DeletedMessageMode.strikeThrough,
       ),
-      twitchClientId: (json['twitchClientId'] as String?) ?? '',
       modButtons: (parsedMod != null && parsedMod.isNotEmpty)
           ? parsedMod
           : defaultModButtons,

@@ -103,33 +103,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get advanced => 'Дополнительно (обычно не требуется)';
 
   @override
-  String get advancedDesc => 'Свой Client ID, ручной токен и диагностика входа';
-
-  @override
-  String get twitchClientIdLabel => 'Twitch Client ID (необязательно)';
-
-  @override
-  String get twitchClientIdHint =>
-      'Оставьте пустым для встроенного Client ID EchoChat';
-
-  @override
-  String get manualTokenLabel => 'Вставить OAuth-токен доступа';
-
-  @override
-  String get manualTokenHint => 'oauth:xxxxxxxx…';
-
-  @override
-  String get useToken => 'Применить';
-
-  @override
   String get cancel => 'Отмена';
 
   @override
   String get waitingForBrowserLogin =>
       'Ожидание входа в браузере (http://localhost:3000)…';
-
-  @override
-  String get validatingToken => 'Проверка токена…';
 
   @override
   String signedInAs(String login) {
@@ -1029,31 +1007,4 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get authErrRefreshFailed => 'Сессия Twitch истекла. Войдите снова.';
-
-  @override
-  String get manualTokenWarning =>
-      'Не берите токены на сторонних сайтах. Используйте кнопку «Войти через Twitch».';
-
-  @override
-  String get authDiagnosticsTitle => 'Диагностика';
-
-  @override
-  String authDiagnosticsClientId(String maskedId) {
-    return 'Активный Client ID: $maskedId';
-  }
-
-  @override
-  String authDiagnosticsLastError(String error) {
-    return 'Последняя ошибка: $error';
-  }
-
-  @override
-  String get authDiagnosticsNoError => 'Последняя ошибка: нет';
-
-  @override
-  String get authDiagnosticsTestButton => 'Проверить вход';
-
-  @override
-  String get authDiagnosticsTestOk =>
-      'Twitch принял Client ID (код устройства готов).';
 }
