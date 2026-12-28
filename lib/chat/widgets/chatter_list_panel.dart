@@ -217,7 +217,7 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
       if (widget.customLoader != null) {
         next = await widget.customLoader!();
       } else {
-        final account = ref.read(settingsProvider).account;
+        final account = ref.read(authControllerProvider).account;
         final broadcasterId =
             widget.tab.roomId ??
             ref

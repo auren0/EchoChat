@@ -298,5 +298,9 @@
   "authErrAccessDenied": "Доступ було відхилено на стороні Twitch.",
   "authErrInvalidClientId": "Twitch відхилив Client ID. Переконайтеся, що він зареєстрований як Public-клієнт.",
   "authErrUnexpected": "Twitch повернув неочікувану відповідь.",
-  "authErrRefreshFailed": "Сесія Twitch закінчилася. Увійдіть знову."
+  "authErrRefreshFailed": "Сесія Twitch закінчилася. Увійдіть знову.",
+  "authErrTransient": "Twitch тимчасово недоступний. EchoChat збереже сесію та повторить спробу автоматично.",
+  "authReconnectingStatus": "Перепідключення сесії…",
+  "authCopyDiagnosticLog": "Скопіювати лог діагностики",
+  "authDiagnosticLogCopied": "Лог діагностики скопійовано"
 }

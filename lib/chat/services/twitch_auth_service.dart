@@ -11,6 +11,7 @@ import '../../core/storage/app_storage.dart';
 /// localized user-friendly messages and safe diagnostic details.
 enum TwitchAuthErrorCode {
   noInternet,
+  transientError,
   codeExpired,
   accessDenied,
   invalidClientId,
@@ -27,11 +28,29 @@ class TwitchAuthException implements Exception {
     required this.code,
     required this.debugDetails,
     this.httpStatus,
+    this.oauthError,
   });
 
   final TwitchAuthErrorCode code;
   final String debugDetails;
   final int? httpStatus;
+  final String? oauthError;
+
+  /// True for transient connectivity, timeout, rate-limit, or Twitch 5xx
+  /// errors where the user's session MUST be preserved and retried.
+  bool get isTransient =>
+      code == TwitchAuthErrorCode.noInternet ||
+      code == TwitchAuthErrorCode.transientError ||
+      (httpStatus != null && (httpStatus! >= 500 || httpStatus == 429));
+
+  /// True only when Twitch definitively rejected the refresh token / client
+  /// (e.g., HTTP 400/401 `invalid_grant` / `Invalid refresh token`).
+  bool get isDefinitiveRefreshFailure {
+    if (isTransient) return false;
+    if (code == TwitchAuthErrorCode.invalidClientId) return true;
+    if (code != TwitchAuthErrorCode.refreshFailed) return false;
+    return httpStatus == null || httpStatus == 400 || httpStatus == 401;
+  }
 
   @override
   String toString() => 'TwitchAuthException(${code.name}): $debugDetails';
@@ -440,19 +459,26 @@ class TwitchAuthService {
     }
   }
 
-  /// Refreshes an expired or expiring access token using the stored
-  /// `refresh_token` for a Public Twitch client (no client_secret required).
-  Future<AuthAccount> refreshAccountToken(AuthAccount account) async {
-    final refreshToken = account.refreshToken?.trim() ?? '';
-    if (refreshToken.isEmpty) {
+  /// Exchanges a stored `refresh_token` for a new access + refresh token pair
+  /// (`POST https://id.twitch.tv/oauth2/token`) WITHOUT running validation yet.
+  ///
+  /// Callers MUST persist the returned `refreshToken` atomically BEFORE using
+  /// the new `accessToken`, because Twitch rotates refresh tokens for public
+  /// clients on every successful exchange.
+  Future<DeviceTokenResponse> exchangeRefreshToken({
+    required String clientId,
+    required String refreshToken,
+  }) async {
+    final trimmedRefresh = refreshToken.trim();
+    if (trimmedRefresh.isEmpty) {
       throw const TwitchAuthException(
         code: TwitchAuthErrorCode.refreshFailed,
         debugDetails: 'No refresh token is stored for this account.',
       );
     }
 
-    final clientId = account.clientId.trim().isNotEmpty
-        ? account.clientId.trim()
+    final resolvedClientId = clientId.trim().isNotEmpty
+        ? clientId.trim()
         : resolveClientId();
 
     final http.Response resp;
@@ -464,9 +490,9 @@ class TwitchAuthService {
               'Content-Type': 'application/x-www-form-urlencoded',
             },
             body: <String, String>{
-              'client_id': clientId,
+              'client_id': resolvedClientId,
               'grant_type': 'refresh_token',
-              'refresh_token': refreshToken,
+              'refresh_token': trimmedRefresh,
             },
           )
           .timeout(const Duration(seconds: 12));
@@ -490,9 +516,28 @@ class TwitchAuthService {
     final payload = _tryDecodeJsonMap(resp.body);
     if (resp.statusCode != 200) {
       final errMsg = _extractOAuthError(payload);
+      if (resp.statusCode >= 500 || resp.statusCode == 429) {
+        throw TwitchAuthException(
+          code: TwitchAuthErrorCode.transientError,
+          httpStatus: resp.statusCode,
+          oauthError: errMsg,
+          debugDetails:
+              'Transient Twitch refresh error: HTTP ${resp.statusCode} ${errMsg.isNotEmpty ? errMsg : "(no details)"}',
+        );
+      }
+      if (_isClientIdError(resp.statusCode, errMsg)) {
+        throw TwitchAuthException(
+          code: TwitchAuthErrorCode.invalidClientId,
+          httpStatus: resp.statusCode,
+          oauthError: errMsg,
+          debugDetails:
+              'Twitch rejected Client ID (${maskClientId(resolvedClientId)}): HTTP ${resp.statusCode} $errMsg',
+        );
+      }
       throw TwitchAuthException(
         code: TwitchAuthErrorCode.refreshFailed,
         httpStatus: resp.statusCode,
+        oauthError: errMsg,
         debugDetails:
             'Token refresh rejected: HTTP ${resp.statusCode} ${errMsg.isNotEmpty ? errMsg : "(no details)"}',
       );
@@ -501,11 +546,22 @@ class TwitchAuthService {
     final tokens = _parseTokenPayload(payload);
     if (tokens == null) {
       throw const TwitchAuthException(
-        code: TwitchAuthErrorCode.refreshFailed,
+        code: TwitchAuthErrorCode.transientError,
         httpStatus: 200,
         debugDetails: 'Token refresh returned 200 without access_token.',
       );
     }
+    return tokens;
+  }
+
+  /// Refreshes an expired or expiring access token using the stored
+  /// `refresh_token` for a Public Twitch client (no client_secret required).
+  Future<AuthAccount> refreshAccountToken(AuthAccount account) async {
+    final refreshToken = account.refreshToken?.trim() ?? '';
+    final tokens = await exchangeRefreshToken(
+      clientId: account.clientId,
+      refreshToken: refreshToken,
+    );
 
     final nextRefresh =
         (tokens.refreshToken != null && tokens.refreshToken!.isNotEmpty)

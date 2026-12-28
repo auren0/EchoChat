@@ -298,5 +298,9 @@
   "authErrAccessDenied": "Prieiga buvo atmesta Twitch pusėje.",
   "authErrInvalidClientId": "Twitch atmetė Client ID. Patikrinkite, ar jis užregistruotas kaip Public klientas.",
   "authErrUnexpected": "Twitch grąžino netikėtą atsakymą.",
-  "authErrRefreshFailed": "Jūsų Twitch sesija pasibaigė. Prisijunkite iš naujo."
+  "authErrRefreshFailed": "Jūsų Twitch sesija pasibaigė. Prisijunkite iš naujo.",
+  "authErrTransient": "Twitch laikinai nepasiekiamas. EchoChat išsaugos sesiją ir bandys dar kartą automatiškai.",
+  "authReconnectingStatus": "Bandoma atkurti sesiją…",
+  "authCopyDiagnosticLog": "Kopijuoti diagnostikos žurnalą",
+  "authDiagnosticLogCopied": "Diagnostikos žurnalas nukopijuotas"
 }

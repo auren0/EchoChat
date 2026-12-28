@@ -202,14 +202,26 @@ class TwitchPinnedMessageData {
 class TwitchHelixService {
   TwitchHelixService({
     http.Client? httpClient,
+    AuthAccount? Function()? currentAccountProvider,
     Future<AuthAccount?> Function()? onUnauthorized,
-  }) : _http = onUnauthorized != null
+    Future<AuthAccount?> Function(String? failedAccessToken)?
+    onUnauthorizedWithToken,
+  }) : _currentAccountProvider = currentAccountProvider,
+       _http = (onUnauthorizedWithToken != null ||
+               onUnauthorized != null ||
+               currentAccountProvider != null)
            ? _AutoRefreshHttpClient(
                httpClient ?? http.Client(),
-               onUnauthorized,
+               currentAccountProvider: currentAccountProvider,
+               onUnauthorized:
+                   onUnauthorizedWithToken ??
+                   (onUnauthorized != null
+                       ? (_) => onUnauthorized()
+                       : null),
              )
            : (httpClient ?? http.Client());
 
+  final AuthAccount? Function()? _currentAccountProvider;
   final http.Client _http;
   final Map<String, ChannelStreamInfo> _streamInfoCache =
       <String, ChannelStreamInfo>{};
@@ -464,11 +476,16 @@ class TwitchHelixService {
     }
   }
 
-  Map<String, String> _headers(AuthAccount account) => <String, String>{
-    'Authorization': 'Bearer ${account.accessToken}',
-    'Client-Id': account.clientId,
-    'Content-Type': 'application/json',
-  };
+  Map<String, String> _headers(AuthAccount account) {
+    final active = _currentAccountProvider?.call() ?? account;
+    return <String, String>{
+      'Authorization': 'Bearer ${active.accessToken}',
+      'Client-Id': active.clientId.isNotEmpty
+          ? active.clientId
+          : account.clientId,
+      'Content-Type': 'application/json',
+    };
+  }
 
   /// Fetches a Twitch user profile (uses Helix when logged in, IVR public API otherwise).
   Future<TwitchUserProfile?> fetchUserProfile({
@@ -1628,34 +1645,100 @@ class TwitchHelixService {
   }
 }
 
-/// Transparently intercepts HTTP 401 on Bearer-authenticated Helix requests,
-/// triggers a single token refresh via [_onUnauthorized], and retries once.
+/// Transparently injects the latest OAuth token from [currentAccountProvider]
+/// on Bearer-authenticated Twitch Helix requests, intercepts token-related HTTP
+/// 401 responses (ignoring permission/broadcaster-mismatch 401s), triggers ONE
+/// single-flight refresh via [onUnauthorized], and retries once.
 class _AutoRefreshHttpClient extends http.BaseClient {
-  _AutoRefreshHttpClient(this._inner, this._onUnauthorized);
+  _AutoRefreshHttpClient(
+    this._inner, {
+    this.currentAccountProvider,
+    this.onUnauthorized,
+  });
 
   final http.Client _inner;
-  final Future<AuthAccount?> Function() _onUnauthorized;
+  final AuthAccount? Function()? currentAccountProvider;
+  final Future<AuthAccount?> Function(String? failedAccessToken)?
+  onUnauthorized;
+
+  /// Returns true when a Helix 401 body indicates a permission, scope, or
+  /// broadcaster/moderator mismatch rather than an expired/invalid token.
+  static bool isPermissionOrScope401(String body) {
+    if (body.isEmpty) return false;
+    final lower = body.toLowerCase();
+    return lower.contains('must match') ||
+        lower.contains('missing scope') ||
+        lower.contains('not a moderator') ||
+        lower.contains('broadcaster_id') ||
+        lower.contains('moderator_id') ||
+        lower.contains('insufficient') ||
+        lower.contains('forbidden');
+  }
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final authHeader = request.headers['Authorization'];
     final isBearer = authHeader != null && authHeader.startsWith('Bearer ');
+    final isHelixHost = request.url.host == 'api.twitch.tv';
+
+    String? sentToken;
+    if (isBearer) {
+      if (isHelixHost) {
+        final latest = currentAccountProvider?.call();
+        if (latest != null && latest.accessToken.isNotEmpty) {
+          request.headers['Authorization'] = 'Bearer ${latest.accessToken}';
+          if (latest.clientId.isNotEmpty) {
+            request.headers['Client-Id'] = latest.clientId;
+          }
+        }
+      }
+      final effectiveHeader = request.headers['Authorization'] ?? '';
+      if (effectiveHeader.startsWith('Bearer ')) {
+        sentToken = effectiveHeader.substring('Bearer '.length).trim();
+      }
+    }
+
     Uint8List? bodyBytes;
     if (isBearer && request is http.Request) {
       bodyBytes = request.bodyBytes;
     }
 
     final response = await _inner.send(request);
-    if (response.statusCode != 401 || !isBearer) {
+    if (response.statusCode != 401 || !isBearer || onUnauthorized == null) {
       return response;
     }
 
-    final refreshed = await _onUnauthorized();
+    // Buffer the 401 response body so we can inspect whether it's a permission
+    // mismatch (e.g. /helix/polls for another broadcaster) vs expired token,
+    // while still returning a readable stream to callers if we don't retry.
+    final respBytes = await response.stream.toBytes();
+    final respText = utf8.decode(respBytes, allowMalformed: true);
+    if (isPermissionOrScope401(respText)) {
+      return http.StreamedResponse(
+        Stream<List<int>>.value(respBytes),
+        response.statusCode,
+        contentLength: respBytes.length,
+        request: response.request,
+        headers: response.headers,
+        isRedirect: response.isRedirect,
+        persistentConnection: response.persistentConnection,
+        reasonPhrase: response.reasonPhrase,
+      );
+    }
+
+    final refreshed = await onUnauthorized!(sentToken);
     if (refreshed == null || refreshed.accessToken.isEmpty) {
-      return response;
+      return http.StreamedResponse(
+        Stream<List<int>>.value(respBytes),
+        response.statusCode,
+        contentLength: respBytes.length,
+        request: response.request,
+        headers: response.headers,
+        isRedirect: response.isRedirect,
+        persistentConnection: response.persistentConnection,
+        reasonPhrase: response.reasonPhrase,
+      );
     }
-
-    await response.stream.drain<void>();
 
     final retry = http.Request(request.method, request.url)
       ..headers.addAll(request.headers)

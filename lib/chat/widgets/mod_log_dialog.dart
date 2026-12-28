@@ -21,7 +21,7 @@ class ModLogDialog extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
     final session = ref.watch(chatSessionProvider);
-    final account = ref.watch(settingsProvider).account;
+    final account = ref.watch(authControllerProvider).account;
     final missingScopes = account == null
         ? const <String>[]
         : account.missingScopes(TwitchAuthService.moderationScopes);

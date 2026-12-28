@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
@@ -41,15 +42,49 @@ class SecureTokens {
 
 /// Desktop secure token storage for Windows (DPAPI per-user encryption via
 /// `crypt32.dll`) and Linux (owner-only `0600` file in application support dir).
+///
+/// Guarantees:
+/// - Serialized in-process access via an async mutex so concurrent reads/writes
+///   never interleave or corrupt the token file.
+/// - Atomic writes (write to temp file -> flush -> chmod 600 on Linux -> rename).
+/// - Maintains a `.bak` mirror updated atomically alongside the main file and
+///   falls back to `.bak` (self-healing the primary file) if the primary file
+///   is missing or corrupted.
 class SecureTokenStorage {
-  SecureTokenStorage({this._file}) : _inMemory = false;
+  SecureTokenStorage({
+    this._file,
+    this._onLog,
+    bool? useDpapi,
+  }) : _inMemory = false,
+       _useDpapi = useDpapi ?? Platform.isWindows;
 
   /// In-memory storage backend for deterministic unit tests.
-  SecureTokenStorage.memory() : _file = null, _inMemory = true;
+  SecureTokenStorage.memory({
+    this._onLog,
+  }) : _file = null,
+       _inMemory = true,
+       _useDpapi = false;
 
   File? _file;
   final bool _inMemory;
+  final bool _useDpapi;
+  final void Function(String event, String? details)? _onLog;
   SecureTokens? _memoryTokens;
+
+  Future<void> _mutex = Future<void>.value();
+  int _tempSeq = 0;
+
+  Future<T> _synchronized<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _mutex = _mutex.then((_) async {
+      try {
+        completer.complete(await action());
+      } catch (e, st) {
+        completer.completeError(e, st);
+      }
+    });
+    return completer.future;
+  }
 
   Future<File> _resolveFile() async {
     if (_file != null) return _file!;
@@ -61,28 +96,28 @@ class SecureTokenStorage {
     return _file!;
   }
 
-  Future<SecureTokens?> read() async {
-    if (_inMemory) return _memoryTokens;
-    try {
-      final file = await _resolveFile();
-      if (!await file.exists()) return null;
-      final rawBytes = await file.readAsBytes();
-      if (rawBytes.isEmpty) return null;
+  File _backupFileFor(File mainFile) => File('${mainFile.path}.bak');
 
+  Uint8List _encodePayload(SecureTokens tokens) {
+    final plainBytes = Uint8List.fromList(
+      utf8.encode(jsonEncode(tokens.toJson())),
+    );
+    if (_useDpapi) {
+      return _WindowsDpapi.protect(plainBytes) ?? plainBytes;
+    }
+    return plainBytes;
+  }
+
+  SecureTokens? _decodePayload(Uint8List rawBytes) {
+    if (rawBytes.isEmpty) return null;
+    try {
       Uint8List plainBytes;
-      if (Platform.isWindows) {
+      if (_useDpapi) {
         final decrypted = _WindowsDpapi.unprotect(rawBytes);
-        if (decrypted != null) {
-          plainBytes = decrypted;
-        } else {
-          // Graceful fallback if an unencrypted file was written in a test or
-          // migrated environment.
-          plainBytes = rawBytes;
-        }
+        plainBytes = decrypted ?? rawBytes;
       } else {
         plainBytes = rawBytes;
       }
-
       final decoded = jsonDecode(utf8.decode(plainBytes));
       return SecureTokens.fromJson(decoded);
     } catch (_) {
@@ -90,44 +125,145 @@ class SecureTokenStorage {
     }
   }
 
-  Future<void> write(SecureTokens tokens) async {
-    if (_inMemory) {
-      _memoryTokens = tokens;
-      return;
-    }
+  Future<SecureTokens?> _tryReadFile(File file) async {
     try {
-      final file = await _resolveFile();
-      if (!await file.parent.exists()) {
-        await file.parent.create(recursive: true);
-      }
-      final plainBytes = Uint8List.fromList(
-        utf8.encode(jsonEncode(tokens.toJson())),
-      );
-      final toWrite = Platform.isWindows
-          ? (_WindowsDpapi.protect(plainBytes) ?? plainBytes)
-          : plainBytes;
-      await file.writeAsBytes(toWrite, flush: true);
-      if (Platform.isLinux) {
-        try {
-          await Process.run('chmod', <String>['600', file.path]);
-        } catch (_) {}
-      }
+      if (!await file.exists()) return null;
+      final rawBytes = await file.readAsBytes();
+      return _decodePayload(rawBytes);
     } catch (_) {
-      // Non-fatal persistence failure.
+      return null;
     }
   }
 
-  Future<void> clear() async {
-    if (_inMemory) {
-      _memoryTokens = null;
-      return;
+  Future<void> _atomicWriteBytes(File target, Uint8List bytes) async {
+    if (!await target.parent.exists()) {
+      await target.parent.create(recursive: true);
     }
+    final tmp = File('${target.path}.tmp.$pid.${++_tempSeq}');
     try {
-      final file = await _resolveFile();
-      if (await file.exists()) {
-        await file.delete();
+      final raf = await tmp.open(mode: FileMode.write);
+      try {
+        await raf.writeFrom(bytes);
+        await raf.flush();
+      } finally {
+        await raf.close();
       }
-    } catch (_) {}
+      if (Platform.isLinux) {
+        try {
+          await Process.run('chmod', <String>['600', tmp.path]);
+        } catch (_) {}
+      }
+      await _renameWithRetry(tmp, target.path);
+      if (Platform.isLinux) {
+        try {
+          await Process.run('chmod', <String>['600', target.path]);
+        } catch (_) {}
+      }
+    } finally {
+      try {
+        if (await tmp.exists()) {
+          await tmp.delete();
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _renameWithRetry(File source, String destinationPath) async {
+    for (var attempt = 0; attempt < 4; attempt++) {
+      try {
+        await source.rename(destinationPath);
+        return;
+      } on FileSystemException {
+        if (attempt == 3) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 20 * (attempt + 1)));
+      }
+    }
+  }
+
+  Future<SecureTokens?> read() {
+    return _synchronized<SecureTokens?>(() async {
+      if (_inMemory) return _memoryTokens;
+      try {
+        final file = await _resolveFile();
+        final primary = await _tryReadFile(file);
+        if (primary != null) return primary;
+
+        final primaryExisted = await file.exists();
+        final bak = _backupFileFor(file);
+        final backup = await _tryReadFile(bak);
+        if (backup != null) {
+          _onLog?.call(
+            'storage_fallback_bak',
+            primaryExisted
+                ? 'Primary token file was corrupt; recovered from .bak.'
+                : 'Primary token file missing; recovered from .bak.',
+          );
+          // Self-heal primary file atomically from the recovered backup.
+          try {
+            final bytes = _encodePayload(backup);
+            await _atomicWriteBytes(file, bytes);
+          } catch (_) {}
+          return backup;
+        }
+
+        if (primaryExisted) {
+          _onLog?.call(
+            'storage_read_corrupt',
+            'Primary token file unreadable and no valid .bak available.',
+          );
+        }
+        return null;
+      } catch (_) {
+        return null;
+      }
+    });
+  }
+
+  Future<void> write(SecureTokens tokens) {
+    return _synchronized<void>(() async {
+      if (_inMemory) {
+        _memoryTokens = tokens;
+        return;
+      }
+      try {
+        final file = await _resolveFile();
+        final bak = _backupFileFor(file);
+        final encoded = _encodePayload(tokens);
+
+        // 1. Atomically replace primary file (previous .bak remains intact
+        //    during this rename).
+        await _atomicWriteBytes(file, encoded);
+
+        // 2. Atomically mirror latest valid tokens into .bak so recovery
+        //    yields the newest rotated refresh token.
+        try {
+          await _atomicWriteBytes(bak, encoded);
+        } catch (e) {
+          _onLog?.call('storage_bak_write_failed', '$e');
+        }
+      } catch (e) {
+        _onLog?.call('storage_write_failed', '$e');
+      }
+    });
+  }
+
+  Future<void> clear() {
+    return _synchronized<void>(() async {
+      if (_inMemory) {
+        _memoryTokens = null;
+        return;
+      }
+      try {
+        final file = await _resolveFile();
+        final bak = _backupFileFor(file);
+        if (await file.exists()) {
+          await file.delete();
+        }
+        if (await bak.exists()) {
+          await bak.delete();
+        }
+      } catch (_) {}
+    });
   }
 }
 

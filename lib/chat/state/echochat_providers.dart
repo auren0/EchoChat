@@ -11,6 +11,7 @@ import '../../core/emote_engine/shared_emote_clock.dart';
 import '../../core/hotkeys/echochat_hotkeys.dart';
 import '../../core/storage/app_storage.dart';
 import '../../core/storage/disk_cache.dart';
+import '../../core/storage/secure_token_storage.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../../theme/system_accent.dart';
@@ -30,13 +31,23 @@ import '../services/slash_command_service.dart';
 import '../services/twitch_auth_service.dart';
 import '../services/twitch_eventsub_client.dart';
 import '../services/twitch_helix_service.dart';
+import 'auth_controller.dart';
 import 'message_buffer.dart';
+
+export 'auth_controller.dart';
 
 // -----------------------------------------------------------------------------
 // Core singletons
 // -----------------------------------------------------------------------------
 
-final appStorageProvider = Provider<AppStorage>((ref) => AppStorage());
+final appStorageProvider = Provider<AppStorage>((ref) {
+  final logger = ref.read(authEventLoggerProvider);
+  return AppStorage(
+    tokenStorage: SecureTokenStorage(
+      onLog: (event, details) => logger.log(event, details: details),
+    ),
+  );
+});
 
 final diskCacheProvider = Provider<DiskCache>((ref) => DiskCache());
 
@@ -58,8 +69,80 @@ final emoteRegistryProvider = Provider<EmoteRegistry>((ref) {
   return registry;
 });
 
+/// Single shared Twitch authentication controller (never recreated on tab switch).
+final authControllerProvider = NotifierProvider<AuthController, AuthState>(
+  _WiredAuthController.new,
+);
+
+class _WiredAuthController extends AuthController {
+  @override
+  AuthState build() {
+    configureDependencies(
+      readStorage: () => ref.read(appStorageProvider),
+      readAuthService: () => ref.read(twitchAuthServiceProvider),
+      readLogger: () => ref.read(authEventLoggerProvider),
+      callbacks: AuthSessionCallbacks(
+        onAccountChanged: (account) async {
+          if (!ref.mounted) return;
+          if (account != null) {
+            await ref
+                .read(twitchIrcClientProvider)
+                .configureAuth(
+                  oauthToken: account.accessToken,
+                  username: account.login,
+                );
+            if (!ref.mounted) return;
+            unawaited(
+              ref
+                  .read(chatSessionProvider.notifier)
+                  .configureEventSubAccount(account),
+            );
+            unawaited(
+              ref
+                  .read(emoteRegistryProvider)
+                  .loadPersonalForUser(
+                    twitchUserId: account.userId,
+                    accessToken: account.accessToken,
+                    clientId: account.clientId,
+                  ),
+            );
+          } else {
+            await ref.read(twitchIrcClientProvider).configureAuth();
+            if (!ref.mounted) return;
+            unawaited(
+              ref
+                  .read(chatSessionProvider.notifier)
+                  .configureEventSubAccount(null),
+            );
+          }
+        },
+      ),
+    );
+    return super.build();
+  }
+}
+
 final twitchIrcClientProvider = Provider<TwitchIrcClient>((ref) {
-  final client = TwitchIrcClient();
+  final client = TwitchIrcClient(
+    authProvider: () {
+      final acc = ref.read(authControllerProvider).account;
+      if (acc == null) return null;
+      return (accessToken: acc.accessToken, username: acc.login);
+    },
+    onAuthFailed: (failedToken) async {
+      final refreshed = await ref
+          .read(authControllerProvider.notifier)
+          .refreshToken(
+            force: true,
+            failedAccessToken: failedToken,
+            reason: 'irc_auth_failed',
+          );
+      if (refreshed == null) return null;
+      return (accessToken: refreshed.accessToken, username: refreshed.login);
+    },
+    onLog: (event, details) =>
+        ref.read(authEventLoggerProvider).log(event, details: details),
+  );
   ref.onDispose(client.dispose);
   return client;
 });
@@ -72,26 +155,24 @@ final twitchAuthServiceProvider = Provider<TwitchAuthService>((ref) {
 
 final twitchHelixServiceProvider = Provider<TwitchHelixService>((ref) {
   final service = TwitchHelixService(
-    onUnauthorized: () =>
-        ref.read(settingsProvider.notifier).refreshAuthIfNeeded(force: true),
+    currentAccountProvider: () => ref.read(authControllerProvider).account,
+    onUnauthorizedWithToken: (failedToken) => ref
+        .read(authControllerProvider.notifier)
+        .refreshToken(
+          force: true,
+          failedAccessToken: failedToken,
+          reason: 'helix_401',
+        ),
   );
   ref.onDispose(service.dispose);
   return service;
 });
 
-/// True when automatic Twitch token refresh failed permanently and the user
+/// True when automatic Twitch token refresh failed definitively and the user
 /// must sign in again.
-final authNeedsReloginProvider =
-    NotifierProvider<AuthNeedsReloginNotifier, bool>(
-      AuthNeedsReloginNotifier.new,
-    );
-
-class AuthNeedsReloginNotifier extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  void setNeedsRelogin(bool value) => state = value;
-}
+final authNeedsReloginProvider = Provider<bool>(
+  (ref) => ref.watch(authControllerProvider.select((s) => s.needsRelogin)),
+);
 
 /// Precompiled filter & banword engine that recompiles only when [AppSettings.filters]
 /// changes, keeping per-message ingestion fast at 100+ msg/s.
@@ -110,15 +191,9 @@ final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
 
 class SettingsNotifier extends Notifier<AppSettings> {
   bool _loaded = false;
-  Timer? _tokenRefreshTimer;
-  Future<AuthAccount?>? _refreshInFlight;
 
   @override
   AppSettings build() {
-    ref.onDispose(() {
-      _tokenRefreshTimer?.cancel();
-      _tokenRefreshTimer = null;
-    });
     if (!_loaded) {
       _loaded = true;
       // ignore: unawaited_futures
@@ -144,51 +219,13 @@ class SettingsNotifier extends Notifier<AppSettings> {
         .read(smoothScrollModeProvider.notifier)
         .setMode(loaded.smoothScrollMode);
 
-    final account = loaded.account;
-    if (account != null) {
-      AuthAccount activeAccount = account;
-      if (account.canRefresh && account.isExpiringSoon()) {
-        final refreshed = await refreshAuthIfNeeded(force: true);
-        if (!ref.mounted) return;
-        if (refreshed != null) {
-          activeAccount = refreshed;
-        } else if (state.account == null) {
-          // Refresh failed permanently and cleared account.
-          if (loaded.savedTabs.isNotEmpty) {
-            ref
-                .read(chatSessionProvider.notifier)
-                .restoreTabs(
-                  loaded.savedTabs,
-                  activeIndex: loaded.savedActiveTabIndex,
-                );
-          }
-          return;
-        }
-      }
-      _scheduleProactiveRefresh(activeAccount);
-      await ref
-          .read(twitchIrcClientProvider)
-          .configureAuth(
-            oauthToken: activeAccount.accessToken,
-            username: activeAccount.login,
-          );
-      unawaited(
-        ref
-            .read(chatSessionProvider.notifier)
-            .configureEventSubAccount(activeAccount),
-      );
-      unawaited(
-        ref
-            .read(emoteRegistryProvider)
-            .loadPersonalForUser(
-              twitchUserId: activeAccount.userId,
-              accessToken: activeAccount.accessToken,
-              clientId: activeAccount.clientId,
-            ),
-      );
-      if (activeAccount.avatarUrl == null || activeAccount.avatarUrl!.isEmpty) {
-        unawaited(_refreshAccountProfile(activeAccount));
-      }
+    final activeAccount = await ref
+        .read(authControllerProvider.notifier)
+        .hydrate(loaded.account);
+    if (!ref.mounted) return;
+    if (activeAccount != null &&
+        (activeAccount.avatarUrl == null || activeAccount.avatarUrl!.isEmpty)) {
+      unawaited(_refreshAccountProfile(activeAccount));
     }
 
     if (loaded.savedTabs.isNotEmpty) {
@@ -206,19 +243,21 @@ class SettingsNotifier extends Notifier<AppSettings> {
         .read(twitchHelixServiceProvider)
         .fetchUserProfile(login: account.login, account: account);
     if (!ref.mounted || profile == null) return;
-    final current = state.account;
-    if (current == null || current.login != account.login) return;
-    final updated = current.copyWith(
-      displayName: profile.displayName,
-      avatarUrl: profile.profileImageUrl,
-    );
-    _update(state.copyWith(account: updated));
+    await ref
+        .read(authControllerProvider.notifier)
+        .updateProfileMetadata(
+          login: account.login,
+          displayName: profile.displayName,
+          avatarUrl: profile.profileImageUrl,
+        );
   }
 
   void _update(AppSettings next) {
     state = next;
+    // Save non-auth settings without ever touching SecureTokenStorage or
+    // clobbering stored account credentials.
     // ignore: unawaited_futures
-    ref.read(appStorageProvider).save(next);
+    ref.read(appStorageProvider).saveSettingsOnly(next);
   }
 
   void _applyEffectiveSeed(AppSettings s, Color? sysAccent) {
@@ -346,104 +385,21 @@ class SettingsNotifier extends Notifier<AppSettings> {
     );
   }
 
-  void _scheduleProactiveRefresh(AuthAccount account) {
-    _tokenRefreshTimer?.cancel();
-    _tokenRefreshTimer = null;
-    if (!account.canRefresh || account.expiresAt == null) return;
-    final now = DateTime.now().toUtc();
-    const leadTime = Duration(minutes: 5);
-    final refreshAt = account.expiresAt!.toUtc().subtract(leadTime);
-    final delay = refreshAt.isAfter(now)
-        ? refreshAt.difference(now)
-        : const Duration(seconds: 1);
-    _tokenRefreshTimer = Timer(delay, () {
-      if (!ref.mounted) return;
-      // ignore: unawaited_futures
-      refreshAuthIfNeeded(force: true);
-    });
-  }
-
-  /// Automatically refreshes the Twitch access token using the stored refresh
-  /// token before expiry or after an HTTP 401. Signs out and requests re-login
-  /// only if the refresh itself is rejected by Twitch.
+  /// Delegates to the single shared [AuthController].
   Future<AuthAccount?> refreshAuthIfNeeded({bool force = false}) {
-    final inFlight = _refreshInFlight;
-    if (inFlight != null) return inFlight;
-
-    final future = _performRefresh(force: force);
-    _refreshInFlight = future;
-    future.whenComplete(() {
-      if (identical(_refreshInFlight, future)) {
-        _refreshInFlight = null;
-      }
-    });
-    return future;
-  }
-
-  Future<AuthAccount?> _performRefresh({required bool force}) async {
-    final account = state.account;
-    if (account == null) return null;
-    if (!force && !account.isExpiringSoon()) return account;
-    if (!account.canRefresh) {
-      if (force) {
-        ref.read(authNeedsReloginProvider.notifier).setNeedsRelogin(true);
-        await signOut();
-      }
-      return null;
-    }
-
-    try {
-      final refreshed = await ref
-          .read(twitchAuthServiceProvider)
-          .refreshAccountToken(account);
-      if (!ref.mounted) return null;
-      await setAccount(refreshed);
-      return refreshed;
-    } on TwitchAuthException catch (e) {
-      if (!ref.mounted) return null;
-      if (e.code == TwitchAuthErrorCode.refreshFailed ||
-          e.code == TwitchAuthErrorCode.invalidClientId) {
-        ref.read(authNeedsReloginProvider.notifier).setNeedsRelogin(true);
-        await signOut();
-      }
-      return null;
-    } catch (_) {
-      return null;
-    }
+    return ref
+        .read(authControllerProvider.notifier)
+        .refreshToken(force: force, reason: 'settings_delegate');
   }
 
   Future<void> setAccount(AuthAccount account) async {
-    ref.read(authNeedsReloginProvider.notifier).setNeedsRelogin(false);
-    _update(state.copyWith(account: account));
-    _scheduleProactiveRefresh(account);
-    await ref
-        .read(twitchIrcClientProvider)
-        .configureAuth(
-          oauthToken: account.accessToken,
-          username: account.login,
-        );
-    unawaited(
-      ref.read(chatSessionProvider.notifier).configureEventSubAccount(account),
-    );
-    unawaited(
-      ref
-          .read(emoteRegistryProvider)
-          .loadPersonalForUser(
-            twitchUserId: account.userId,
-            accessToken: account.accessToken,
-            clientId: account.clientId,
-          ),
-    );
+    await ref.read(authControllerProvider.notifier).setAccount(account);
   }
 
   Future<void> signOut() async {
-    _tokenRefreshTimer?.cancel();
-    _tokenRefreshTimer = null;
-    _update(state.copyWith(clearAccount: true));
-    await ref.read(twitchIrcClientProvider).configureAuth();
-    unawaited(
-      ref.read(chatSessionProvider.notifier).configureEventSubAccount(null),
-    );
+    await ref
+        .read(authControllerProvider.notifier)
+        .signOut(reason: 'user_sign_out');
   }
 }
 
@@ -597,6 +553,14 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     );
 
     _eventSub = TwitchEventSubClient(
+      currentAccountProvider: () => ref.read(authControllerProvider).account,
+      onUnauthorized: (failedToken) => ref
+          .read(authControllerProvider.notifier)
+          .refreshToken(
+            force: true,
+            failedAccessToken: failedToken,
+            reason: 'eventsub_401',
+          ),
       onPollUpdate: (broadcasterId, poll) {
         for (final tab in state.tabs) {
           if (tab.platform == ChatPlatform.twitch &&
@@ -868,7 +832,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     bool forceRefresh = false,
   }) async {
     if (!ref.mounted || tab.platform != ChatPlatform.twitch) return;
-    final account = ref.read(settingsProvider).account;
+    final account = ref.read(authControllerProvider).account;
     final helix = ref.read(twitchHelixServiceProvider);
     final info = await helix.fetchChannelStreamInfo(
       login: tab.channel,
@@ -964,7 +928,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     ChannelTabSession tab,
     AppLocalizations l10n,
   ) async {
-    final account = ref.read(settingsProvider).account;
+    final account = ref.read(authControllerProvider).account;
     final broadcasterId =
         tab.roomId ??
         ref.read(emoteRegistryProvider).roomIdForChannel(tab.channel);
@@ -1012,7 +976,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     if (!sent) return false;
 
     // Local echo (Twitch IRC does not echo your own PRIVMSG back).
-    final account = ref.read(settingsProvider).account;
+    final account = ref.read(authControllerProvider).account;
     final login = account?.login ?? irc.authenticatedLogin ?? 'you';
     final registry = ref.read(emoteRegistryProvider);
     final tokenized = MessageTokenizer.tokenize(
@@ -1101,7 +1065,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
   Future<({bool ok, String message})> syncChannelBlockedTerms(
     ChannelTabSession tab,
   ) async {
-    final account = ref.read(settingsProvider).account;
+    final account = ref.read(authControllerProvider).account;
     if (account == null) {
       return (ok: false, message: 'Sign in to Twitch to sync Blocked Terms.');
     }
@@ -1230,7 +1194,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     required AutoModHeldMessage held,
     required bool allow,
   }) async {
-    final account = ref.read(settingsProvider).account;
+    final account = ref.read(authControllerProvider).account;
     if (account == null) {
       return (ok: false, message: 'Sign in to Twitch to manage AutoMod.');
     }
@@ -1262,7 +1226,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
   }
 
   Future<({bool ok, String message})> undoModLogEntry(ModLogEntry entry) async {
-    final account = ref.read(settingsProvider).account;
+    final account = ref.read(authControllerProvider).account;
     if (account == null) {
       return (ok: false, message: 'Sign in to Twitch to undo moderation.');
     }
@@ -1297,7 +1261,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
 
   Future<void> refreshActiveChannelPolls() async {
     final tab = state.activeTab;
-    final account = ref.read(settingsProvider).account;
+    final account = ref.read(authControllerProvider).account;
     if (tab == null ||
         tab.platform != ChatPlatform.twitch ||
         account == null ||
@@ -1310,9 +1274,18 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     if (roomId == null || roomId.isEmpty) return;
 
     final helix = ref.read(twitchHelixServiceProvider);
+    // Twitch Helix /helix/polls and /helix/predictions strictly require
+    // broadcaster_id == token user_id; skip them on other channels to avoid
+    // unnecessary 401 traffic on every tab switch.
+    final isBroadcaster =
+        account.userId.isNotEmpty && account.userId == roomId;
     final results = await Future.wait<Object?>(<Future<Object?>>[
-      helix.fetchActivePoll(account: account, broadcasterId: roomId),
-      helix.fetchActivePrediction(account: account, broadcasterId: roomId),
+      isBroadcaster
+          ? helix.fetchActivePoll(account: account, broadcasterId: roomId)
+          : Future<ChannelPoll?>.value(),
+      isBroadcaster
+          ? helix.fetchActivePrediction(account: account, broadcasterId: roomId)
+          : Future<ChannelPrediction?>.value(),
       helix.fetchPinnedMessage(account: account, broadcasterId: roomId),
     ]);
     if (!ref.mounted || !_ownedTabs.contains(tab)) return;
@@ -1501,7 +1474,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       isAction = true;
     }
 
-    final selfLogin = ref.read(settingsProvider).account?.login;
+    final selfLogin = ref.read(authControllerProvider).account?.login;
     final twitchEmotes = IrcParser.parseEmotesTag(tags['emotes']);
     final tokenized = MessageTokenizer.tokenize(
       text: text,

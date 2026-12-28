@@ -1892,6 +1892,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your Twitch session expired. Please sign in again.'**
   String get authErrRefreshFailed;
+
+  /// No description provided for @authErrTransient.
+  ///
+  /// In en, this message translates to:
+  /// **'Twitch is temporarily unavailable. EchoChat will keep your session and retry automatically.'**
+  String get authErrTransient;
+
+  /// No description provided for @authReconnectingStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting session…'**
+  String get authReconnectingStatus;
+
+  /// No description provided for @authCopyDiagnosticLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy diagnostic log'**
+  String get authCopyDiagnosticLog;
+
+  /// No description provided for @authDiagnosticLogCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostic log copied'**
+  String get authDiagnosticLogCopied;
 }
 
 class _AppLocalizationsDelegate

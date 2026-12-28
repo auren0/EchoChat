@@ -17,6 +17,8 @@ class TwitchEventSubClient {
     required this.onPredictionUpdate,
     this.onAutoModHold,
     this.onAutoModResolved,
+    this._currentAccountProvider,
+    this._onUnauthorized,
     http.Client? httpClient,
   }) : _http = httpClient ?? http.Client();
 
@@ -27,6 +29,9 @@ class TwitchEventSubClient {
   onAutoModHold;
   final void Function(String broadcasterId, String messageId)?
   onAutoModResolved;
+  final AuthAccount? Function()? _currentAccountProvider;
+  final Future<AuthAccount?> Function(String? failedAccessToken)?
+  _onUnauthorized;
   final http.Client _http;
 
   WebSocket? _ws;
@@ -40,10 +45,13 @@ class TwitchEventSubClient {
   final Set<String> _watchedBroadcasterIds = <String>{};
   final Set<String> _subscribedKeys = <String>{};
 
+  AuthAccount? get _activeAccount => _currentAccountProvider?.call() ?? _account;
+
   Future<void> configureAccount(AuthAccount? account) async {
     _account = account;
     _subscribedKeys.clear();
-    if (account == null || account.clientId.isEmpty) {
+    final active = _activeAccount;
+    if (active == null || active.clientId.isEmpty) {
       await _closeSocket();
       return;
     }
@@ -60,17 +68,19 @@ class TwitchEventSubClient {
   void watchBroadcaster(String broadcasterId) {
     if (broadcasterId.isEmpty) return;
     _watchedBroadcasterIds.add(broadcasterId);
-    if (_account != null && _sessionId != null) {
+    final active = _activeAccount;
+    if (active != null && _sessionId != null) {
       // ignore: unawaited_futures
       _subscribeForBroadcaster(broadcasterId);
-    } else if (_account != null && _ws == null) {
+    } else if (active != null && _ws == null) {
       // ignore: unawaited_futures
       connect();
     }
   }
 
   Future<void> connect([String url = 'wss://eventsub.wss.twitch.tv/ws']) async {
-    if (_disposed || _account == null || _account!.clientId.isEmpty) return;
+    final active = _activeAccount;
+    if (_disposed || active == null || active.clientId.isEmpty) return;
     await _closeSocket();
     try {
       final ws = await WebSocket.connect(url).timeout(
@@ -231,14 +241,16 @@ class TwitchEventSubClient {
   }
 
   Future<void> _subscribeForBroadcaster(String broadcasterId) async {
-    final account = _account;
+    final account = _activeAccount;
     final sessionId = _sessionId;
     if (account == null || sessionId == null || account.clientId.isEmpty) {
       return;
     }
 
     final specs = <({String type, String version, Map<String, String> cond})>[
-      if (account.scopes.isEmpty || account.hasScope('channel:read:polls')) ...[
+      if (account.userId == broadcasterId &&
+          (account.scopes.isEmpty ||
+              account.hasScope('channel:read:polls'))) ...[
         (
           type: 'channel.poll.begin',
           version: '1',
@@ -255,8 +267,9 @@ class TwitchEventSubClient {
           cond: <String, String>{'broadcaster_user_id': broadcasterId},
         ),
       ],
-      if (account.scopes.isEmpty ||
-          account.hasScope('channel:read:predictions')) ...[
+      if (account.userId == broadcasterId &&
+          (account.scopes.isEmpty ||
+              account.hasScope('channel:read:predictions'))) ...[
         (
           type: 'channel.prediction.begin',
           version: '1',
@@ -303,26 +316,58 @@ class TwitchEventSubClient {
     for (final spec in specs) {
       final key = '$broadcasterId:${spec.type}';
       if (!_subscribedKeys.add(key)) continue;
+      final current = _activeAccount;
+      if (current == null || current.clientId.isEmpty) return;
+      final payload = jsonEncode(<String, Object?>{
+        'type': spec.type,
+        'version': spec.version,
+        'condition': spec.cond,
+        'transport': <String, String>{
+          'method': 'websocket',
+          'session_id': sessionId,
+        },
+      });
       try {
-        await _http
+        final resp = await _http
             .post(
               Uri.parse('https://api.twitch.tv/helix/eventsub/subscriptions'),
               headers: <String, String>{
-                'Authorization': 'Bearer ${account.accessToken}',
-                'Client-Id': account.clientId,
+                'Authorization': 'Bearer ${current.accessToken}',
+                'Client-Id': current.clientId,
                 'Content-Type': 'application/json',
               },
-              body: jsonEncode(<String, Object?>{
-                'type': spec.type,
-                'version': spec.version,
-                'condition': spec.cond,
-                'transport': <String, String>{
-                  'method': 'websocket',
-                  'session_id': sessionId,
-                },
-              }),
+              body: payload,
             )
             .timeout(const Duration(seconds: 8));
+        if (resp.statusCode == 401 && _onUnauthorized != null) {
+          final lower = resp.body.toLowerCase();
+          final isPerm =
+              lower.contains('must match') ||
+              lower.contains('missing scope') ||
+              lower.contains('not a moderator') ||
+              lower.contains('subscription missing proper authorization');
+          if (!isPerm) {
+            final refreshed = await _onUnauthorized(current.accessToken);
+            if (refreshed != null && refreshed.accessToken.isNotEmpty) {
+              _account = refreshed;
+              await _http
+                  .post(
+                    Uri.parse(
+                      'https://api.twitch.tv/helix/eventsub/subscriptions',
+                    ),
+                    headers: <String, String>{
+                      'Authorization': 'Bearer ${refreshed.accessToken}',
+                      'Client-Id': refreshed.clientId.isNotEmpty
+                          ? refreshed.clientId
+                          : current.clientId,
+                      'Content-Type': 'application/json',
+                    },
+                    body: payload,
+                  )
+                  .timeout(const Duration(seconds: 8));
+            }
+          }
+        }
       } catch (_) {}
     }
   }
@@ -330,7 +375,7 @@ class TwitchEventSubClient {
   void _scheduleReconnect() {
     // ignore: unawaited_futures
     _closeSocket();
-    if (_disposed || _account == null) return;
+    if (_disposed || _activeAccount == null) return;
     final delay = Duration(seconds: _backoff);
     _backoff = math.min(_backoff * 2, 30);
     _reconnectTimer?.cancel();

@@ -19,6 +19,7 @@ String localizedTwitchAuthError(
 ) {
   return switch (code) {
     TwitchAuthErrorCode.noInternet => l10n.authErrNoInternet,
+    TwitchAuthErrorCode.transientError => l10n.authErrTransient,
     TwitchAuthErrorCode.codeExpired => l10n.authErrCodeExpired,
     TwitchAuthErrorCode.accessDenied => l10n.authErrAccessDenied,
     TwitchAuthErrorCode.invalidClientId => l10n.authErrInvalidClientId,

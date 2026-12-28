@@ -223,7 +223,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ChannelTabSession tab,
   ) async {
     final l10n = context.l10n;
-    final account = ref.read(settingsProvider).account;
+    final account = ref.read(authControllerProvider).account;
     if (account == null) {
       _showToast(l10n.signInToModerate);
       return;
@@ -363,6 +363,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final session = ref.watch(chatSessionProvider);
     final settings = ref.watch(settingsProvider);
+    final auth = ref.watch(authControllerProvider);
     final emoteCache = ref.watch(emoteCacheProvider);
     final emoteClock = ref.watch(sharedEmoteClockProvider);
     final registry = ref.watch(emoteRegistryProvider);
@@ -439,7 +440,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 tabs: session.tabs,
                 activeIndex: session.activeIndex,
                 twitchStatus: session.twitchStatus,
-                loggedInUser: settings.account?.displayName,
+                loggedInUser: auth.account?.displayName,
+                authReconnecting: auth.isReconnecting,
                 hotkeys: hotkeys,
                 onSelectTab: (i) {
                   setState(() {
@@ -481,7 +483,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 chatterListOpen: _showChatterList,
                                 hotkeys: hotkeys,
                                 onToggleChatterList: _toggleChatterList,
-                                onOpenModLog: settings.account != null
+                                onOpenModLog: auth.isSignedIn
                                     ? _openModLog
                                     : null,
                                 onOpenStream: () {
@@ -650,7 +652,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     controller: _inputCtrl,
                                     channelName: activeTab.channel,
                                     platform: activeTab.platform,
-                                    isAuthenticated: settings.account != null,
+                                    isAuthenticated: auth.isSignedIn,
                                     availableEmotes: registry
                                         .allEmotesForChannel(activeTab.channel),
                                     recentUsers: activeTab.recentUsers,

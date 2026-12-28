@@ -1010,4 +1010,17 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get authErrRefreshFailed =>
       'Сесія Twitch закінчилася. Увійдіть знову.';
+
+  @override
+  String get authErrTransient =>
+      'Twitch тимчасово недоступний. EchoChat збереже сесію та повторить спробу автоматично.';
+
+  @override
+  String get authReconnectingStatus => 'Перепідключення сесії…';
+
+  @override
+  String get authCopyDiagnosticLog => 'Скопіювати лог діагностики';
+
+  @override
+  String get authDiagnosticLogCopied => 'Лог діагностики скопійовано';
 }

@@ -17,6 +17,7 @@ class ChannelTabBar extends StatelessWidget {
     required this.activeIndex,
     required this.twitchStatus,
     required this.loggedInUser,
+    this.authReconnecting = false,
     required this.onSelectTab,
     required this.onCloseTab,
     required this.onAddChannel,
@@ -31,6 +32,7 @@ class ChannelTabBar extends StatelessWidget {
   final int activeIndex;
   final ConnectionStatus twitchStatus;
   final String? loggedInUser;
+  final bool authReconnecting;
   final ValueChanged<int> onSelectTab;
   final ValueChanged<int> onCloseTab;
   final VoidCallback onAddChannel;
@@ -260,7 +262,11 @@ class ChannelTabBar extends StatelessWidget {
             ),
             const SizedBox(width: 4),
           ],
-          _ConnectionChip(status: twitchStatus, user: loggedInUser),
+          _ConnectionChip(
+            status: twitchStatus,
+            user: loggedInUser,
+            authReconnecting: authReconnecting,
+          ),
           const SizedBox(width: 4),
           if (!kReleaseMode && onOpenBenchmark != null) ...<Widget>[
             IconButton(
@@ -285,24 +291,45 @@ class ChannelTabBar extends StatelessWidget {
 }
 
 class _ConnectionChip extends StatelessWidget {
-  const _ConnectionChip({required this.status, required this.user});
+  const _ConnectionChip({
+    required this.status,
+    required this.user,
+    this.authReconnecting = false,
+  });
 
   final ConnectionStatus status;
   final String? user;
+  final bool authReconnecting;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
-    final (Color dot, String label) = switch (status) {
-      ConnectionStatus.connected => (
-        const Color(0xFF38D39F),
-        user ?? l10n.statusAnonymous,
-      ),
-      ConnectionStatus.connecting => (Colors.amber, l10n.statusConnecting),
-      ConnectionStatus.reconnecting => (Colors.orange, l10n.statusReconnecting),
-      ConnectionStatus.disconnected => (scheme.outline, l10n.statusOffline),
-    };
+    final (Color dot, String label) = authReconnecting
+        ? (
+            Colors.orange,
+            user != null
+                ? '$user · ${l10n.statusReconnecting}'
+                : l10n.statusReconnecting,
+          )
+        : switch (status) {
+            ConnectionStatus.connected => (
+              const Color(0xFF38D39F),
+              user ?? l10n.statusAnonymous,
+            ),
+            ConnectionStatus.connecting => (
+              Colors.amber,
+              l10n.statusConnecting,
+            ),
+            ConnectionStatus.reconnecting => (
+              Colors.orange,
+              l10n.statusReconnecting,
+            ),
+            ConnectionStatus.disconnected => (
+              scheme.outline,
+              l10n.statusOffline,
+            ),
+          };
     return Container(
       height: EchoChatSizing.compactHeight,
       padding: const EdgeInsets.symmetric(horizontal: 10),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -528,6 +529,22 @@ class AppStorage {
   File? _file;
   final List<File>? _legacyFiles;
   final SecureTokenStorage _tokenStorage;
+  Future<void> _ioMutex = Future<void>.value();
+  int _tempSeq = 0;
+
+  SecureTokenStorage get tokenStorage => _tokenStorage;
+
+  Future<T> _synchronized<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _ioMutex = _ioMutex.then((_) async {
+      try {
+        completer.complete(await action());
+      } catch (e, st) {
+        completer.completeError(e, st);
+      }
+    });
+    return completer.future;
+  }
 
   Future<File> _resolveFile() async {
     if (_file != null) return _file!;
@@ -537,6 +554,60 @@ class AppStorage {
     }
     _file = File('${dir.path}${Platform.pathSeparator}echochat_state.json');
     return _file!;
+  }
+
+  File _backupFileFor(File mainFile) => File('${mainFile.path}.bak');
+
+  Future<Map<String, dynamic>?> _tryReadJsonMap(File file) async {
+    try {
+      if (!await file.exists()) return null;
+      final decoded = jsonDecode(await file.readAsString());
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _atomicWriteString(File target, String content) async {
+    if (!await target.parent.exists()) {
+      await target.parent.create(recursive: true);
+    }
+    final bytes = utf8.encode(content);
+    final tmp = File('${target.path}.tmp.$pid.${++_tempSeq}');
+    try {
+      final raf = await tmp.open(mode: FileMode.write);
+      try {
+        await raf.writeFrom(bytes);
+        await raf.flush();
+      } finally {
+        await raf.close();
+      }
+      for (var attempt = 0; attempt < 4; attempt++) {
+        try {
+          await tmp.rename(target.path);
+          return;
+        } on FileSystemException {
+          if (attempt == 3) rethrow;
+          await Future<void>.delayed(Duration(milliseconds: 20 * (attempt + 1)));
+        }
+      }
+    } finally {
+      try {
+        if (await tmp.exists()) {
+          await tmp.delete();
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _writeStateMapAtomic(Map<String, Object?> payload) async {
+    final file = await _resolveFile();
+    final bak = _backupFileFor(file);
+    final encoded = jsonEncode(payload);
+    await _atomicWriteString(file, encoded);
+    try {
+      await _atomicWriteString(bak, encoded);
+    } catch (_) {}
   }
 
   List<File> _defaultLegacyCandidates(Directory newDir) {
@@ -590,54 +661,134 @@ class AppStorage {
     }
   }
 
-  Future<AppSettings> load() async {
-    try {
-      final file = await _resolveFile();
-      await _migrateLegacyIfNeeded(file);
-      if (!await file.exists()) return const AppSettings();
-      final decoded = jsonDecode(await file.readAsString());
-      if (decoded is Map<String, dynamic>) {
-        final secureTokens = await _tokenStorage.read();
-        final settings = AppSettings.fromJson(
-          decoded,
-          secureTokens: secureTokens,
-        );
-        // One-time migration: if a legacy plaintext token was loaded from JSON
-        // and not yet in secure storage, move it into secure storage and scrub
-        // it from echochat_state.json.
-        final account = settings.account;
-        if (account != null &&
-            secureTokens == null &&
-            decoded['account'] is Map &&
-            (decoded['account'] as Map)['accessToken'] != null) {
-          await save(settings);
+  Future<SecureTokens?> readTokens() => _tokenStorage.read();
+
+  Future<void> writeTokens(SecureTokens tokens) => _tokenStorage.write(tokens);
+
+  Future<AppSettings> load() {
+    return _synchronized<AppSettings>(() async {
+      try {
+        final file = await _resolveFile();
+        await _migrateLegacyIfNeeded(file);
+        var decoded = await _tryReadJsonMap(file);
+        decoded ??= await _tryReadJsonMap(_backupFileFor(file));
+        if (decoded != null) {
+          final secureTokens = await _tokenStorage.read();
+          final settings = AppSettings.fromJson(
+            decoded,
+            secureTokens: secureTokens,
+          );
+          // One-time migration: if a legacy plaintext token was loaded from
+          // JSON and not yet in secure storage, move it into secure storage
+          // and scrub it from echochat_state.json.
+          final account = settings.account;
+          if (account != null &&
+              secureTokens == null &&
+              decoded['account'] is Map &&
+              (decoded['account'] as Map)['accessToken'] != null) {
+            await _tokenStorage.write(
+              SecureTokens(
+                accessToken: account.accessToken,
+                refreshToken: account.refreshToken,
+                expiresAt: account.expiresAt,
+              ),
+            );
+            await _writeStateMapAtomic(settings.toJson());
+          }
+          return settings;
         }
-        return settings;
+      } catch (_) {
+        // Fallback to defaults on corrupted file.
       }
-    } catch (_) {
-      // Fallback to defaults on corrupted file.
-    }
-    return const AppSettings();
+      return const AppSettings();
+    });
   }
 
-  Future<void> save(AppSettings settings) async {
-    try {
-      final account = settings.account;
-      if (account != null) {
-        await _tokenStorage.write(
-          SecureTokens(
-            accessToken: account.accessToken,
-            refreshToken: account.refreshToken,
-            expiresAt: account.expiresAt,
-          ),
-        );
-      } else {
-        await _tokenStorage.clear();
+  /// Saves non-auth settings (tabs, theme, filters, hotkeys, etc.) WITHOUT
+  /// touching [SecureTokenStorage] and preserving persisted account metadata.
+  Future<void> saveSettingsOnly(AppSettings settings) {
+    return _synchronized<void>(() async {
+      try {
+        final file = await _resolveFile();
+        final existing =
+            await _tryReadJsonMap(file) ??
+            await _tryReadJsonMap(_backupFileFor(file));
+        final payload = settings.toJson();
+        // Always preserve account metadata stored on disk; only saveAccount /
+        // clearAccount may modify auth persistence.
+        if (existing != null && existing.containsKey('account')) {
+          payload['account'] = existing['account'];
+        }
+        await _writeStateMapAtomic(payload);
+      } catch (_) {
+        // Non-fatal persistence failure.
       }
-      final file = await _resolveFile();
-      await file.writeAsString(jsonEncode(settings.toJson()));
-    } catch (_) {
-      // Non-fatal persistence failure.
-    }
+    });
+  }
+
+  /// Atomically persists OAuth secrets to [SecureTokenStorage] FIRST, then
+  /// updates the non-secret account metadata in `echochat_state.json`.
+  Future<void> saveAccount(AuthAccount account) {
+    return _synchronized<void>(() async {
+      await _tokenStorage.write(
+        SecureTokens(
+          accessToken: account.accessToken,
+          refreshToken: account.refreshToken,
+          expiresAt: account.expiresAt,
+        ),
+      );
+      try {
+        final file = await _resolveFile();
+        final existing =
+            await _tryReadJsonMap(file) ??
+            await _tryReadJsonMap(_backupFileFor(file)) ??
+            const AppSettings().toJson();
+        final payload = Map<String, Object?>.from(existing);
+        payload['account'] = account.toJson();
+        await _writeStateMapAtomic(payload);
+      } catch (_) {
+        // Tokens are already durably persisted in SecureTokenStorage.
+      }
+    });
+  }
+
+  /// Clears stored OAuth secrets and removes account metadata from state JSON.
+  Future<void> clearAccount() {
+    return _synchronized<void>(() async {
+      await _tokenStorage.clear();
+      try {
+        final file = await _resolveFile();
+        final existing =
+            await _tryReadJsonMap(file) ??
+            await _tryReadJsonMap(_backupFileFor(file));
+        if (existing != null) {
+          final payload = Map<String, Object?>.from(existing);
+          payload['account'] = null;
+          await _writeStateMapAtomic(payload);
+        }
+      } catch (_) {}
+    });
+  }
+
+  Future<void> save(AppSettings settings) {
+    return _synchronized<void>(() async {
+      try {
+        final account = settings.account;
+        if (account != null) {
+          await _tokenStorage.write(
+            SecureTokens(
+              accessToken: account.accessToken,
+              refreshToken: account.refreshToken,
+              expiresAt: account.expiresAt,
+            ),
+          );
+        } else {
+          await _tokenStorage.clear();
+        }
+        await _writeStateMapAtomic(settings.toJson());
+      } catch (_) {
+        // Non-fatal persistence failure.
+      }
+    });
   }
 }

@@ -1006,4 +1006,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get authErrRefreshFailed =>
       'Your Twitch session expired. Please sign in again.';
+
+  @override
+  String get authErrTransient =>
+      'Twitch is temporarily unavailable. EchoChat will keep your session and retry automatically.';
+
+  @override
+  String get authReconnectingStatus => 'Reconnecting session…';
+
+  @override
+  String get authCopyDiagnosticLog => 'Copy diagnostic log';
+
+  @override
+  String get authDiagnosticLogCopied => 'Diagnostic log copied';
 }

@@ -1016,4 +1016,17 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get authErrRefreshFailed =>
       'Jūsų Twitch sesija pasibaigė. Prisijunkite iš naujo.';
+
+  @override
+  String get authErrTransient =>
+      'Twitch laikinai nepasiekiamas. EchoChat išsaugos sesiją ir bandys dar kartą automatiškai.';
+
+  @override
+  String get authReconnectingStatus => 'Bandoma atkurti sesiją…';
+
+  @override
+  String get authCopyDiagnosticLog => 'Kopijuoti diagnostikos žurnalą';
+
+  @override
+  String get authDiagnosticLogCopied => 'Diagnostikos žurnalas nukopijuotas';
 }

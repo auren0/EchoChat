@@ -1,10 +1,11 @@
 ## EchoChat v0.2.1
 
-### What's New
-- **Simpler, reliable Twitch sign-in (Device Code Grant):** Replaced the local `localhost:3000` redirect server with Twitch's public-client Device Code Grant flow (`twitch.tv/activate`). Clicking **Sign in with Twitch** automatically copies your activation code, opens `twitch.tv/activate`, shows a live countdown and waiting indicator, stores tokens securely (Windows DPAPI / Linux `0600`), and refreshes them automatically before expiry and on HTTP 401.
-- **Built-in Client ID & cleaner Account UI:** The Twitch Public Client ID is compiled into release builds out of the box with no extra configuration. Removed the manual OAuth token and Client ID override fields from **Settings → Account** so signing in is a single button.
-- **Clearer localized auth errors:** Added clear localized messages (`en`, `ru`, `uk`, `lt`) inside the sign-in dialog with **Try again** and safe **Copy details** actions (never exposing tokens).
-- **Cleaner release builds:** Excluded internal benchmark UI and `--profile-bench` / `--home-bench` harnesses from release builds (still available in debug and profile builds for development).
+### Fixes
+- **Fixes: account sign-out when switching channels, unreliable sign-in after token refresh, more robust session storage.**
+- **Reliable Twitch sign-in (Device Code Grant):** Replaced the local `localhost:3000` redirect server with Twitch's public-client Device Code Grant flow (`twitch.tv/activate`) with built-in Client ID, automatic code copy, live countdown, and clear localized errors (`en`, `ru`, `uk`, `lt`).
+- **Stable sessions across channel switches & token rotation:** Shared `AuthController` with single-flight token refresh, atomic persist-before-use for rotating refresh tokens, storage re-read retry on conflicts, permission-401 filtering on Helix requests, IRC auth-failure refresh/reconnect, and a non-destructive "Reconnecting…" state on transient network/Twitch outages.
+- **Crash-safe token storage & support diagnostics:** Locked atomic writes (temp file → flush → rename) with `.bak` corruption fallback, tab/settings persistence fully decoupled from token storage, and a redacted **Copy diagnostic log** button in **Settings → Account**.
+- **Cleaner release builds:** Excluded internal benchmark UI and `--profile-bench` / `--home-bench` harnesses from release builds.
 
 ### Downloads
 - **Windows Installer (recommended):** `EchoChat-Setup-0.2.1.exe`
@@ -14,11 +15,12 @@
 
 ## EchoChat v0.2.1 (Русский)
 
-### Что нового
-- **Простой и надёжный вход в Twitch (Device Code Grant):** Локальный сервер редиректа `localhost:3000` заменён на официальный поток Twitch Device Code Grant (`twitch.tv/activate`). При нажатии **Войти через Twitch** код активации копируется автоматически, открывается `twitch.tv/activate`, отображаются таймер и индикатор ожидания, а токены сохраняются защищённо (Windows DPAPI / Linux `0600`) и автоматически обновляются до истечения срока действия и при HTTP 401.
-- **Встроенный Client ID и чистый экран аккаунта:** Публичный Twitch Client ID встроен в релизные сборки по умолчанию без дополнительной настройки. Поля ручного ввода OAuth-токена и Client ID удалены из **Настройки → Аккаунт** — для входа осталась одна кнопка.
-- **Понятные локализованные ошибки входа:** Добавлены локализованные сообщения (`en`, `ru`, `uk`, `lt`) в диалоге входа с кнопками **Повторить** и безопасного **Копировать детали** (без утечки токенов).
-- **Чистые релизные сборки:** Внутренняя кнопка бенчмарка, экран HUD бенчмарка и флаги `--profile-bench` / `--home-bench` исключены из релизных сборок (сохранены в debug- и profile-сборках для разработки).
+### Исправления
+- **Исправления: выход из аккаунта при переключении каналов, нестабильный вход после обновления токена, более надёжное хранение сессии.**
+- **Надёжный вход через Twitch (Device Code Grant):** Локальный сервер редиректа `localhost:3000` заменён на официальный поток Twitch Device Code Grant (`twitch.tv/activate`) со встроенным Client ID, автокопированием кода, таймером и понятными локализованными ошибками (`en`, `ru`, `uk`, `lt`).
+- **Стабильная сессия при переключении вкладок и обновлении токена:** Единый `AuthController` с single-flight обновлением токена, атомарным сохранением нового refresh-токена до его использования, повторным чтением хранилища при конфликте, фильтрацией 401-ошибок прав доступа в Helix, автоматическим обновлением при ошибке входа IRC и неразрушающим статусом «Переподключение…» при временных сбоях сети или Twitch.
+- **Устойчивое хранение токенов и диагностика:** Атомарная запись с блокировкой (временный файл → flush → переименование) и резервной копией `.bak` на случай повреждения, разделение сохранения вкладок/настроек и токенов, а также кнопка **Скопировать лог диагностики** (без утечки токенов) в **Настройки → Аккаунт**.
+- **Чистые релизные сборки:** Внутренний интерфейс и флаги бенчмарка исключены из релизных сборок.
 
 ### Загрузки
 - **Установщик Windows (рекомендуется):** `EchoChat-Setup-0.2.1.exe`

@@ -76,7 +76,7 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
   }
 
   Future<void> _loadProfile() async {
-    final account = ref.read(settingsProvider).account;
+    final account = ref.read(authControllerProvider).account;
     final profile = await ref
         .read(twitchHelixServiceProvider)
         .fetchUserProfile(
@@ -95,7 +95,7 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
     required ModActionType type,
     int? durationSeconds,
   }) async {
-    final account = ref.read(settingsProvider).account;
+    final account = ref.read(authControllerProvider).account;
     if (account == null) {
       setState(() {
         _modError = true;

@@ -1007,4 +1007,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get authErrRefreshFailed => 'Сессия Twitch истекла. Войдите снова.';
+
+  @override
+  String get authErrTransient =>
+      'Twitch временно недоступен. EchoChat сохранит сессию и повторит попытку автоматически.';
+
+  @override
+  String get authReconnectingStatus => 'Переподключение сессии…';
+
+  @override
+  String get authCopyDiagnosticLog => 'Скопировать лог диагностики';
+
+  @override
+  String get authDiagnosticLogCopied => 'Лог диагностики скопирован';
 }

@@ -507,5 +507,9 @@
   "authErrAccessDenied": "Authorization was denied on Twitch.",
   "authErrInvalidClientId": "Twitch rejected the Client ID. Check that the Client ID is registered as a Public client.",
   "authErrUnexpected": "Twitch returned an unexpected response.",
-  "authErrRefreshFailed": "Your Twitch session expired. Please sign in again."
+  "authErrRefreshFailed": "Your Twitch session expired. Please sign in again.",
+  "authErrTransient": "Twitch is temporarily unavailable. EchoChat will keep your session and retry automatically.",
+  "authReconnectingStatus": "Reconnecting session…",
+  "authCopyDiagnosticLog": "Copy diagnostic log",
+  "authDiagnosticLogCopied": "Diagnostic log copied"
 }
