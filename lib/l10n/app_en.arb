@@ -23,13 +23,13 @@
   "sectionModeration": "Moderation",
   "sectionModerationDesc": "Configure quick inline moderation buttons shown next to messages.",
   "twitchCardTitle": "Sign in to Twitch",
-  "twitchCardDesc": "Send messages, claim channel points, and use moderation tools.",
+  "twitchCardDesc": "Reading chat works without signing in; sign in to chat and moderate.",
   "signInWithTwitch": "Sign in with Twitch",
   "signingIn": "Signing in…",
   "connected": "Connected",
   "signOut": "Sign out",
-  "advanced": "Advanced",
-  "advancedDesc": "Custom Client ID or manual OAuth access token",
+  "advanced": "Advanced (usually not needed)",
+  "advancedDesc": "Custom Client ID, manual token, and sign-in diagnostics",
   "twitchClientIdLabel": "Twitch Client ID (optional override)",
   "twitchClientIdHint": "Leave blank to use EchoChat's built-in Client ID",
   "manualTokenLabel": "Paste OAuth access token",
@@ -453,5 +453,45 @@
         "type": "String"
       }
     }
-  }
+  },
+  "deviceLoginTitle": "Sign in with Twitch",
+  "deviceLoginStepHint": "Enter the code, press Authorize, come back.",
+  "deviceLoginRequestingCode": "Requesting sign-in code from Twitch…",
+  "deviceLoginCodeLabel": "Your activation code",
+  "deviceLoginCopyCode": "Copy code",
+  "deviceLoginCodeCopied": "Code copied to clipboard",
+  "deviceLoginOpenActivate": "Open twitch.tv/activate",
+  "deviceLoginWaiting": "Waiting for authorization…",
+  "deviceLoginExpiresIn": "Expires in {time}",
+  "@deviceLoginExpiresIn": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "deviceLoginTryAgain": "Try again",
+  "deviceLoginCopyDetails": "Copy details",
+  "deviceLoginDetailsCopied": "Details copied",
+  "authErrNoInternet": "Could not reach Twitch. Check your internet connection and try again.",
+  "authErrCodeExpired": "The sign-in code expired before authorization completed.",
+  "authErrAccessDenied": "Authorization was denied on Twitch.",
+  "authErrInvalidClientId": "Twitch rejected the Client ID. Check that the Client ID is registered as a Public client.",
+  "authErrUnexpected": "Twitch returned an unexpected response.",
+  "authErrRefreshFailed": "Your Twitch session expired. Please sign in again.",
+  "manualTokenWarning": "Don't get tokens from third-party websites. Use the Sign in button.",
+  "authDiagnosticsTitle": "Diagnostics",
+  "authDiagnosticsClientId": "Active Client ID: {maskedId}",
+  "@authDiagnosticsClientId": {
+    "placeholders": {
+      "maskedId": { "type": "String" }
+    }
+  },
+  "authDiagnosticsLastError": "Last error: {error}",
+  "@authDiagnosticsLastError": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "authDiagnosticsNoError": "Last error: None",
+  "authDiagnosticsTestButton": "Test sign-in",
+  "authDiagnosticsTestOk": "Twitch accepted the Client ID (device code ready)."
 }

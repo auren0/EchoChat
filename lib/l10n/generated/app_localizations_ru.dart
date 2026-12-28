@@ -85,7 +85,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get twitchCardDesc =>
-      'Отправляйте сообщения, получайте баллы канала и модерируйте чат.';
+      'Чтение чата работает без входа; войдите, чтобы писать и модерировать.';
 
   @override
   String get signInWithTwitch => 'Войти через Twitch';
@@ -100,10 +100,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get signOut => 'Выйти';
 
   @override
-  String get advanced => 'Дополнительно';
+  String get advanced => 'Дополнительно (обычно не требуется)';
 
   @override
-  String get advancedDesc => 'Свой Client ID или ручной ввод OAuth-токена';
+  String get advancedDesc => 'Свой Client ID, ручной токен и диагностика входа';
 
   @override
   String get twitchClientIdLabel => 'Twitch Client ID (необязательно)';
@@ -969,4 +969,91 @@ class AppLocalizationsRu extends AppLocalizations {
   String emotePreviewBy(String author) {
     return 'Автор: $author';
   }
+
+  @override
+  String get deviceLoginTitle => 'Вход через Twitch';
+
+  @override
+  String get deviceLoginStepHint =>
+      'Введите код, нажмите «Авторизовать» и вернитесь сюда.';
+
+  @override
+  String get deviceLoginRequestingCode => 'Запрашиваем код входа у Twitch…';
+
+  @override
+  String get deviceLoginCodeLabel => 'Ваш код активации';
+
+  @override
+  String get deviceLoginCopyCode => 'Скопировать код';
+
+  @override
+  String get deviceLoginCodeCopied => 'Код скопирован в буфер обмена';
+
+  @override
+  String get deviceLoginOpenActivate => 'Открыть twitch.tv/activate';
+
+  @override
+  String get deviceLoginWaiting => 'Ожидание подтверждения…';
+
+  @override
+  String deviceLoginExpiresIn(String time) {
+    return 'Истекает через $time';
+  }
+
+  @override
+  String get deviceLoginTryAgain => 'Повторить';
+
+  @override
+  String get deviceLoginCopyDetails => 'Скопировать детали';
+
+  @override
+  String get deviceLoginDetailsCopied => 'Детали скопированы';
+
+  @override
+  String get authErrNoInternet =>
+      'Не удалось связаться с Twitch. Проверьте подключение к интернету и попробуйте снова.';
+
+  @override
+  String get authErrCodeExpired =>
+      'Срок действия кода истёк до завершения авторизации.';
+
+  @override
+  String get authErrAccessDenied => 'Доступ был отклонён на стороне Twitch.';
+
+  @override
+  String get authErrInvalidClientId =>
+      'Twitch отклонил Client ID. Убедитесь, что он зарегистрирован как Public-клиент.';
+
+  @override
+  String get authErrUnexpected => 'Twitch вернул неожиданный ответ.';
+
+  @override
+  String get authErrRefreshFailed => 'Сессия Twitch истекла. Войдите снова.';
+
+  @override
+  String get manualTokenWarning =>
+      'Не берите токены на сторонних сайтах. Используйте кнопку «Войти через Twitch».';
+
+  @override
+  String get authDiagnosticsTitle => 'Диагностика';
+
+  @override
+  String authDiagnosticsClientId(String maskedId) {
+    return 'Активный Client ID: $maskedId';
+  }
+
+  @override
+  String authDiagnosticsLastError(String error) {
+    return 'Последняя ошибка: $error';
+  }
+
+  @override
+  String get authDiagnosticsNoError => 'Последняя ошибка: нет';
+
+  @override
+  String get authDiagnosticsTestButton => 'Проверить вход';
+
+  @override
+  String get authDiagnosticsTestOk =>
+      'Twitch принял Client ID (код устройства готов).';
 }

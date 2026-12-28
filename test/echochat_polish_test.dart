@@ -246,7 +246,7 @@ void main() {
     expect(find.text('Hotkeys'), findsOneWidget);
     expect(find.text('About'), findsOneWidget);
     expect(find.text('Sign in with Twitch'), findsOneWidget);
-    expect(find.text('Advanced'), findsOneWidget);
+    expect(find.text('Advanced (usually not needed)'), findsOneWidget);
     // Client ID field is hidden until Advanced is expanded.
     expect(find.text('Twitch Client ID (optional override)'), findsNothing);
 

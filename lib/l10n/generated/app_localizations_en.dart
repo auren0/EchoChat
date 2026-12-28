@@ -85,7 +85,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get twitchCardDesc =>
-      'Send messages, claim channel points, and use moderation tools.';
+      'Reading chat works without signing in; sign in to chat and moderate.';
 
   @override
   String get signInWithTwitch => 'Sign in with Twitch';
@@ -100,10 +100,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signOut => 'Sign out';
 
   @override
-  String get advanced => 'Advanced';
+  String get advanced => 'Advanced (usually not needed)';
 
   @override
-  String get advancedDesc => 'Custom Client ID or manual OAuth access token';
+  String get advancedDesc =>
+      'Custom Client ID, manual token, and sign-in diagnostics';
 
   @override
   String get twitchClientIdLabel => 'Twitch Client ID (optional override)';
@@ -966,4 +967,93 @@ class AppLocalizationsEn extends AppLocalizations {
   String emotePreviewBy(String author) {
     return 'By: $author';
   }
+
+  @override
+  String get deviceLoginTitle => 'Sign in with Twitch';
+
+  @override
+  String get deviceLoginStepHint =>
+      'Enter the code, press Authorize, come back.';
+
+  @override
+  String get deviceLoginRequestingCode =>
+      'Requesting sign-in code from Twitch…';
+
+  @override
+  String get deviceLoginCodeLabel => 'Your activation code';
+
+  @override
+  String get deviceLoginCopyCode => 'Copy code';
+
+  @override
+  String get deviceLoginCodeCopied => 'Code copied to clipboard';
+
+  @override
+  String get deviceLoginOpenActivate => 'Open twitch.tv/activate';
+
+  @override
+  String get deviceLoginWaiting => 'Waiting for authorization…';
+
+  @override
+  String deviceLoginExpiresIn(String time) {
+    return 'Expires in $time';
+  }
+
+  @override
+  String get deviceLoginTryAgain => 'Try again';
+
+  @override
+  String get deviceLoginCopyDetails => 'Copy details';
+
+  @override
+  String get deviceLoginDetailsCopied => 'Details copied';
+
+  @override
+  String get authErrNoInternet =>
+      'Could not reach Twitch. Check your internet connection and try again.';
+
+  @override
+  String get authErrCodeExpired =>
+      'The sign-in code expired before authorization completed.';
+
+  @override
+  String get authErrAccessDenied => 'Authorization was denied on Twitch.';
+
+  @override
+  String get authErrInvalidClientId =>
+      'Twitch rejected the Client ID. Check that the Client ID is registered as a Public client.';
+
+  @override
+  String get authErrUnexpected => 'Twitch returned an unexpected response.';
+
+  @override
+  String get authErrRefreshFailed =>
+      'Your Twitch session expired. Please sign in again.';
+
+  @override
+  String get manualTokenWarning =>
+      'Don\'t get tokens from third-party websites. Use the Sign in button.';
+
+  @override
+  String get authDiagnosticsTitle => 'Diagnostics';
+
+  @override
+  String authDiagnosticsClientId(String maskedId) {
+    return 'Active Client ID: $maskedId';
+  }
+
+  @override
+  String authDiagnosticsLastError(String error) {
+    return 'Last error: $error';
+  }
+
+  @override
+  String get authDiagnosticsNoError => 'Last error: None';
+
+  @override
+  String get authDiagnosticsTestButton => 'Test sign-in';
+
+  @override
+  String get authDiagnosticsTestOk =>
+      'Twitch accepted the Client ID (device code ready).';
 }

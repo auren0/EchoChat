@@ -85,7 +85,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get twitchCardDesc =>
-      'Siųskite žinutes, rinkite kanalo taškus ir naudokite moderavimo įrankius.';
+      'Skaityti pokalbius galima neprisijungus; prisijunkite norėdami rašyti ir moderuoti.';
 
   @override
   String get signInWithTwitch => 'Prisijungti per Twitch';
@@ -100,11 +100,11 @@ class AppLocalizationsLt extends AppLocalizations {
   String get signOut => 'Atsijungti';
 
   @override
-  String get advanced => 'Išplėstiniai';
+  String get advanced => 'Išplėstiniai (paprastai nereikia)';
 
   @override
   String get advancedDesc =>
-      'Savitas Client ID arba rankinis OAuth prieigos raktas';
+      'Savitas Client ID, rankinis prieigos raktas ir prisijungimo diagnostika';
 
   @override
   String get twitchClientIdLabel => 'Twitch Client ID (nebūtina)';
@@ -977,4 +977,93 @@ class AppLocalizationsLt extends AppLocalizations {
   String emotePreviewBy(String author) {
     return 'Autorius: $author';
   }
+
+  @override
+  String get deviceLoginTitle => 'Prisijungti per Twitch';
+
+  @override
+  String get deviceLoginStepHint =>
+      'Įveskite kodą, paspauskite „Authorize“ ir grįžkite čia.';
+
+  @override
+  String get deviceLoginRequestingCode =>
+      'Gaunamas prisijungimo kodas iš Twitch…';
+
+  @override
+  String get deviceLoginCodeLabel => 'Jūsų aktyvinimo kodas';
+
+  @override
+  String get deviceLoginCopyCode => 'Kopijuoti kodą';
+
+  @override
+  String get deviceLoginCodeCopied => 'Kodas nukopijuotas į iškarpinę';
+
+  @override
+  String get deviceLoginOpenActivate => 'Atidaryti twitch.tv/activate';
+
+  @override
+  String get deviceLoginWaiting => 'Laukiama patvirtinimo…';
+
+  @override
+  String deviceLoginExpiresIn(String time) {
+    return 'Galioja dar $time';
+  }
+
+  @override
+  String get deviceLoginTryAgain => 'Bandyti dar kartą';
+
+  @override
+  String get deviceLoginCopyDetails => 'Kopijuoti detales';
+
+  @override
+  String get deviceLoginDetailsCopied => 'Detalės nukopijuotos';
+
+  @override
+  String get authErrNoInternet =>
+      'Nepavyko pasiekti Twitch. Patikrinkite interneto ryšį ir bandykite dar kartą.';
+
+  @override
+  String get authErrCodeExpired =>
+      'Prisijungimo kodo galiojimas baigėsi nebaigus patvirtinimo.';
+
+  @override
+  String get authErrAccessDenied => 'Prieiga buvo atmesta Twitch pusėje.';
+
+  @override
+  String get authErrInvalidClientId =>
+      'Twitch atmetė Client ID. Patikrinkite, ar jis užregistruotas kaip Public klientas.';
+
+  @override
+  String get authErrUnexpected => 'Twitch grąžino netikėtą atsakymą.';
+
+  @override
+  String get authErrRefreshFailed =>
+      'Jūsų Twitch sesija pasibaigė. Prisijunkite iš naujo.';
+
+  @override
+  String get manualTokenWarning =>
+      'Neimkite prieigos raktų iš trečiųjų šalių svetainių. Naudokite mygtuką „Prisijungti per Twitch“.';
+
+  @override
+  String get authDiagnosticsTitle => 'Diagnostika';
+
+  @override
+  String authDiagnosticsClientId(String maskedId) {
+    return 'Aktyvus Client ID: $maskedId';
+  }
+
+  @override
+  String authDiagnosticsLastError(String error) {
+    return 'Paskutinė klaida: $error';
+  }
+
+  @override
+  String get authDiagnosticsNoError => 'Paskutinė klaida: nėra';
+
+  @override
+  String get authDiagnosticsTestButton => 'Tikrinti prisijungimą';
+
+  @override
+  String get authDiagnosticsTestOk =>
+      'Twitch priėmė Client ID (įrenginio kodas paruoštas).';
 }

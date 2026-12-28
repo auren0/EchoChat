@@ -200,8 +200,15 @@ class TwitchPinnedMessageData {
 /// Twitch Helix REST client for user profiles, moderation actions
 /// (timeout, ban, delete), polls, and predictions.
 class TwitchHelixService {
-  TwitchHelixService({http.Client? httpClient})
-    : _http = httpClient ?? http.Client();
+  TwitchHelixService({
+    http.Client? httpClient,
+    Future<AuthAccount?> Function()? onUnauthorized,
+  }) : _http = onUnauthorized != null
+           ? _AutoRefreshHttpClient(
+               httpClient ?? http.Client(),
+               onUnauthorized,
+             )
+           : (httpClient ?? http.Client());
 
   final http.Client _http;
   final Map<String, ChannelStreamInfo> _streamInfoCache =
@@ -1619,4 +1626,49 @@ class TwitchHelixService {
   void dispose() {
     _http.close();
   }
+}
+
+/// Transparently intercepts HTTP 401 on Bearer-authenticated Helix requests,
+/// triggers a single token refresh via [_onUnauthorized], and retries once.
+class _AutoRefreshHttpClient extends http.BaseClient {
+  _AutoRefreshHttpClient(this._inner, this._onUnauthorized);
+
+  final http.Client _inner;
+  final Future<AuthAccount?> Function() _onUnauthorized;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final authHeader = request.headers['Authorization'];
+    final isBearer = authHeader != null && authHeader.startsWith('Bearer ');
+    Uint8List? bodyBytes;
+    if (isBearer && request is http.Request) {
+      bodyBytes = request.bodyBytes;
+    }
+
+    final response = await _inner.send(request);
+    if (response.statusCode != 401 || !isBearer) {
+      return response;
+    }
+
+    final refreshed = await _onUnauthorized();
+    if (refreshed == null || refreshed.accessToken.isEmpty) {
+      return response;
+    }
+
+    await response.stream.drain<void>();
+
+    final retry = http.Request(request.method, request.url)
+      ..headers.addAll(request.headers)
+      ..headers['Authorization'] = 'Bearer ${refreshed.accessToken}';
+    if (refreshed.clientId.isNotEmpty) {
+      retry.headers['Client-Id'] = refreshed.clientId;
+    }
+    if (bodyBytes != null) {
+      retry.bodyBytes = bodyBytes;
+    }
+    return _inner.send(retry);
+  }
+
+  @override
+  void close() => _inner.close();
 }

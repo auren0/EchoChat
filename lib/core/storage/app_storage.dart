@@ -10,6 +10,7 @@ import '../../chat/models/chat_message.dart';
 import '../../chat/widgets/chat_message_row.dart';
 import '../../theme/echochat_theme.dart';
 import '../hotkeys/echochat_hotkeys.dart';
+import 'secure_token_storage.dart';
 
 enum DeletedMessageMode { hide, strikeThrough, showNormally }
 
@@ -33,6 +34,8 @@ class AuthAccount {
     required this.displayName,
     this.avatarUrl,
     this.scopes = const <String>[],
+    this.refreshToken,
+    this.expiresAt,
   });
 
   final String accessToken;
@@ -42,6 +45,20 @@ class AuthAccount {
   final String displayName;
   final String? avatarUrl;
   final List<String> scopes;
+  final String? refreshToken;
+  final DateTime? expiresAt;
+
+  bool get canRefresh => refreshToken != null && refreshToken!.isNotEmpty;
+
+  bool isExpiringSoon({
+    Duration threshold = const Duration(minutes: 5),
+    DateTime? now,
+  }) {
+    final exp = expiresAt;
+    if (exp == null) return false;
+    final current = now ?? DateTime.now().toUtc();
+    return !exp.toUtc().isAfter(current.add(threshold));
+  }
 
   bool hasScope(String scope) => scopes.contains(scope);
 
@@ -58,6 +75,10 @@ class AuthAccount {
     String? displayName,
     String? avatarUrl,
     List<String>? scopes,
+    String? refreshToken,
+    DateTime? expiresAt,
+    bool clearRefreshToken = false,
+    bool clearExpiresAt = false,
   }) {
     return AuthAccount(
       accessToken: accessToken ?? this.accessToken,
@@ -67,27 +88,44 @@ class AuthAccount {
       displayName: displayName ?? this.displayName,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       scopes: scopes ?? this.scopes,
+      refreshToken: clearRefreshToken
+          ? null
+          : (refreshToken ?? this.refreshToken),
+      expiresAt: clearExpiresAt ? null : (expiresAt ?? this.expiresAt),
     );
   }
 
-  Map<String, Object?> toJson() => <String, Object?>{
-    'accessToken': accessToken,
-    'clientId': clientId,
-    'userId': userId,
-    'login': login,
-    'displayName': displayName,
-    'avatarUrl': avatarUrl,
-    'scopes': scopes,
-  };
+  /// Serializes public account metadata. Secrets (`accessToken`, `refreshToken`)
+  /// are omitted by default so they are never written in plaintext to settings JSON.
+  Map<String, Object?> toJson({bool includeSecrets = false}) =>
+      <String, Object?>{
+        if (includeSecrets) 'accessToken': accessToken,
+        if (includeSecrets && refreshToken != null && refreshToken!.isNotEmpty)
+          'refreshToken': refreshToken,
+        'clientId': clientId,
+        'userId': userId,
+        'login': login,
+        'displayName': displayName,
+        'avatarUrl': avatarUrl,
+        'scopes': scopes,
+        if (expiresAt != null) 'expiresAt': expiresAt!.toUtc().toIso8601String(),
+      };
 
-  static AuthAccount? fromJson(Object? raw) {
+  static AuthAccount? fromJson(Object? raw, {SecureTokens? secureTokens}) {
     if (raw is! Map<String, dynamic>) return null;
-    final token = raw['accessToken'] as String?;
+    final token = secureTokens?.accessToken ?? (raw['accessToken'] as String?);
     final login = raw['login'] as String?;
     if (token == null || token.isEmpty || login == null || login.isEmpty) {
       return null;
     }
     final rawScopes = raw['scopes'] as List<dynamic>?;
+    final refresh =
+        secureTokens?.refreshToken ?? (raw['refreshToken'] as String?);
+    final expiresAt =
+        secureTokens?.expiresAt ??
+        (raw['expiresAt'] is String
+            ? DateTime.tryParse(raw['expiresAt'] as String)
+            : null);
     return AuthAccount(
       accessToken: token,
       clientId: (raw['clientId'] as String?) ?? '',
@@ -96,6 +134,8 @@ class AuthAccount {
       displayName: (raw['displayName'] as String?) ?? login,
       avatarUrl: raw['avatarUrl'] as String?,
       scopes: rawScopes?.whereType<String>().toList() ?? const <String>[],
+      refreshToken: (refresh == null || refresh.isEmpty) ? null : refresh,
+      expiresAt: expiresAt,
     );
   }
 }
@@ -375,7 +415,10 @@ class AppSettings {
     'account': account?.toJson(),
   };
 
-  static AppSettings fromJson(Map<String, dynamic> json) {
+  static AppSettings fromJson(
+    Map<String, dynamic> json, {
+    SecureTokens? secureTokens,
+  }) {
     final choiceName =
         (json['themeChoice'] as String?) ?? (json['themeMode'] as String?);
     final choice = AppThemeChoice.values.firstWhere(
@@ -468,7 +511,10 @@ class AppSettings {
       savedActiveTabIndex: (json['savedActiveTabIndex'] as num?)?.toInt() ?? 0,
       filters: ChatFilterConfig.fromJson(json['filters']),
       hotkeys: HotkeyBindings.fromJson(json['hotkeys']),
-      account: AuthAccount.fromJson(json['account']),
+      account: AuthAccount.fromJson(
+        json['account'],
+        secureTokens: secureTokens,
+      ),
     );
   }
 }
@@ -479,10 +525,15 @@ class AppSettings {
 /// app-data directory (`dev.ripple/ripple` on Windows, `dev.ripple.ripple` on
 /// Linux) so existing settings, tabs, and OAuth tokens carry over seamlessly.
 class AppStorage {
-  AppStorage({this._file, this._legacyFiles});
+  AppStorage({
+    this._file,
+    this._legacyFiles,
+    SecureTokenStorage? tokenStorage,
+  }) : _tokenStorage = tokenStorage ?? SecureTokenStorage();
 
   File? _file;
   final List<File>? _legacyFiles;
+  final SecureTokenStorage _tokenStorage;
 
   Future<File> _resolveFile() async {
     if (_file != null) return _file!;
@@ -552,7 +603,22 @@ class AppStorage {
       if (!await file.exists()) return const AppSettings();
       final decoded = jsonDecode(await file.readAsString());
       if (decoded is Map<String, dynamic>) {
-        return AppSettings.fromJson(decoded);
+        final secureTokens = await _tokenStorage.read();
+        final settings = AppSettings.fromJson(
+          decoded,
+          secureTokens: secureTokens,
+        );
+        // One-time migration: if a legacy plaintext token was loaded from JSON
+        // and not yet in secure storage, move it into secure storage and scrub
+        // it from echochat_state.json.
+        final account = settings.account;
+        if (account != null &&
+            secureTokens == null &&
+            decoded['account'] is Map &&
+            (decoded['account'] as Map)['accessToken'] != null) {
+          await save(settings);
+        }
+        return settings;
       }
     } catch (_) {
       // Fallback to defaults on corrupted file.
@@ -562,6 +628,18 @@ class AppStorage {
 
   Future<void> save(AppSettings settings) async {
     try {
+      final account = settings.account;
+      if (account != null) {
+        await _tokenStorage.write(
+          SecureTokens(
+            accessToken: account.accessToken,
+            refreshToken: account.refreshToken,
+            expiresAt: account.expiresAt,
+          ),
+        );
+      } else {
+        await _tokenStorage.clear();
+      }
       final file = await _resolveFile();
       await file.writeAsString(jsonEncode(settings.toJson()));
     } catch (_) {

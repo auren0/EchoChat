@@ -240,7 +240,7 @@ abstract class AppLocalizations {
   /// No description provided for @twitchCardDesc.
   ///
   /// In en, this message translates to:
-  /// **'Send messages, claim channel points, and use moderation tools.'**
+  /// **'Reading chat works without signing in; sign in to chat and moderate.'**
   String get twitchCardDesc;
 
   /// No description provided for @signInWithTwitch.
@@ -270,13 +270,13 @@ abstract class AppLocalizations {
   /// No description provided for @advanced.
   ///
   /// In en, this message translates to:
-  /// **'Advanced'**
+  /// **'Advanced (usually not needed)'**
   String get advanced;
 
   /// No description provided for @advancedDesc.
   ///
   /// In en, this message translates to:
-  /// **'Custom Client ID or manual OAuth access token'**
+  /// **'Custom Client ID, manual token, and sign-in diagnostics'**
   String get advancedDesc;
 
   /// No description provided for @twitchClientIdLabel.
@@ -1826,6 +1826,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'By: {author}'**
   String emotePreviewBy(String author);
+
+  /// No description provided for @deviceLoginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Twitch'**
+  String get deviceLoginTitle;
+
+  /// No description provided for @deviceLoginStepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code, press Authorize, come back.'**
+  String get deviceLoginStepHint;
+
+  /// No description provided for @deviceLoginRequestingCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Requesting sign-in code from Twitch…'**
+  String get deviceLoginRequestingCode;
+
+  /// No description provided for @deviceLoginCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Your activation code'**
+  String get deviceLoginCodeLabel;
+
+  /// No description provided for @deviceLoginCopyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get deviceLoginCopyCode;
+
+  /// No description provided for @deviceLoginCodeCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Code copied to clipboard'**
+  String get deviceLoginCodeCopied;
+
+  /// No description provided for @deviceLoginOpenActivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Open twitch.tv/activate'**
+  String get deviceLoginOpenActivate;
+
+  /// No description provided for @deviceLoginWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for authorization…'**
+  String get deviceLoginWaiting;
+
+  /// No description provided for @deviceLoginExpiresIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires in {time}'**
+  String deviceLoginExpiresIn(String time);
+
+  /// No description provided for @deviceLoginTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get deviceLoginTryAgain;
+
+  /// No description provided for @deviceLoginCopyDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy details'**
+  String get deviceLoginCopyDetails;
+
+  /// No description provided for @deviceLoginDetailsCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Details copied'**
+  String get deviceLoginDetailsCopied;
+
+  /// No description provided for @authErrNoInternet.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach Twitch. Check your internet connection and try again.'**
+  String get authErrNoInternet;
+
+  /// No description provided for @authErrCodeExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The sign-in code expired before authorization completed.'**
+  String get authErrCodeExpired;
+
+  /// No description provided for @authErrAccessDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorization was denied on Twitch.'**
+  String get authErrAccessDenied;
+
+  /// No description provided for @authErrInvalidClientId.
+  ///
+  /// In en, this message translates to:
+  /// **'Twitch rejected the Client ID. Check that the Client ID is registered as a Public client.'**
+  String get authErrInvalidClientId;
+
+  /// No description provided for @authErrUnexpected.
+  ///
+  /// In en, this message translates to:
+  /// **'Twitch returned an unexpected response.'**
+  String get authErrUnexpected;
+
+  /// No description provided for @authErrRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Twitch session expired. Please sign in again.'**
+  String get authErrRefreshFailed;
+
+  /// No description provided for @manualTokenWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t get tokens from third-party websites. Use the Sign in button.'**
+  String get manualTokenWarning;
+
+  /// No description provided for @authDiagnosticsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics'**
+  String get authDiagnosticsTitle;
+
+  /// No description provided for @authDiagnosticsClientId.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Client ID: {maskedId}'**
+  String authDiagnosticsClientId(String maskedId);
+
+  /// No description provided for @authDiagnosticsLastError.
+  ///
+  /// In en, this message translates to:
+  /// **'Last error: {error}'**
+  String authDiagnosticsLastError(String error);
+
+  /// No description provided for @authDiagnosticsNoError.
+  ///
+  /// In en, this message translates to:
+  /// **'Last error: None'**
+  String get authDiagnosticsNoError;
+
+  /// No description provided for @authDiagnosticsTestButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Test sign-in'**
+  String get authDiagnosticsTestButton;
+
+  /// No description provided for @authDiagnosticsTestOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Twitch accepted the Client ID (device code ready).'**
+  String get authDiagnosticsTestOk;
 }
 
 class _AppLocalizationsDelegate

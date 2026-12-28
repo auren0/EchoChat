@@ -64,19 +64,17 @@ Download the latest release from [GitHub Releases](https://github.com/auren0/ech
 
 > **Windows SmartScreen Note:** Because EchoChat is an independent open-source release without a commercial EV code-signing certificate, Windows Defender SmartScreen may show *"Windows protected your PC"* on first launch. Click **More info** → **Run anyway** to proceed, or build from source below.
 
-## Sign-In & Twitch Client ID Setup
+## Sign-In
 
-EchoChat includes a built-in Twitch OAuth Client ID so you can sign in with one click via your browser.
+EchoChat includes a built-in Twitch Public Client ID and uses Twitch's **Device Code Grant** flow — no local port, redirect URI, or developer setup required:
 
-If you prefer to use your own Twitch Developer application:
+1. Open **Settings → Account** and press **Sign in with Twitch**.
+2. Click **Open twitch.tv/activate** (the activation code is copied automatically).
+3. Enter the code on Twitch, press **Authorize**, and return to EchoChat.
 
-1. Create an app at [dev.twitch.tv/console](https://dev.twitch.tv/console) with the OAuth Redirect URL set to:
-   ```
-   http://localhost:3000
-   ```
-2. Supply your Client ID using either option:
-   - **At runtime:** Open **Settings → Account → Advanced** and enter your custom Twitch Client ID.
-   - **At build time:** Pass `--dart-define=ECHOCHAT_TWITCH_CLIENT_ID=<your-client-id>` to `flutter run` or `flutter build`.
+> Reading chat works without signing in. Sign in to send messages and use moderation tools. Tokens are stored securely and refreshed automatically.
+
+**Advanced (optional):** If you want to use your own Twitch Developer application, register it as a **Public** client at [dev.twitch.tv/console](https://dev.twitch.tv/console) and enter its Client ID under **Settings → Account → Advanced (usually not needed)** (or pass `--dart-define=ECHOCHAT_TWITCH_CLIENT_ID=<your-client-id>` when building).
 
 ## Build from Source
 

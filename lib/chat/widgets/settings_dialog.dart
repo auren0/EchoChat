@@ -15,6 +15,7 @@ import 'chat_message_row.dart';
 import 'echochat_text_field.dart';
 import 'filters_settings_section.dart';
 import 'mod_log_dialog.dart';
+import 'twitch_device_login_dialog.dart';
 
 enum SettingsPage {
   account,
@@ -47,9 +48,12 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
   HotkeyAction? _recordingHotkey;
   String? _hotkeyError;
   bool _signingIn = false;
+  bool _testingSignIn = false;
   bool _advancedExpanded = false;
   String? _authMessage;
+  TwitchAuthException? _lastUiAuthError;
   bool _authError = false;
+  bool _detailsCopied = false;
   String _searchQuery = '';
 
   static const List<Color> _seedSwatches = <Color>[
@@ -154,7 +158,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     return KeyEventResult.handled;
   }
 
-  Future<void> _startOAuthLogin() async {
+  Future<void> _startDeviceLogin() async {
     final l10n = context.l10n;
     final customId = _clientIdCtrl.text.trim();
     final effectiveClientId = TwitchAuthService.resolveClientId(customId);
@@ -162,25 +166,29 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     setState(() {
       _signingIn = true;
       _authError = false;
-      _authMessage = l10n.waitingForBrowserLogin;
+      _lastUiAuthError = null;
+      _authMessage = null;
+      _detailsCopied = false;
     });
-    try {
-      final account = await ref
-          .read(twitchAuthServiceProvider)
-          .loginWithBrowser(clientId: effectiveClientId);
+
+    final account = await showDialog<AuthAccount>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => TwitchDeviceLoginDialog(clientId: effectiveClientId),
+    );
+    if (!mounted) return;
+    if (account != null) {
       await ref.read(settingsProvider.notifier).setAccount(account);
       if (!mounted) return;
       setState(() {
         _signingIn = false;
         _authError = false;
+        _lastUiAuthError = null;
         _authMessage = l10n.signedInAs(account.displayName);
       });
-    } catch (e) {
-      if (!mounted) return;
+    } else {
       setState(() {
         _signingIn = false;
-        _authError = true;
-        _authMessage = '$e';
       });
     }
   }
@@ -192,6 +200,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     setState(() {
       _signingIn = true;
       _authError = false;
+      _lastUiAuthError = null;
+      _detailsCopied = false;
       _authMessage = l10n.validatingToken;
     });
     try {
@@ -204,16 +214,98 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       setState(() {
         _signingIn = false;
         _authError = false;
+        _lastUiAuthError = null;
         _authMessage = l10n.signedInAs(account.login);
       });
-    } catch (e) {
+    } on TwitchAuthException catch (e) {
+      ref.read(lastAuthErrorProvider.notifier).setError(e.debugDetails);
       if (!mounted) return;
       setState(() {
         _signingIn = false;
         _authError = true;
-        _authMessage = '$e';
+        _lastUiAuthError = e;
+        _authMessage = localizedTwitchAuthError(l10n, e.code);
+      });
+    } catch (e) {
+      final wrapped = TwitchAuthException(
+        code: TwitchAuthErrorCode.unexpectedResponse,
+        debugDetails: 'Manual token validation error: $e',
+      );
+      ref.read(lastAuthErrorProvider.notifier).setError(wrapped.debugDetails);
+      if (!mounted) return;
+      setState(() {
+        _signingIn = false;
+        _authError = true;
+        _lastUiAuthError = wrapped;
+        _authMessage = localizedTwitchAuthError(l10n, wrapped.code);
       });
     }
+  }
+
+  Future<void> _testSignInDiagnostics() async {
+    final l10n = context.l10n;
+    final customId = _clientIdCtrl.text.trim();
+    final effectiveClientId = TwitchAuthService.resolveClientId(customId);
+    ref.read(settingsProvider.notifier).setTwitchClientId(customId);
+    setState(() {
+      _testingSignIn = true;
+      _authError = false;
+      _lastUiAuthError = null;
+      _detailsCopied = false;
+    });
+    try {
+      await ref
+          .read(twitchAuthServiceProvider)
+          .testSignInConfiguration(clientId: effectiveClientId);
+      ref.read(lastAuthErrorProvider.notifier).setError(null);
+      if (!mounted) return;
+      setState(() {
+        _testingSignIn = false;
+        _authError = false;
+        _lastUiAuthError = null;
+        _authMessage = l10n.authDiagnosticsTestOk;
+      });
+    } on TwitchAuthException catch (e) {
+      ref.read(lastAuthErrorProvider.notifier).setError(e.debugDetails);
+      if (!mounted) return;
+      setState(() {
+        _testingSignIn = false;
+        _authError = true;
+        _lastUiAuthError = e;
+        _authMessage = localizedTwitchAuthError(l10n, e.code);
+      });
+    } catch (e) {
+      final wrapped = TwitchAuthException(
+        code: TwitchAuthErrorCode.unexpectedResponse,
+        debugDetails: 'Test sign-in failed: $e',
+      );
+      ref.read(lastAuthErrorProvider.notifier).setError(wrapped.debugDetails);
+      if (!mounted) return;
+      setState(() {
+        _testingSignIn = false;
+        _authError = true;
+        _lastUiAuthError = wrapped;
+        _authMessage = localizedTwitchAuthError(l10n, wrapped.code);
+      });
+    }
+  }
+
+  Future<void> _copyAuthErrorDetails() async {
+    final err = _lastUiAuthError;
+    if (err == null) return;
+    final effectiveClientId = TwitchAuthService.resolveClientId(
+      _clientIdCtrl.text,
+    );
+    await Clipboard.setData(
+      ClipboardData(
+        text: formatAuthDiagnosticDetails(
+          clientId: effectiveClientId,
+          error: err,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _detailsCopied = true);
   }
 
   void _addPresetModButton(AppSettings settings, PersistedModButton preset) {
@@ -693,36 +785,53 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                if (_signingIn)
-                  OutlinedButton(
-                    onPressed: () {
-                      // ignore: unawaited_futures
-                      ref.read(twitchAuthServiceProvider).cancelPendingLogin();
-                      setState(() {
-                        _signingIn = false;
-                        _authMessage = l10n.loginCancelled;
-                        _authError = false;
-                      });
-                    },
-                    child: Text(l10n.cancel),
-                  )
-                else
-                  FilledButton.icon(
-                    onPressed: _startOAuthLogin,
-                    style: EchoChatSizing.rowButtonStyle(
-                      backgroundColor: ext.twitchAccent,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                    ),
-                    icon: const Icon(
-                      FluentIcons.arrow_enter_20_regular,
-                      size: 20,
-                    ),
-                    label: Text(l10n.signInWithTwitch),
+                FilledButton.icon(
+                  onPressed: _signingIn ? null : _startDeviceLogin,
+                  style: EchoChatSizing.rowButtonStyle(
+                    backgroundColor: ext.twitchAccent,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                   ),
+                  icon: const Icon(
+                    FluentIcons.arrow_enter_20_regular,
+                    size: 20,
+                  ),
+                  label: Text(l10n.signInWithTwitch),
+                ),
               ],
             ),
           ),
+
+        if (ref.watch(authNeedsReloginProvider) && account == null) ...<Widget>[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: scheme.errorContainer.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: <Widget>[
+                Icon(
+                  FluentIcons.warning_20_regular,
+                  size: 20,
+                  color: scheme.error,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    l10n.authErrRefreshFailed,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onErrorContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
 
         if (missingScopes.isNotEmpty) ...<Widget>[
           const SizedBox(height: 10),
@@ -752,7 +861,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                 ),
                 const SizedBox(width: 8),
                 FilledButton.tonal(
-                  onPressed: _signingIn ? null : _startOAuthLogin,
+                  onPressed: _signingIn ? null : _startDeviceLogin,
                   style: EchoChatSizing.rowButtonStyle(
                     height: EchoChatSizing.compactHeight,
                     radius: EchoChatSizing.compactRadius,
@@ -768,22 +877,65 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
         if (_authMessage != null) ...<Widget>[
           const SizedBox(height: 10),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: _authError
                   ? scheme.errorContainer.withValues(alpha: 0.5)
                   : scheme.primaryContainer.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Text(
-              _authMessage!,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: _authError
-                    ? scheme.onErrorContainer
-                    : scheme.onPrimaryContainer,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  _authMessage!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: _authError
+                        ? scheme.onErrorContainer
+                        : scheme.onPrimaryContainer,
+                  ),
+                ),
+                if (_authError && _lastUiAuthError != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: <Widget>[
+                      OutlinedButton.icon(
+                        onPressed: _copyAuthErrorDetails,
+                        style: EchoChatSizing.rowButtonStyle(
+                          height: EchoChatSizing.compactHeight,
+                          radius: EchoChatSizing.compactRadius,
+                        ),
+                        icon: Icon(
+                          _detailsCopied
+                              ? FluentIcons.checkmark_20_regular
+                              : FluentIcons.copy_20_regular,
+                          size: 16,
+                        ),
+                        label: Text(
+                          _detailsCopied
+                              ? l10n.deviceLoginDetailsCopied
+                              : l10n.deviceLoginCopyDetails,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.tonalIcon(
+                        onPressed: _signingIn ? null : _startDeviceLogin,
+                        style: EchoChatSizing.rowButtonStyle(
+                          height: EchoChatSizing.compactHeight,
+                          radius: EchoChatSizing.compactRadius,
+                        ),
+                        icon: const Icon(
+                          FluentIcons.arrow_clockwise_20_regular,
+                          size: 16,
+                        ),
+                        label: Text(l10n.deviceLoginTryAgain),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
             ),
           ),
         ],
@@ -824,10 +976,47 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                       EchoChatTextField(
                         controller: _clientIdCtrl,
                         hintText: l10n.twitchClientIdHint,
+                        onChanged: (value) {
+                          notifier.setTwitchClientId(value);
+                          setState(() {});
+                        },
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       _SettingRowLabel(label: l10n.manualTokenLabel),
                       const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.tertiaryContainer.withValues(
+                            alpha: 0.45,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Icon(
+                              FluentIcons.warning_20_regular,
+                              size: 18,
+                              color: scheme.onTertiaryContainer,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                l10n.manualTokenWarning,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: scheme.onTertiaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       Row(
                         children: <Widget>[
                           Expanded(
@@ -850,6 +1039,103 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                             child: Text(l10n.useToken),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 14),
+                      // Diagnostics block
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHigh.withValues(
+                            alpha: 0.55,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: scheme.outlineVariant.withValues(
+                              alpha: 0.35,
+                            ),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            Row(
+                              children: <Widget>[
+                                Icon(
+                                  FluentIcons.stethoscope_20_regular,
+                                  size: 18,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    l10n.authDiagnosticsTitle,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                FilledButton.tonalIcon(
+                                  onPressed: _testingSignIn
+                                      ? null
+                                      : _testSignInDiagnostics,
+                                  style: EchoChatSizing.rowButtonStyle(
+                                    height: EchoChatSizing.compactHeight,
+                                    radius: EchoChatSizing.compactRadius,
+                                  ),
+                                  icon: _testingSignIn
+                                      ? const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          FluentIcons.plug_connected_20_regular,
+                                          size: 16,
+                                        ),
+                                  label: Text(l10n.authDiagnosticsTestButton),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              l10n.authDiagnosticsClientId(
+                                TwitchAuthService.maskClientId(
+                                  TwitchAuthService.resolveClientId(
+                                    _clientIdCtrl.text,
+                                  ),
+                                ),
+                              ),
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Builder(
+                              builder: (_) {
+                                final lastErr = ref.watch(
+                                  lastAuthErrorProvider,
+                                );
+                                return Text(
+                                  lastErr == null || lastErr.isEmpty
+                                      ? l10n.authDiagnosticsNoError
+                                      : l10n.authDiagnosticsLastError(lastErr),
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: lastErr == null || lastErr.isEmpty
+                                        ? scheme.onSurfaceVariant
+                                        : scheme.error,
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -1784,7 +2070,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'v0.2.0 · Windows & Linux Desktop',
+                      'v0.2.1 · Windows & Linux Desktop',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: scheme.onSurfaceVariant,

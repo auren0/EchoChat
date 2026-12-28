@@ -5,6 +5,13 @@ All notable changes to EchoChat will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-28
+
+### Fixed
+- **Simpler, reliable Twitch sign-in (Device Code Grant):** Replaced the fragile `localhost:3000` redirect server with Twitch's public-client Device Code Grant flow (`twitch.tv/activate`), complete with automatic code copy, live countdown, animated waiting indicator, secure storage of access and refresh tokens (Windows DPAPI / Linux `0600`), and automatic token refresh before expiry and on HTTP 401.
+- **Built-in Client ID & cleaner Account UI:** Guaranteed the built-in Twitch Client ID is compiled into all release/installer builds without `--dart-define`, simplified the signed-out Account card to a single primary Sign in button, and moved manual token paste (with third-party warning) and sign-in diagnostics into the collapsed Advanced section.
+- **Clearer localized auth errors:** Added specific localized messages (`en`, `ru`, `uk`, `lt`) with "Try again" and safe "Copy details" actions for network errors, expired codes, denied access, rejected Client IDs, and unexpected responses.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added
