@@ -97,6 +97,7 @@ class ModLogDialog extends ConsumerWidget {
             Expanded(
               child: EchoChatAnimatedSwitcher(
                 slideOffset: const Offset(0, 0.03),
+                layoutBuilder: EchoChatMotion.expandStackLayoutBuilder,
                 child: log.isEmpty
                     ? Center(
                         key: const ValueKey<String>('modlog-empty'),

@@ -341,37 +341,50 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                 ],
               ),
             ),
-            EchoChatAnimatedReveal(
-              visible: _loadingProfile,
+            // Mutually exclusive profile bio/loading area (never show both at once)
+            EchoChatAnimatedSize(
               useFastDuration: true,
-              slideOffset: null,
-              child: const Padding(
-                padding: EdgeInsets.fromLTRB(18, 0, 18, 10),
-                child: Row(
-                  children: <Widget>[
-                    EchoChatShimmerBox(width: 90, height: 14, borderRadius: 6),
-                    SizedBox(width: 8),
-                    EchoChatShimmerBox(width: 120, height: 14, borderRadius: 6),
-                  ],
-                ),
-              ),
-            ),
-            EchoChatAnimatedReveal(
-              visible:
-                  _profile?.description != null &&
-                  _profile!.description!.trim().isNotEmpty,
-              useFastDuration: true,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-                child: Text(
-                  _profile?.description ?? '',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
+              child: EchoChatAnimatedSwitcher(
+                useFastDuration: true,
+                alignment: Alignment.topLeft,
+                child: _loadingProfile
+                    ? const Padding(
+                        key: ValueKey<String>('profile-loading'),
+                        padding: EdgeInsets.fromLTRB(18, 0, 18, 10),
+                        child: Row(
+                          children: <Widget>[
+                            EchoChatShimmerBox(
+                              width: 90,
+                              height: 14,
+                              borderRadius: 6,
+                            ),
+                            SizedBox(width: 8),
+                            EchoChatShimmerBox(
+                              width: 120,
+                              height: 14,
+                              borderRadius: 6,
+                            ),
+                          ],
+                        ),
+                      )
+                    : (_profile?.description != null &&
+                          _profile!.description!.trim().isNotEmpty)
+                    ? Padding(
+                        key: const ValueKey<String>('profile-bio'),
+                        padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+                        child: Text(
+                          _profile!.description!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(
+                        key: ValueKey<String>('profile-none'),
+                      ),
               ),
             ),
             const Divider(height: 1),

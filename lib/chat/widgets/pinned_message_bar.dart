@@ -169,6 +169,7 @@ class _PinnedMessageBarState extends State<PinnedMessageBar> {
       fontFamily: EchoChatTheme.fontFamily,
       fontSize: fontSize,
       height: 1.35,
+      leadingDistribution: TextLeadingDistribution.even,
       color: scheme.onSurface,
     );
 

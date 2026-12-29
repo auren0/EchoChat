@@ -262,6 +262,19 @@ abstract final class EchoChatMotion {
     );
   }
 
+  /// Layout builder for [AnimatedSwitcher] / [EchoChatAnimatedSwitcher] inside
+  /// fixed-size containers (e.g. `Expanded`) so incoming and outgoing states
+  /// fill the same bounds without shifting position.
+  static Widget expandStackLayoutBuilder(
+    Widget? currentChild,
+    List<Widget> previousChildren,
+  ) {
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[...previousChildren, ?currentChild],
+    );
+  }
+
   /// Creates a page route with a crisp fade + subtle upward slide transition.
   static Route<T> pageRoute<T>(WidgetBuilder builder) {
     return PageRouteBuilder<T>(

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/motion/echochat_motion.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
+import '../models/chat_message.dart';
 import '../models/chatter_list.dart';
 import '../state/echochat_providers.dart';
 import 'echochat_text_field.dart';
@@ -235,6 +236,7 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
     super.initState();
     _snapshot = widget.initialSnapshot;
     if (_snapshot == null) {
+      _loading = true;
       // ignore: unawaited_futures
       _refresh();
     }
@@ -248,8 +250,11 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
       _query = '';
       _snapshot = widget.initialSnapshot;
       if (_snapshot == null) {
+        _loading = true;
         // ignore: unawaited_futures
         _refresh();
+      } else {
+        _loading = false;
       }
     }
   }
@@ -352,6 +357,26 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
     }
   }
 
+  /// Predicts fallback reasons that are already known synchronously before the
+  /// first paint (Kick platform, signed out, or missing OAuth scope) so the
+  /// notice banner occupies its space from frame 0 without pushing the list
+  /// down after loading completes.
+  ChatterFallbackReason? _predictedFallbackReason() {
+    if (widget.customLoader != null) return null;
+    if (widget.tab.platform == ChatPlatform.kick) {
+      return ChatterFallbackReason.kickPlatform;
+    }
+    final account = ref.watch(authControllerProvider).account;
+    if (account == null || account.userId.isEmpty) {
+      return ChatterFallbackReason.notSignedIn;
+    }
+    if (account.scopes.isNotEmpty &&
+        !account.hasScope('moderator:read:chatters')) {
+      return ChatterFallbackReason.missingScope;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -359,6 +384,12 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
     final snap = _snapshot;
     final entries = snap?.entries ?? const <ChatterEntry>[];
     final items = _itemsFor(snap, _query);
+    final ChatterFallbackReason? bannerReason = snap != null
+        ? (snap.source == ChatterListSource.recentFallback
+              ? (snap.fallbackReason ?? ChatterFallbackReason.notModerator)
+              : null)
+        : _predictedFallbackReason();
+    final isLoadingEmpty = _loading && (snap == null || snap.entries.isEmpty);
 
     return Material(
       color: scheme.surfaceContainerLow,
@@ -371,188 +402,236 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
           ),
         ),
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          // Header
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
-            child: Row(
-              children: <Widget>[
-                Icon(
-                  FluentIcons.people_20_regular,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            // Fixed-height header
+            SizedBox(
+              height: 50,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
+                child: Row(
+                  children: <Widget>[
+                    SizedBox.square(
+                      dimension: 20,
+                      child: Center(
+                        child: Icon(
+                          FluentIcons.people_20_regular,
+                          size: 18,
+                          color: scheme.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l10n.chattersTitle(widget.tab.channel),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          height: EchoChatTheme.uiLineHeight,
+                          leadingDistribution: TextLeadingDistribution.even,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.15,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      onPressed: _loading ? null : _refresh,
+                      tooltip: l10n.chattersRefresh,
+                      style: EchoChatSizing.rowIconButtonStyle(
+                        size: EchoChatSizing.compactHeight,
+                        radius: EchoChatSizing.compactRadius,
+                      ),
+                      icon: EchoChatSpinningIcon(
+                        icon: FluentIcons.arrow_clockwise_20_regular,
+                        spinning: _loading,
+                        size: 18,
+                        color: _loading ? scheme.primary : null,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      onPressed: widget.onClose,
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).closeButtonTooltip,
+                      style: EchoChatSizing.rowIconButtonStyle(
+                        size: EchoChatSizing.compactHeight,
+                        radius: EchoChatSizing.compactRadius,
+                      ),
+                      icon: const Icon(
+                        FluentIcons.dismiss_20_regular,
+                        size: 18,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // Fixed-height search input
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+              child: EchoChatTextField(
+                controller: _searchCtrl,
+                hintText: l10n.chattersSearchHint,
+                prefixIcon: Icon(
+                  FluentIcons.search_20_regular,
                   size: 18,
-                  color: scheme.primary,
+                  color: scheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    l10n.chattersTitle(widget.tab.channel),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.15,
-                    ),
-                  ),
+                suffixIcon: EchoChatAnimatedSwitcher(
+                  useFastDuration: true,
+                  scaleBegin: 0.7,
+                  child: _query.isNotEmpty
+                      ? IconButton(
+                          key: const ValueKey<bool>(true),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _query = '');
+                          },
+                          icon: const Icon(
+                            FluentIcons.dismiss_16_regular,
+                            size: 16,
+                          ),
+                        )
+                      : const SizedBox.shrink(key: ValueKey<bool>(false)),
                 ),
-                const SizedBox(width: 4),
-                IconButton(
-                  onPressed: _loading ? null : _refresh,
-                  tooltip: l10n.chattersRefresh,
-                  style: EchoChatSizing.rowIconButtonStyle(
-                    size: EchoChatSizing.compactHeight,
-                    radius: EchoChatSizing.compactRadius,
-                  ),
-                  icon: EchoChatSpinningIcon(
-                    icon: FluentIcons.arrow_clockwise_20_regular,
-                    spinning: _loading,
-                    size: 18,
-                    color: _loading ? scheme.primary : null,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                IconButton(
-                  onPressed: widget.onClose,
-                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                  style: EchoChatSizing.rowIconButtonStyle(
-                    size: EchoChatSizing.compactHeight,
-                    radius: EchoChatSizing.compactRadius,
-                  ),
-                  icon: const Icon(FluentIcons.dismiss_20_regular, size: 18),
-                ),
-              ],
-            ),
-          ),
-
-          // Search input
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-            child: EchoChatTextField(
-              controller: _searchCtrl,
-              hintText: l10n.chattersSearchHint,
-              prefixIcon: Icon(
-                FluentIcons.search_20_regular,
-                size: 18,
-                color: scheme.onSurfaceVariant,
+                onChanged: (v) => setState(() => _query = v),
               ),
-              suffixIcon: EchoChatAnimatedSwitcher(
-                useFastDuration: true,
-                scaleBegin: 0.7,
-                child: _query.isNotEmpty
-                    ? IconButton(
-                        key: const ValueKey<bool>(true),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          setState(() => _query = '');
-                        },
-                        icon: const Icon(
-                          FluentIcons.dismiss_16_regular,
-                          size: 16,
-                        ),
-                      )
-                    : const SizedBox.shrink(key: ValueKey<bool>(false)),
-              ),
-              onChanged: (v) => setState(() => _query = v),
             ),
-          ),
 
-          // Meta row: source count + last updated
-          EchoChatAnimatedReveal(
-            visible: snap != null,
-            useFastDuration: true,
-            child: snap == null
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                    child: Row(
-                      children: <Widget>[
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: scheme.secondaryContainer.withValues(
-                              alpha: 0.7,
+            // Fixed-height meta row: source count + last updated (or skeleton)
+            SizedBox(
+              height: 28,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: EchoChatAnimatedSwitcher(
+                  useFastDuration: true,
+                  alignment: Alignment.centerLeft,
+                  layoutBuilder: EchoChatMotion.expandStackLayoutBuilder,
+                  child: snap == null
+                      ? const Row(
+                          key: ValueKey<String>('chatters-meta-loading'),
+                          children: <Widget>[
+                            EchoChatShimmerBox(
+                              width: 28,
+                              height: 16,
+                              borderRadius: 6,
                             ),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: EchoChatAnimatedText(
-                            snap.truncated && snap.totalReported != null
-                                ? '${entries.length} / ${snap.totalReported}'
-                                : '${entries.length}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: scheme.onSecondaryContainer,
-                              fontFeatures: const <FontFeature>[
-                                FontFeature.tabularFigures(),
-                              ],
+                            SizedBox(width: 8),
+                            EchoChatShimmerBox(
+                              width: 96,
+                              height: 12,
+                              borderRadius: 6,
                             ),
-                          ),
+                          ],
+                        )
+                      : Row(
+                          key: const ValueKey<String>('chatters-meta-ready'),
+                          children: <Widget>[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: scheme.secondaryContainer.withValues(
+                                  alpha: 0.7,
+                                ),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: EchoChatAnimatedText(
+                                snap.truncated && snap.totalReported != null
+                                    ? '${entries.length} / ${snap.totalReported}'
+                                    : '${entries.length}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  height: EchoChatTheme.uiLineHeight,
+                                  leadingDistribution:
+                                      TextLeadingDistribution.even,
+                                  fontWeight: FontWeight.w700,
+                                  color: scheme.onSecondaryContainer,
+                                  fontFeatures: const <FontFeature>[
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: EchoChatAnimatedText(
+                                l10n.chattersUpdatedAt(
+                                  _formatTime(snap.updatedAt),
+                                ),
+                                slide: false,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  height: EchoChatTheme.uiLineHeight,
+                                  leadingDistribution:
+                                      TextLeadingDistribution.even,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: EchoChatAnimatedText(
-                            l10n.chattersUpdatedAt(_formatTime(snap.updatedAt)),
-                            slide: false,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-          ),
+                ),
+              ),
+            ),
 
-          // Fallback / scope / error notice
-          EchoChatAnimatedReveal(
-            visible:
-                snap != null && snap.source == ChatterListSource.recentFallback,
-            useFastDuration: true,
-            child: snap == null
-                ? const SizedBox.shrink()
-                : _FallbackNoticeBanner(
-                    reason:
-                        snap.fallbackReason ??
-                        ChatterFallbackReason.notModerator,
-                    errorMessage: snap.errorMessage,
-                    onOpenAccountSettings: widget.onOpenAccountSettings,
-                    onRetry: _refresh,
-                  ),
-          ),
-
-          Divider(
-            height: 1,
-            color: scheme.outlineVariant.withValues(alpha: 0.25),
-          ),
-
-          // Virtualized chatter list / loading / empty state
-          Expanded(
-            child: EchoChatAnimatedSwitcher(
+            // Fallback / scope / error notice (known before first paint where possible)
+            EchoChatAnimatedReveal(
+              visible: bannerReason != null,
               useFastDuration: true,
-              alignment: Alignment.topCenter,
-              child: _buildBody(context, snap, items),
+              child: bannerReason == null
+                  ? const SizedBox.shrink()
+                  : _FallbackNoticeBanner(
+                      reason: bannerReason,
+                      errorMessage: snap?.errorMessage,
+                      onOpenAccountSettings: widget.onOpenAccountSettings,
+                      onRetry: _refresh,
+                    ),
             ),
-          ),
-        ],
-      ),
+
+            Divider(
+              height: 1,
+              color: scheme.outlineVariant.withValues(alpha: 0.25),
+            ),
+
+            // Exactly one body state at a time in a fixed-size Expanded container:
+            // loading skeleton -> content OR empty OR error
+            Expanded(
+              child: EchoChatAnimatedSwitcher(
+                useFastDuration: true,
+                alignment: Alignment.topCenter,
+                layoutBuilder: EchoChatMotion.expandStackLayoutBuilder,
+                child: _buildBody(
+                  context,
+                  snap: snap,
+                  items: items,
+                  isLoadingEmpty: isLoadingEmpty,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildBody(
-    BuildContext context,
-    ChatterListSnapshot? snap,
-    List<ChatterListItem> items,
-  ) {
+    BuildContext context, {
+    required ChatterListSnapshot? snap,
+    required List<ChatterListItem> items,
+    required bool isLoadingEmpty,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
 
-    if (_loading && snap == null) {
+    if (isLoadingEmpty) {
       return Padding(
         key: const ValueKey<String>('chatters-loading'),
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
@@ -576,12 +655,49 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
                   ],
                 ),
               ),
-            const SizedBox(height: 4),
-            Text(
-              l10n.chattersLoading,
-              style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
-            ),
           ],
+        ),
+      );
+    }
+
+    if (items.isEmpty && snap?.fallbackReason == ChatterFallbackReason.error) {
+      return Center(
+        key: const ValueKey<String>('chatters-error'),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                FluentIcons.warning_20_regular,
+                size: 28,
+                color: scheme.error.withValues(alpha: 0.8),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.chattersFallbackError(snap?.errorMessage ?? ''),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextButton.icon(
+                onPressed: _refresh,
+                style: EchoChatSizing.rowButtonStyle(
+                  height: EchoChatSizing.compactHeight,
+                  radius: EchoChatSizing.compactRadius,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                icon: const Icon(
+                  FluentIcons.arrow_clockwise_20_regular,
+                  size: 16,
+                ),
+                label: Text(l10n.chattersRefresh),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -789,7 +905,10 @@ class _SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
       child: Row(
         children: <Widget>[
-          Icon(_roleIcon(role), size: 14, color: color),
+          SizedBox.square(
+            dimension: 16,
+            child: Center(child: Icon(_roleIcon(role), size: 14, color: color)),
+          ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -798,6 +917,8 @@ class _SectionHeader extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 10.5,
+                height: EchoChatTheme.uiLineHeight,
+                leadingDistribution: TextLeadingDistribution.even,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.6,
                 color: color,
@@ -808,6 +929,8 @@ class _SectionHeader extends StatelessWidget {
             '$count',
             style: TextStyle(
               fontSize: 11,
+              height: EchoChatTheme.uiLineHeight,
+              leadingDistribution: TextLeadingDistribution.even,
               fontWeight: FontWeight.w700,
               color: scheme.onSurfaceVariant,
               fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
@@ -844,6 +967,7 @@ class _ChatterRow extends StatelessWidget {
         child: ListTile(
           dense: true,
           visualDensity: VisualDensity.compact,
+          titleAlignment: ListTileTitleAlignment.center,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -852,13 +976,20 @@ class _ChatterRow extends StatelessWidget {
             vertical: 2,
           ),
           minLeadingWidth: 20,
-          leading: Icon(_roleIcon(entry.role), size: 15, color: roleColor),
+          leading: SizedBox.square(
+            dimension: 18,
+            child: Center(
+              child: Icon(_roleIcon(entry.role), size: 15, color: roleColor),
+            ),
+          ),
           title: Text(
             entry.effectiveDisplayName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 13,
+              height: EchoChatTheme.uiLineHeight,
+              leadingDistribution: TextLeadingDistribution.even,
               fontWeight: FontWeight.w600,
               color: nameColor,
             ),

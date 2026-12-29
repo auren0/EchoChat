@@ -511,6 +511,8 @@ class _ChannelTabChip extends StatelessWidget {
                           : tab.channel,
                       style: TextStyle(
                         fontSize: 12.5,
+                        height: EchoChatTheme.uiLineHeight,
+                        leadingDistribution: TextLeadingDistribution.even,
                         fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                         color: active
                             ? scheme.onSecondaryContainer
@@ -650,6 +652,8 @@ class _ConnectionChip extends StatelessWidget {
             slide: false,
             style: TextStyle(
               fontSize: 11.5,
+              height: EchoChatTheme.uiLineHeight,
+              leadingDistribution: TextLeadingDistribution.even,
               fontWeight: FontWeight.w600,
               color: scheme.onSurfaceVariant,
             ),

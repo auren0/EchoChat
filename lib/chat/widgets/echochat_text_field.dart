@@ -56,10 +56,17 @@ class EchoChatTextField extends StatelessWidget {
     final ext = context.echoChatTheme;
 
     const lineHeight = 20.0;
-    const textStyle = TextStyle(fontSize: 13.5, height: lineHeight / 13.5);
-    const strutStyle = StrutStyle(
+    const textStyle = TextStyle(
+      fontFamily: EchoChatTheme.fontFamily,
       fontSize: 13.5,
       height: lineHeight / 13.5,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
+    const strutStyle = StrutStyle(
+      fontFamily: EchoChatTheme.fontFamily,
+      fontSize: 13.5,
+      height: lineHeight / 13.5,
+      leadingDistribution: TextLeadingDistribution.even,
       forceStrutHeight: true,
     );
     final hintStyle = textStyle.copyWith(

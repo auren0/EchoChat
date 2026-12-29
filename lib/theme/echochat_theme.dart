@@ -185,6 +185,7 @@ abstract final class EchoChatSizing {
     Color? foregroundColor,
   }) {
     return ButtonStyle(
+      alignment: Alignment.center,
       minimumSize: WidgetStatePropertyAll<Size>(Size(0, height)),
       maximumSize: WidgetStatePropertyAll<Size>(Size(double.infinity, height)),
       fixedSize: WidgetStatePropertyAll<Size>(Size.fromHeight(height)),
@@ -231,6 +232,54 @@ class EchoChatTheme {
   static const Color defaultSeed = Color(0xFF7C5CFF);
   static const String fontFamily = 'Manrope';
 
+  /// Balanced UI line height for Manrope (`ascent = 1.066em`, `descent = -0.300em`,
+  /// `capHeight = 0.720em`). Combined with [textHeightBehavior], trimming the
+  /// oversized top ascent while preserving full descent centers Latin and
+  /// Cyrillic glyphs optically against adjacent icons.
+  static const double uiLineHeight = 1.20;
+
+  /// App-wide [TextHeightBehavior] installed via [DefaultTextHeightBehavior].
+  static const TextHeightBehavior textHeightBehavior = TextHeightBehavior(
+    applyHeightToLastDescent: false,
+    leadingDistribution: TextLeadingDistribution.even,
+  );
+
+  static TextStyle? _tuneTextStyle(
+    TextStyle? style, {
+    double height = uiLineHeight,
+  }) {
+    if (style == null) return null;
+    return style.copyWith(
+      fontFamily: fontFamily,
+      height: height,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
+  }
+
+  static TextTheme _buildTextTheme(Brightness brightness) {
+    final base = (brightness == Brightness.dark
+            ? Typography.material2021().white
+            : Typography.material2021().black)
+        .apply(fontFamily: fontFamily);
+    return TextTheme(
+      displayLarge: _tuneTextStyle(base.displayLarge, height: 1.22),
+      displayMedium: _tuneTextStyle(base.displayMedium, height: 1.22),
+      displaySmall: _tuneTextStyle(base.displaySmall, height: 1.22),
+      headlineLarge: _tuneTextStyle(base.headlineLarge, height: 1.22),
+      headlineMedium: _tuneTextStyle(base.headlineMedium, height: 1.22),
+      headlineSmall: _tuneTextStyle(base.headlineSmall, height: 1.22),
+      titleLarge: _tuneTextStyle(base.titleLarge),
+      titleMedium: _tuneTextStyle(base.titleMedium),
+      titleSmall: _tuneTextStyle(base.titleSmall),
+      bodyLarge: _tuneTextStyle(base.bodyLarge),
+      bodyMedium: _tuneTextStyle(base.bodyMedium),
+      bodySmall: _tuneTextStyle(base.bodySmall),
+      labelLarge: _tuneTextStyle(base.labelLarge),
+      labelMedium: _tuneTextStyle(base.labelMedium),
+      labelSmall: _tuneTextStyle(base.labelSmall),
+    );
+  }
+
   static ThemeData build({
     required Brightness brightness,
     Color seedColor = defaultSeed,
@@ -253,10 +302,12 @@ class EchoChatTheme {
           )
         : baseScheme;
     final ext = EchoChatThemeData.fromScheme(scheme, oled: isOled);
+    final textTheme = _buildTextTheme(brightness);
 
     return ThemeData(
       useMaterial3: true,
       fontFamily: fontFamily,
+      textTheme: textTheme,
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: ext.chatBackground,
@@ -274,6 +325,19 @@ class EchoChatTheme {
       listTileTheme: ListTileThemeData(
         shape: EchoChatSizing.tileShape(),
         contentPadding: EchoChatSizing.tilePadding,
+        titleAlignment: ListTileTitleAlignment.center,
+        titleTextStyle: textTheme.bodyLarge?.copyWith(
+          fontSize: 13.5,
+          height: uiLineHeight,
+          leadingDistribution: TextLeadingDistribution.even,
+          color: scheme.onSurface,
+        ),
+        subtitleTextStyle: textTheme.bodyMedium?.copyWith(
+          fontSize: 12,
+          height: 1.25,
+          leadingDistribution: TextLeadingDistribution.even,
+          color: scheme.onSurfaceVariant,
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: EchoChatSizing.rowButtonStyle(),
@@ -286,6 +350,7 @@ class EchoChatTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
+          alignment: Alignment.center,
           minimumSize: const WidgetStatePropertyAll<Size>(
             Size(0, EchoChatSizing.controlHeight),
           ),
@@ -325,6 +390,12 @@ class EchoChatTheme {
       chipTheme: ChipThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.35)),
+        labelStyle: textTheme.labelLarge?.copyWith(
+          fontSize: 12,
+          height: uiLineHeight,
+          leadingDistribution: TextLeadingDistribution.even,
+          color: scheme.onSurface,
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -343,8 +414,10 @@ class EchoChatTheme {
         fillColor: ext.inputSurface,
         floatingLabelBehavior: FloatingLabelBehavior.never,
         hintStyle: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 13.5,
-          height: 1.35,
+          height: uiLineHeight,
+          leadingDistribution: TextLeadingDistribution.even,
           color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
         ),
         constraints: const BoxConstraints(minHeight: EchoChatSizing.inputHeight),
@@ -375,7 +448,13 @@ class EchoChatTheme {
           color: scheme.inverseSurface,
           borderRadius: BorderRadius.circular(8),
         ),
-        textStyle: TextStyle(color: scheme.onInverseSurface, fontSize: 12),
+        textStyle: TextStyle(
+          fontFamily: fontFamily,
+          color: scheme.onInverseSurface,
+          fontSize: 12,
+          height: uiLineHeight,
+          leadingDistribution: TextLeadingDistribution.even,
+        ),
       ),
       scrollbarTheme: ScrollbarThemeData(
         thickness: const WidgetStatePropertyAll<double>(6),

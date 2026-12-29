@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:echochat/chat/models/badge.dart';
@@ -10,6 +11,7 @@ import 'package:echochat/chat/services/twitch_helix_service.dart';
 import 'package:echochat/chat/state/echochat_providers.dart';
 import 'package:echochat/chat/widgets/chat_view.dart';
 import 'package:echochat/chat/widgets/chatter_list_panel.dart';
+import 'package:echochat/core/motion/echochat_motion.dart';
 import 'package:echochat/core/storage/app_storage.dart';
 import 'package:echochat/l10n/l10n.dart';
 import 'package:echochat/theme/echochat_theme.dart';
@@ -543,6 +545,190 @@ void main() {
       await tester.pump();
       expect(tapped?.login, 'pajbot');
     });
+
+    testWidgets(
+      'loading shows only skeleton (no empty text or Loading list text), then transitions cleanly to loaded, empty, or error',
+      (tester) async {
+        final tab = ChannelTabSession(
+          platform: ChatPlatform.twitch,
+          channel: 'forsen',
+        );
+        addTearDown(tab.buffer.dispose);
+
+        final completer = Completer<ChatterListSnapshot>();
+        await tester.pumpWidget(
+          ProviderScope(
+            child: EchoChatMotionScope(
+              level: AnimationLevel.off,
+              child: MaterialApp(
+                locale: const Locale('en'),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                theme: EchoChatTheme.build(brightness: Brightness.dark),
+                home: Scaffold(
+                  body: SizedBox(
+                    width: 300,
+                    height: 600,
+                    child: ChatterListPanel(
+                      tab: tab,
+                      customLoader: () => completer.future,
+                      onClose: () {},
+                      onSelectUser: (_) {},
+                      onMentionUser: (_) {},
+                      onCopyUsername: (_) {},
+                      onOpenAccountSettings: () {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // Loading state: skeleton only, NO empty text, NO extra "Loading chatters…"
+        expect(find.byKey(const ValueKey<String>('chatters-loading')), findsOneWidget);
+        expect(find.byType(EchoChatShimmerBox), findsWidgets);
+        expect(find.text('No chatters seen yet.'), findsNothing);
+        expect(find.text('Loading chatters…'), findsNothing);
+        expect(find.textContaining('Loading'), findsNothing);
+
+        final dividerTopWhileLoading = tester.getTopLeft(find.byType(Divider)).dy;
+
+        // Complete with loaded chatters -> skeleton disappears, users appear
+        completer.complete(
+          ChatterListSnapshot(
+            entries: const <ChatterEntry>[
+              ChatterEntry(
+                login: 'forsen',
+                displayName: 'forsen',
+                role: ChatterRole.broadcaster,
+              ),
+            ],
+            source: ChatterListSource.helix,
+            updatedAt: DateTime(2026, 1, 1, 12),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey<String>('chatters-loading')), findsNothing);
+        expect(find.text('forsen'), findsOneWidget);
+        expect(find.text('No chatters seen yet.'), findsNothing);
+        // Header + search + meta heights remain constant -> Divider did not jump!
+        expect(
+          tester.getTopLeft(find.byType(Divider)).dy,
+          closeTo(dividerTopWhileLoading, 0.5),
+        );
+      },
+    );
+
+    testWidgets(
+      'transitions cleanly from loading to empty state with zero simultaneous states',
+      (tester) async {
+        final tab = ChannelTabSession(
+          platform: ChatPlatform.twitch,
+          channel: 'quietchannel',
+        );
+        addTearDown(tab.buffer.dispose);
+
+        final completer = Completer<ChatterListSnapshot>();
+        await tester.pumpWidget(
+          ProviderScope(
+            child: EchoChatMotionScope(
+              level: AnimationLevel.off,
+              child: MaterialApp(
+                locale: const Locale('en'),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                theme: EchoChatTheme.build(brightness: Brightness.dark),
+                home: Scaffold(
+                  body: SizedBox(
+                    width: 300,
+                    height: 600,
+                    child: ChatterListPanel(
+                      tab: tab,
+                      customLoader: () => completer.future,
+                      onClose: () {},
+                      onSelectUser: (_) {},
+                      onMentionUser: (_) {},
+                      onCopyUsername: (_) {},
+                      onOpenAccountSettings: () {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byKey(const ValueKey<String>('chatters-loading')), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('chatters-empty')), findsNothing);
+
+        completer.complete(
+          ChatterListSnapshot(
+            entries: const <ChatterEntry>[],
+            source: ChatterListSource.helix,
+            updatedAt: DateTime(2026, 1, 1, 12),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey<String>('chatters-loading')), findsNothing);
+        expect(find.byKey(const ValueKey<String>('chatters-empty')), findsOneWidget);
+        expect(find.text('No chatters seen yet.'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'fallback banner reserves space from first paint so list does not jump after loading',
+      (tester) async {
+        final tab = ChannelTabSession(
+          platform: ChatPlatform.kick,
+          channel: 'xqc',
+        );
+        addTearDown(tab.buffer.dispose);
+
+        // Signed-out / Kick fallback is predicted synchronously before first paint.
+        await tester.pumpWidget(
+          ProviderScope(
+            child: EchoChatMotionScope(
+              level: AnimationLevel.off,
+              child: MaterialApp(
+                locale: const Locale('en'),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                theme: EchoChatTheme.build(brightness: Brightness.dark),
+                home: Scaffold(
+                  body: SizedBox(
+                    width: 300,
+                    height: 600,
+                    child: ChatterListPanel(
+                      tab: tab,
+                      onClose: () {},
+                      onSelectUser: (_) {},
+                      onMentionUser: (_) {},
+                      onCopyUsername: (_) {},
+                      onOpenAccountSettings: () {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // First frame (while loading): Kick fallback banner is ALREADY rendered.
+        final dividerTopFrame0 = tester.getTopLeft(find.byType(Divider)).dy;
+        expect(find.textContaining('Kick'), findsOneWidget);
+
+        await tester.pumpAndSettle();
+
+        // After loading completes: Divider Y-position did not jump at all!
+        final dividerTopSettled = tester.getTopLeft(find.byType(Divider)).dy;
+        expect(dividerTopSettled, closeTo(dividerTopFrame0, 0.5));
+      },
+    );
 
     testWidgets(
       'closed chatter panel adds zero widgets or listeners to HomeScreen tree',

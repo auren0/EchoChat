@@ -150,6 +150,10 @@ class EchoChatApp extends ConsumerWidget {
             seedColor: seed,
             oled: choice.isOled,
           ),
+          builder: (context, child) => DefaultTextHeightBehavior(
+            textHeightBehavior: EchoChatTheme.textHeightBehavior,
+            child: child ?? const SizedBox.shrink(),
+          ),
           home: home ?? const HomeScreen(),
         ),
       ),

@@ -435,6 +435,7 @@ class _EmotePickerState extends State<EmotePicker> {
             Expanded(
               child: EchoChatAnimatedSwitcher(
                 useFastDuration: true,
+                layoutBuilder: EchoChatMotion.expandStackLayoutBuilder,
                 child: items.isEmpty
                     ? Center(
                         key: ValueKey<String>('empty-${_tab.name}-$_query'),
