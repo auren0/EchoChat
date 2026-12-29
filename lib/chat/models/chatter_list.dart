@@ -169,8 +169,30 @@ class RecentChattersIndex {
 
   final int capacity;
   final Map<String, ChatterEntry> _byLogin = <String, ChatterEntry>{};
+  final List<VoidCallback> _listeners = <VoidCallback>[];
+  int _version = 0;
 
   int get length => _byLogin.length;
+  int get version => _version;
+
+  void addListener(VoidCallback listener) {
+    if (!_listeners.contains(listener)) {
+      _listeners.add(listener);
+    }
+  }
+
+  void removeListener(VoidCallback listener) {
+    _listeners.remove(listener);
+  }
+
+  void _notifyListeners() {
+    _version++;
+    if (_listeners.isEmpty) return;
+    // Snapshot only when listeners exist (zero allocations while panel is closed).
+    for (final cb in List<VoidCallback>.of(_listeners)) {
+      cb();
+    }
+  }
 
   ChatterEntry? lookup(String login) => _byLogin[login.toLowerCase()];
 
@@ -205,6 +227,7 @@ class RecentChattersIndex {
         userColor: msg.userColor ?? existing.userColor,
         lastSeen: msg.timestamp,
       );
+      _notifyListeners();
       return;
     }
 
@@ -220,12 +243,17 @@ class RecentChattersIndex {
       userColor: msg.userColor,
       lastSeen: msg.timestamp,
     );
+    _notifyListeners();
   }
 
   List<ChatterEntry> snapshotEntries() =>
       _byLogin.values.toList(growable: false);
 
-  void clear() => _byLogin.clear();
+  void clear() {
+    if (_byLogin.isEmpty) return;
+    _byLogin.clear();
+    _notifyListeners();
+  }
 }
 
 /// Pure helper that merges paginated Helix chatters with optional moderator/VIP

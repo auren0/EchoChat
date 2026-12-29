@@ -1948,37 +1948,21 @@ class _SettingsSidebarNav extends StatelessWidget {
                             selectedTileColor: Colors.transparent,
                             shape: EchoChatSizing.tileShape(),
                             contentPadding: EchoChatSizing.tilePadding,
-                            leading: SizedBox.square(
-                              dimension: 20,
-                              child: Center(
-                                child: Icon(
-                                  pages[idx].page == selectedPage
-                                      ? pages[idx].selectedIcon
-                                      : pages[idx].icon,
-                                  size: 20,
-                                  color: pages[idx].page == selectedPage
-                                      ? scheme.onSecondaryContainer
-                                      : scheme.onSurfaceVariant,
-                                ),
-                              ),
+                            leading: Icon(
+                              pages[idx].page == selectedPage
+                                  ? pages[idx].selectedIcon
+                                  : pages[idx].icon,
+                              size: 20,
+                              color: pages[idx].page == selectedPage
+                                  ? scheme.onSecondaryContainer
+                                  : scheme.onSurfaceVariant,
                             ),
                             title: Text(
                               pages[idx].title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              strutStyle: const StrutStyle(
-                                fontFamily: EchoChatTheme.fontFamily,
-                                fontSize: 13,
-                                height: 20.0 / 13.0,
-                                leadingDistribution:
-                                    TextLeadingDistribution.even,
-                                forceStrutHeight: true,
-                              ),
                               style: TextStyle(
                                 fontSize: 13,
-                                height: EchoChatTheme.uiLineHeight,
-                                leadingDistribution:
-                                    TextLeadingDistribution.even,
                                 fontWeight: pages[idx].page == selectedPage
                                     ? FontWeight.w700
                                     : FontWeight.w500,
@@ -2089,12 +2073,7 @@ class _SettingRowLabel extends StatelessWidget {
         Flexible(
           child: Text(
             label,
-            style: const TextStyle(
-              fontSize: 13,
-              height: EchoChatTheme.uiLineHeight,
-              leadingDistribution: TextLeadingDistribution.even,
-              fontWeight: FontWeight.w600,
-            ),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
         ),
       ],

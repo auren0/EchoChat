@@ -31,7 +31,7 @@ flutter:
   assets:
     - assets/icons/echochat.png
   fonts:
-    - family: Manrope
+    - family: Manrope EchoChat
       fonts:
         - asset: assets/fonts/Manrope/Manrope-Regular.ttf
           weight: 400

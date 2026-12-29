@@ -9,7 +9,6 @@ import '../../core/emote_engine/shared_emote_clock.dart';
 import '../../core/motion/echochat_motion.dart';
 import '../../core/storage/app_storage.dart';
 import '../../l10n/l10n.dart';
-import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
 import '../state/message_buffer.dart';
 import 'chat_message_row.dart';
@@ -409,8 +408,6 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                 l10n.copyLabel,
                 style: TextStyle(
                   fontSize: 13,
-                  height: EchoChatTheme.uiLineHeight,
-                  leadingDistribution: TextLeadingDistribution.even,
                   fontWeight: FontWeight.w500,
                   color: scheme.onSurface,
                 ),
@@ -435,8 +432,6 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                 l10n.replyTooltip,
                 style: TextStyle(
                   fontSize: 13,
-                  height: EchoChatTheme.uiLineHeight,
-                  leadingDistribution: TextLeadingDistribution.even,
                   fontWeight: FontWeight.w500,
                   color: scheme.onSurface,
                 ),
@@ -461,8 +456,6 @@ class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
                 MaterialLocalizations.of(context).selectAllButtonLabel,
                 style: TextStyle(
                   fontSize: 13,
-                  height: EchoChatTheme.uiLineHeight,
-                  leadingDistribution: TextLeadingDistribution.even,
                   fontWeight: FontWeight.w500,
                   color: scheme.onSurface,
                 ),

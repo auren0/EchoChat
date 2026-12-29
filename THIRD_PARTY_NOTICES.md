@@ -6,7 +6,7 @@ EchoChat incorporates the following third-party fonts, icon sets, and open-sourc
 
 | Component | License | Source / Notes |
 | --- | --- | --- |
-| **Manrope** (`assets/fonts/Manrope/*.ttf`) | SIL Open Font License 1.1 (OFL-1.1) | Designed by Mikhail Sharanda — https://github.com/sharanda/manrope |
+| **Manrope EchoChat** (`assets/fonts/Manrope/*.ttf`, license in `assets/fonts/Manrope/OFL.txt`) | SIL Open Font License 1.1 (OFL-1.1) | Modified derivative of Manrope by Mikhail Sharanda (https://github.com/sharanda/manrope); renamed to "Manrope EchoChat" with balanced vertical metrics (`hhea` / `OS/2` typo ascender/descender and `USE_TYPO_METRICS`) for optical icon-text alignment |
 | **Fluent UI System Icons** (`fluentui_system_icons`) | MIT | Microsoft Corporation — https://github.com/microsoft/fluentui-system-icons |
 
 ## Direct Dependencies

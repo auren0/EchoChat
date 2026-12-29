@@ -230,28 +230,22 @@ abstract final class EchoChatSizing {
 
 class EchoChatTheme {
   static const Color defaultSeed = Color(0xFF7C5CFF);
-  static const String fontFamily = 'Manrope';
-
-  /// Balanced UI line height for Manrope (`ascent = 1.066em`, `descent = -0.300em`,
-  /// `capHeight = 0.720em`). Combined with [textHeightBehavior], trimming the
-  /// oversized top ascent while preserving full descent centers Latin and
-  /// Cyrillic glyphs optically against adjacent icons.
-  static const double uiLineHeight = 1.20;
+  static const String fontFamily = 'Manrope EchoChat';
 
   /// App-wide [TextHeightBehavior] installed via [DefaultTextHeightBehavior].
+  ///
+  /// The bundled Manrope EchoChat font has balanced vertical metrics around
+  /// the optical center; keeping even leading distribution ensures any
+  /// explicit `TextStyle.height` splits extra leading 50/50 top and bottom
+  /// without shifting the optical center relative to adjacent icons.
   static const TextHeightBehavior textHeightBehavior = TextHeightBehavior(
-    applyHeightToLastDescent: false,
     leadingDistribution: TextLeadingDistribution.even,
   );
 
-  static TextStyle? _tuneTextStyle(
-    TextStyle? style, {
-    double height = uiLineHeight,
-  }) {
+  static TextStyle? _tuneTextStyle(TextStyle? style) {
     if (style == null) return null;
     return style.copyWith(
       fontFamily: fontFamily,
-      height: height,
       leadingDistribution: TextLeadingDistribution.even,
     );
   }
@@ -262,12 +256,12 @@ class EchoChatTheme {
             : Typography.material2021().black)
         .apply(fontFamily: fontFamily);
     return TextTheme(
-      displayLarge: _tuneTextStyle(base.displayLarge, height: 1.22),
-      displayMedium: _tuneTextStyle(base.displayMedium, height: 1.22),
-      displaySmall: _tuneTextStyle(base.displaySmall, height: 1.22),
-      headlineLarge: _tuneTextStyle(base.headlineLarge, height: 1.22),
-      headlineMedium: _tuneTextStyle(base.headlineMedium, height: 1.22),
-      headlineSmall: _tuneTextStyle(base.headlineSmall, height: 1.22),
+      displayLarge: _tuneTextStyle(base.displayLarge),
+      displayMedium: _tuneTextStyle(base.displayMedium),
+      displaySmall: _tuneTextStyle(base.displaySmall),
+      headlineLarge: _tuneTextStyle(base.headlineLarge),
+      headlineMedium: _tuneTextStyle(base.headlineMedium),
+      headlineSmall: _tuneTextStyle(base.headlineSmall),
       titleLarge: _tuneTextStyle(base.titleLarge),
       titleMedium: _tuneTextStyle(base.titleMedium),
       titleSmall: _tuneTextStyle(base.titleSmall),
@@ -326,18 +320,6 @@ class EchoChatTheme {
         shape: EchoChatSizing.tileShape(),
         contentPadding: EchoChatSizing.tilePadding,
         titleAlignment: ListTileTitleAlignment.center,
-        titleTextStyle: textTheme.bodyLarge?.copyWith(
-          fontSize: 13.5,
-          height: uiLineHeight,
-          leadingDistribution: TextLeadingDistribution.even,
-          color: scheme.onSurface,
-        ),
-        subtitleTextStyle: textTheme.bodyMedium?.copyWith(
-          fontSize: 12,
-          height: 1.25,
-          leadingDistribution: TextLeadingDistribution.even,
-          color: scheme.onSurfaceVariant,
-        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: EchoChatSizing.rowButtonStyle(),
@@ -390,12 +372,6 @@ class EchoChatTheme {
       chipTheme: ChipThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.35)),
-        labelStyle: textTheme.labelLarge?.copyWith(
-          fontSize: 12,
-          height: uiLineHeight,
-          leadingDistribution: TextLeadingDistribution.even,
-          color: scheme.onSurface,
-        ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -414,10 +390,8 @@ class EchoChatTheme {
         fillColor: ext.inputSurface,
         floatingLabelBehavior: FloatingLabelBehavior.never,
         hintStyle: TextStyle(
-          fontFamily: fontFamily,
           fontSize: 13.5,
-          height: uiLineHeight,
-          leadingDistribution: TextLeadingDistribution.even,
+          height: 1.35,
           color: scheme.onSurfaceVariant.withValues(alpha: 0.72),
         ),
         constraints: const BoxConstraints(minHeight: EchoChatSizing.inputHeight),
@@ -448,13 +422,7 @@ class EchoChatTheme {
           color: scheme.inverseSurface,
           borderRadius: BorderRadius.circular(8),
         ),
-        textStyle: TextStyle(
-          fontFamily: fontFamily,
-          color: scheme.onInverseSurface,
-          fontSize: 12,
-          height: uiLineHeight,
-          leadingDistribution: TextLeadingDistribution.even,
-        ),
+        textStyle: TextStyle(color: scheme.onInverseSurface, fontSize: 12),
       ),
       scrollbarTheme: ScrollbarThemeData(
         thickness: const WidgetStatePropertyAll<double>(6),

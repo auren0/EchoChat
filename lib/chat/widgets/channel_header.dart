@@ -317,8 +317,6 @@ class _LivePill extends StatelessWidget {
             slide: false,
             style: const TextStyle(
               fontSize: 10.5,
-              height: EchoChatTheme.uiLineHeight,
-              leadingDistribution: TextLeadingDistribution.even,
               fontWeight: FontWeight.w700,
               color: Color(0xFFFF453A),
               fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
@@ -377,8 +375,6 @@ class _ViewerCountBadge extends StatelessWidget {
           _formatCount(count),
           style: TextStyle(
             fontSize: 11.5,
-            height: EchoChatTheme.uiLineHeight,
-            leadingDistribution: TextLeadingDistribution.even,
             fontWeight: FontWeight.w600,
             color: scheme.onSurfaceVariant,
             fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],

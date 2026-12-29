@@ -228,6 +228,13 @@ class TwitchHelixService {
       <String, ChannelStreamInfo>{};
   static const Duration _cacheTtl = Duration(seconds: 30);
 
+  final Map<String, Future<ChatterListSnapshot>> _inFlightChatters =
+      <String, Future<ChatterListSnapshot>>{};
+  final Map<String, ({ChatterListSnapshot snapshot, DateTime cachedAt})>
+  _chatterListCache =
+      <String, ({ChatterListSnapshot snapshot, DateTime cachedAt})>{};
+  static const Duration _chatterCacheTtl = Duration(seconds: 15);
+
   ChannelStreamInfo? getCachedStreamInfo(String login) =>
       _streamInfoCache[login.trim().toLowerCase()];
 
@@ -1531,7 +1538,88 @@ class TwitchHelixService {
 
   /// High-level loader for the Chatter List panel with automatic fallback to
   /// session recent chatters when Helix is unavailable, unauthorized, or on Kick.
+  ///
+  /// Deduplicates concurrent in-flight requests per channel/account and serves
+  /// a short-lived cache (15s) unless [forceRefresh] is true.
   Future<ChatterListSnapshot> fetchChatterListSnapshot({
+    required ChatPlatform platform,
+    required String channelLogin,
+    required RecentChattersIndex recentIndex,
+    String? broadcasterId,
+    AuthAccount? account,
+    int maxChatters = 5000,
+    Duration pageDelay = const Duration(milliseconds: 100),
+    bool forceRefresh = false,
+  }) {
+    final normalizedChannel = channelLogin.trim().toLowerCase();
+    final canReadChatters =
+        account != null &&
+        (account.scopes.isEmpty ||
+            account.hasScope('moderator:read:chatters'));
+    final cacheKey =
+        '${platform.name}:$normalizedChannel:${account?.userId ?? ''}:$canReadChatters';
+
+    final existingInFlight = _inFlightChatters[cacheKey];
+    if (existingInFlight != null) {
+      return existingInFlight;
+    }
+
+    if (!forceRefresh) {
+      final cached = _chatterListCache[cacheKey];
+      if (cached != null &&
+          DateTime.now().difference(cached.cachedAt) < _chatterCacheTtl) {
+        if (cached.snapshot.source == ChatterListSource.recentFallback) {
+          // Return latest recent-chatter entries while keeping the original
+          // fetch timestamp so "Updated at" only changes when a fetch runs.
+          return Future<ChatterListSnapshot>.value(
+            ChatterListSnapshot(
+              entries: recentIndex.snapshotEntries(),
+              source: cached.snapshot.source,
+              updatedAt: cached.snapshot.updatedAt,
+              fallbackReason: cached.snapshot.fallbackReason,
+              totalReported: cached.snapshot.totalReported,
+              truncated: cached.snapshot.truncated,
+              errorMessage: cached.snapshot.errorMessage,
+            ),
+          );
+        }
+        return Future<ChatterListSnapshot>.value(cached.snapshot);
+      }
+    }
+
+    final future = _fetchChatterListSnapshotUncached(
+      platform: platform,
+      channelLogin: channelLogin,
+      recentIndex: recentIndex,
+      broadcasterId: broadcasterId,
+      account: account,
+      maxChatters: maxChatters,
+      pageDelay: pageDelay,
+    );
+    _inFlightChatters[cacheKey] = future;
+    return future.then(
+      (snap) {
+        if (identical(_inFlightChatters[cacheKey], future)) {
+          _inFlightChatters.remove(cacheKey);
+        }
+        if (snap.fallbackReason != ChatterFallbackReason.error) {
+          _chatterListCache[cacheKey] = (
+            snapshot: snap,
+            cachedAt: DateTime.now(),
+          );
+        }
+        return snap;
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (identical(_inFlightChatters[cacheKey], future)) {
+          _inFlightChatters.remove(cacheKey);
+        }
+        Error.throwWithStackTrace(error, stackTrace);
+      },
+    );
+  }
+
+  Future<ChatterListSnapshot> _fetchChatterListSnapshotUncached({
     required ChatPlatform platform,
     required String channelLogin,
     required RecentChattersIndex recentIndex,

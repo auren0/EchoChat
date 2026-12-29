@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,6 +39,7 @@ class ChatterListDrawer extends StatefulWidget {
 
 class _ChatterListDrawerState extends State<ChatterListDrawer>
     with TickerProviderStateMixin {
+  final GlobalKey _childKey = GlobalKey();
   AnimationController? _ctrl;
   Animation<double>? _curved;
   bool _initialized = false;
@@ -155,14 +158,20 @@ class _ChatterListDrawerState extends State<ChatterListDrawer>
     if (curved == null) {
       if (!widget.open) return const SizedBox.shrink();
       return RepaintBoundary(
-        child: SizedBox(width: widget.width, child: widget.child),
+        child: SizedBox(
+          width: widget.width,
+          child: KeyedSubtree(key: _childKey, child: widget.child),
+        ),
       );
     }
 
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: curved,
-        child: SizedBox(width: widget.width, child: widget.child),
+        child: SizedBox(
+          width: widget.width,
+          child: KeyedSubtree(key: _childKey, child: widget.child),
+        ),
         builder: (context, child) {
           final v = curved.value;
           return ClipRect(
@@ -215,6 +224,7 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
   bool _loading = false;
   String _query = '';
   int _loadGeneration = 0;
+  Timer? _recentBatchTimer;
   ChatterListSnapshot? _cachedItemsSnapshot;
   String? _cachedItemsQuery;
   List<ChatterListItem> _cachedItems = const <ChatterListItem>[];
@@ -231,14 +241,50 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
     return _cachedItems;
   }
 
+  void _onRecentChattersChanged() {
+    // Only update quietly when displaying the recent-chatters fallback.
+    // Never re-enter skeleton loading, never trigger a Helix fetch, and never
+    // mutate updatedAt so the "Updated at" label only changes on fetch completion.
+    final snap = _snapshot;
+    if (!mounted ||
+        _loading ||
+        snap == null ||
+        snap.source != ChatterListSource.recentFallback) {
+      return;
+    }
+    if (_recentBatchTimer != null) return;
+    _recentBatchTimer = Timer(const Duration(milliseconds: 500), () {
+      _recentBatchTimer = null;
+      if (!mounted) return;
+      final current = _snapshot;
+      if (_loading ||
+          current == null ||
+          current.source != ChatterListSource.recentFallback) {
+        return;
+      }
+      setState(() {
+        _snapshot = ChatterListSnapshot(
+          entries: widget.tab.recentChatters.snapshotEntries(),
+          source: current.source,
+          updatedAt: current.updatedAt,
+          fallbackReason: current.fallbackReason,
+          totalReported: current.totalReported,
+          truncated: current.truncated,
+          errorMessage: current.errorMessage,
+        );
+      });
+    });
+  }
+
   @override
   void initState() {
     super.initState();
+    widget.tab.recentChatters.addListener(_onRecentChattersChanged);
     _snapshot = widget.initialSnapshot;
     if (_snapshot == null) {
       _loading = true;
       // ignore: unawaited_futures
-      _refresh();
+      _runFetch(forceRefresh: false);
     }
   }
 
@@ -246,13 +292,17 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
   void didUpdateWidget(ChatterListPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.tab.id != widget.tab.id) {
+      oldWidget.tab.recentChatters.removeListener(_onRecentChattersChanged);
+      widget.tab.recentChatters.addListener(_onRecentChattersChanged);
+      _recentBatchTimer?.cancel();
+      _recentBatchTimer = null;
       _searchCtrl.clear();
       _query = '';
       _snapshot = widget.initialSnapshot;
       if (_snapshot == null) {
         _loading = true;
         // ignore: unawaited_futures
-        _refresh();
+        _runFetch(forceRefresh: false);
       } else {
         _loading = false;
       }
@@ -261,14 +311,24 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
 
   @override
   void dispose() {
+    widget.tab.recentChatters.removeListener(_onRecentChattersChanged);
+    _recentBatchTimer?.cancel();
+    _recentBatchTimer = null;
     _searchCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _refresh() async {
-    final gen = ++_loadGeneration;
+  Future<void> _refresh() {
+    if (_loading) return Future<void>.value();
+    _recentBatchTimer?.cancel();
+    _recentBatchTimer = null;
     setState(() => _loading = true);
+    return _runFetch(forceRefresh: true);
+  }
+
+  Future<void> _runFetch({required bool forceRefresh}) async {
+    final gen = ++_loadGeneration;
 
     try {
       final ChatterListSnapshot next;
@@ -289,6 +349,7 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
               recentIndex: widget.tab.recentChatters,
               broadcasterId: broadcasterId,
               account: account,
+              forceRefresh: forceRefresh,
             );
       }
       if (!mounted || gen != _loadGeneration) return;
@@ -366,7 +427,7 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
     if (widget.tab.platform == ChatPlatform.kick) {
       return ChatterFallbackReason.kickPlatform;
     }
-    final account = ref.watch(authControllerProvider).account;
+    final account = ref.read(authControllerProvider).account;
     if (account == null || account.userId.isEmpty) {
       return ChatterFallbackReason.notSignedIn;
     }
@@ -389,7 +450,7 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
               ? (snap.fallbackReason ?? ChatterFallbackReason.notModerator)
               : null)
         : _predictedFallbackReason();
-    final isLoadingEmpty = _loading && (snap == null || snap.entries.isEmpty);
+    final isLoadingEmpty = _loading && snap == null;
 
     return Material(
       color: scheme.surfaceContainerLow,
@@ -429,8 +490,6 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 13.5,
-                          height: EchoChatTheme.uiLineHeight,
-                          leadingDistribution: TextLeadingDistribution.even,
                           fontWeight: FontWeight.w700,
                           letterSpacing: -0.15,
                         ),
@@ -549,9 +608,6 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
                                     : '${entries.length}',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  height: EchoChatTheme.uiLineHeight,
-                                  leadingDistribution:
-                                      TextLeadingDistribution.even,
                                   fontWeight: FontWeight.w700,
                                   color: scheme.onSecondaryContainer,
                                   fontFeatures: const <FontFeature>[
@@ -569,9 +625,6 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
                                 slide: false,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  height: EchoChatTheme.uiLineHeight,
-                                  leadingDistribution:
-                                      TextLeadingDistribution.even,
                                   color: scheme.onSurfaceVariant,
                                 ),
                               ),
@@ -734,7 +787,7 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
     }
 
     return SmoothWheelScrollWrapper(
-      key: ValueKey<String>('chatters-list-${_query.trim().toLowerCase()}'),
+      key: const ValueKey<String>('chatters-list'),
       controller: _scrollCtrl,
       child: ListView.builder(
         controller: _scrollCtrl,
@@ -748,10 +801,12 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
           final item = items[index];
           return switch (item) {
             ChatterSectionHeaderItem() => _SectionHeader(
+              key: ValueKey<String>('chatter-section-${item.role.name}'),
               role: item.role,
               count: item.count,
             ),
             ChatterUserItem() => _ChatterRow(
+              key: ValueKey<String>('chatter-user-${item.entry.login}'),
               entry: item.entry,
               onTap: () => widget.onSelectUser(item.entry),
               onSecondaryTapDown: (d) =>
@@ -883,7 +938,7 @@ class _FallbackNoticeBanner extends StatelessWidget {
 }
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.role, required this.count});
+  const _SectionHeader({super.key, required this.role, required this.count});
 
   final ChatterRole role;
   final int count;
@@ -917,8 +972,6 @@ class _SectionHeader extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 10.5,
-                height: EchoChatTheme.uiLineHeight,
-                leadingDistribution: TextLeadingDistribution.even,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.6,
                 color: color,
@@ -929,8 +982,6 @@ class _SectionHeader extends StatelessWidget {
             '$count',
             style: TextStyle(
               fontSize: 11,
-              height: EchoChatTheme.uiLineHeight,
-              leadingDistribution: TextLeadingDistribution.even,
               fontWeight: FontWeight.w700,
               color: scheme.onSurfaceVariant,
               fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
@@ -944,6 +995,7 @@ class _SectionHeader extends StatelessWidget {
 
 class _ChatterRow extends StatelessWidget {
   const _ChatterRow({
+    super.key,
     required this.entry,
     required this.onTap,
     required this.onSecondaryTapDown,
@@ -988,8 +1040,6 @@ class _ChatterRow extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 13,
-              height: EchoChatTheme.uiLineHeight,
-              leadingDistribution: TextLeadingDistribution.even,
               fontWeight: FontWeight.w600,
               color: nameColor,
             ),

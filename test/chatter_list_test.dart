@@ -837,12 +837,360 @@ void main() {
         expect(tester.allElements.length, closedElementCount);
       },
     );
+
+    test(
+      'TwitchHelixService deduplicates in-flight chatter fetches and serves short cache unless forceRefresh',
+      () async {
+        var chattersRequests = 0;
+        final gate = Completer<void>();
+        final mockClient = MockClient((req) async {
+          if (req.url.path == '/helix/chat/chatters') {
+            chattersRequests++;
+            if (chattersRequests == 1) {
+              await gate.future;
+            }
+            return http.Response(
+              jsonEncode(<String, Object?>{
+                'data': <Map<String, String>>[
+                  <String, String>{
+                    'user_id': '200',
+                    'user_login': 'pajbot',
+                    'user_name': 'pajbot',
+                  },
+                ],
+                'pagination': const <String, Object?>{},
+                'total': 1,
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode(<String, Object?>{
+              'data': const <Object?>[],
+              'pagination': const <String, Object?>{},
+            }),
+            200,
+          );
+        });
+
+        final helix = TwitchHelixService(httpClient: mockClient);
+        addTearDown(helix.dispose);
+
+        const modAccount = AuthAccount(
+          accessToken: 'tok1',
+          clientId: 'cid',
+          userId: '999',
+          login: 'moduser',
+          displayName: 'ModUser',
+          scopes: <String>['moderator:read:chatters'],
+        );
+        final recent = RecentChattersIndex();
+
+        // Two concurrent calls share the exact same in-flight request.
+        final f1 = helix.fetchChatterListSnapshot(
+          platform: ChatPlatform.twitch,
+          channelLogin: 'forsen',
+          broadcasterId: '100',
+          account: modAccount,
+          recentIndex: recent,
+          pageDelay: Duration.zero,
+        );
+        final f2 = helix.fetchChatterListSnapshot(
+          platform: ChatPlatform.twitch,
+          channelLogin: 'forsen',
+          broadcasterId: '100',
+          account: modAccount,
+          recentIndex: recent,
+          pageDelay: Duration.zero,
+        );
+        gate.complete();
+        final results = await Future.wait<ChatterListSnapshot>(<Future<ChatterListSnapshot>>[f1, f2]);
+        expect(chattersRequests, 1);
+        expect(results[0].entries.single.login, 'pajbot');
+        expect(results[1].entries.single.login, 'pajbot');
+
+        // Immediate follow-up hits short cache (still 1 request).
+        await helix.fetchChatterListSnapshot(
+          platform: ChatPlatform.twitch,
+          channelLogin: 'forsen',
+          broadcasterId: '100',
+          account: modAccount,
+          recentIndex: recent,
+          pageDelay: Duration.zero,
+        );
+        expect(chattersRequests, 1);
+
+        // Explicit forceRefresh triggers exactly one more request.
+        await helix.fetchChatterListSnapshot(
+          platform: ChatPlatform.twitch,
+          channelLogin: 'forsen',
+          broadcasterId: '100',
+          account: modAccount,
+          recentIndex: recent,
+          pageDelay: Duration.zero,
+          forceRefresh: true,
+        );
+        expect(chattersRequests, 2);
+      },
+    );
+
+    testWidgets(
+      'opening animated drawer triggers exactly one Helix request across auth refreshes, chat messages, rebuilds, and close; manual refresh triggers one more without re-animating unchanged rows',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1200, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        var helixChattersRequests = 0;
+        final mockClient = MockClient((req) async {
+          if (req.url.path == '/helix/chat/chatters') {
+            helixChattersRequests++;
+            return http.Response(
+              jsonEncode(<String, Object?>{
+                'data': <Map<String, String>>[
+                  <String, String>{
+                    'user_id': '100',
+                    'user_login': 'forsen',
+                    'user_name': 'forsen',
+                  },
+                  <String, String>{
+                    'user_id': '200',
+                    'user_login': 'pajbot',
+                    'user_name': 'pajbot',
+                  },
+                ],
+                'pagination': const <String, Object?>{},
+                'total': 2,
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode(<String, Object?>{
+              'data': const <Object?>[],
+              'pagination': const <String, Object?>{},
+            }),
+            200,
+          );
+        });
+
+        final helix = TwitchHelixService(httpClient: mockClient);
+        addTearDown(helix.dispose);
+
+        final tab = ChannelTabSession(
+          platform: ChatPlatform.twitch,
+          channel: 'forsen',
+        )..roomId = '100';
+        addTearDown(tab.buffer.dispose);
+
+        const initialAccount = AuthAccount(
+          accessToken: 'token_v1',
+          clientId: 'cid',
+          userId: '999',
+          login: 'modviewer',
+          displayName: 'ModViewer',
+          scopes: <String>['moderator:read:chatters'],
+        );
+
+        late _TestAuthNotifier authNotifier;
+        late _TestSessionNotifier sessionNotifier;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: <dynamic>[
+              settingsProvider.overrideWith(_TestSettingsNotifier.new),
+              twitchHelixServiceProvider.overrideWithValue(helix),
+              authControllerProvider.overrideWith(() {
+                authNotifier = _TestAuthNotifier(initialAccount);
+                return authNotifier;
+              }),
+              chatSessionProvider.overrideWith(() {
+                sessionNotifier = _TestSessionNotifier(tab);
+                return sessionNotifier;
+              }),
+            ].cast(),
+            child: EchoChatMotionScope(
+              // Use full animations so ChatterListDrawer actually runs its
+              // open/close controller and disposes it on settle!
+              level: AnimationLevel.full,
+              child: MaterialApp(
+                locale: const Locale('en'),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                theme: EchoChatTheme.build(brightness: Brightness.dark),
+                home: const HomeScreen(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(helixChattersRequests, 0);
+
+        // 1. Open chatter list panel via header button (runs full drawer open animation).
+        await tester.tap(find.byIcon(FluentIcons.people_20_regular));
+        await tester.pumpAndSettle();
+
+        // Must have fired EXACTLY ONE Helix chatters request (drawer settle
+        // must NOT remount ChatterListPanel or re-trigger fetch).
+        expect(helixChattersRequests, 1);
+        expect(find.byKey(const ValueKey<String>('chatter-user-pajbot')), findsOneWidget);
+
+        final pajbotElementBefore = tester.element(
+          find.byKey(const ValueKey<String>('chatter-user-pajbot')),
+        );
+        final updatedLabelFinder = find.textContaining('Updated ');
+        expect(updatedLabelFinder, findsOneWidget);
+        final initialUpdatedText = tester.widget<Text>(updatedLabelFinder).data;
+
+        // 2. Simulate auth token refresh, incoming chat messages, and parent rebuilds.
+        authNotifier.emitRefresh(
+          const AuthAccount(
+            accessToken: 'token_v2',
+            clientId: 'cid',
+            userId: '999',
+            login: 'modviewer',
+            displayName: 'ModViewer',
+            scopes: <String>['moderator:read:chatters'],
+          ),
+        );
+        for (var i = 0; i < 5; i++) {
+          final m = _msg(username: 'chatter_$i', displayName: 'Chatter$i');
+          tab.buffer.enqueue(m);
+          tab.recentChatters.recordMessage(m, channelLogin: 'forsen');
+        }
+        sessionNotifier.bumpRevision();
+        await tester.pumpAndSettle();
+
+        // Still EXACTLY ONE Helix request, unchanged Updated-at label, and
+        // unchanged chatter row keeps its exact Element identity.
+        expect(helixChattersRequests, 1);
+        expect(tester.widget<Text>(updatedLabelFinder).data, initialUpdatedText);
+        final pajbotElementAfterNoise = tester.element(
+          find.byKey(const ValueKey<String>('chatter-user-pajbot')),
+        );
+        expect(identical(pajbotElementBefore, pajbotElementAfterNoise), isTrue);
+
+        // 3. Tap manual Refresh button -> triggers EXACTLY ONE additional request.
+        await tester.tap(find.byIcon(FluentIcons.arrow_clockwise_20_regular));
+        await tester.pumpAndSettle();
+
+        expect(helixChattersRequests, 2);
+        final pajbotElementAfterRefresh = tester.element(
+          find.byKey(const ValueKey<String>('chatter-user-pajbot')),
+        );
+        expect(identical(pajbotElementBefore, pajbotElementAfterRefresh), isTrue);
+
+        // 4. Close animated drawer -> must NOT remount or fire any extra request.
+        await tester.tap(find.byIcon(FluentIcons.people_20_regular).first);
+        await tester.pumpAndSettle();
+
+        expect(helixChattersRequests, 2);
+        expect(find.byType(ChatterListPanel), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'recent-chatters fallback updates quietly in batches without skeleton re-entry or changing Updated at',
+      (tester) async {
+        final tab = ChannelTabSession(
+          platform: ChatPlatform.kick,
+          channel: 'xqc',
+        );
+        tab.recentChatters.recordMessage(
+          _msg(username: 'initial_user', displayName: 'InitialUser'),
+          channelLogin: 'xqc',
+        );
+        addTearDown(tab.buffer.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: EchoChatMotionScope(
+              level: AnimationLevel.off,
+              child: MaterialApp(
+                locale: const Locale('en'),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                theme: EchoChatTheme.build(brightness: Brightness.dark),
+                home: Scaffold(
+                  body: SizedBox(
+                    width: 300,
+                    height: 600,
+                    child: ChatterListPanel(
+                      tab: tab,
+                      onClose: () {},
+                      onSelectUser: (_) {},
+                      onMentionUser: (_) {},
+                      onCopyUsername: (_) {},
+                      onOpenAccountSettings: () {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey<String>('chatter-user-initial_user')), findsOneWidget);
+        final initialEl = tester.element(
+          find.byKey(const ValueKey<String>('chatter-user-initial_user')),
+        );
+        final updatedBefore = tester
+            .widget<Text>(find.textContaining('Updated '))
+            .data;
+
+        // Burst incoming chatters into RecentChattersIndex.
+        tab.recentChatters.recordMessage(
+          _msg(username: 'new_viewer_1', displayName: 'NewViewer1'),
+          channelLogin: 'xqc',
+        );
+        tab.recentChatters.recordMessage(
+          _msg(username: 'new_viewer_2', displayName: 'NewViewer2'),
+          channelLogin: 'xqc',
+        );
+
+        // Immediately after burst (inside batch window): no skeleton re-entry.
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byKey(const ValueKey<String>('chatters-loading')), findsNothing);
+
+        // After batch window completes: new users appear quietly, Updated-at
+        // stays unchanged, and existing row element is preserved.
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byKey(const ValueKey<String>('chatters-loading')), findsNothing);
+        expect(find.text('NewViewer1'), findsOneWidget);
+        expect(find.text('NewViewer2'), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.textContaining('Updated ')).data,
+          updatedBefore,
+        );
+        expect(
+          identical(
+            initialEl,
+            tester.element(find.byKey(const ValueKey<String>('chatter-user-initial_user'))),
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 }
 
 class _TestSettingsNotifier extends SettingsNotifier {
   @override
   AppSettings build() => const AppSettings();
+}
+
+class _TestAuthNotifier extends AuthController {
+  _TestAuthNotifier(this._initial);
+
+  final AuthAccount _initial;
+
+  @override
+  AuthState build() => AuthState(account: _initial);
+
+  void emitRefresh(AuthAccount updated) {
+    state = state.copyWith(account: updated);
+  }
 }
 
 class _TestSessionNotifier extends ChatSessionNotifier {
@@ -853,4 +1201,8 @@ class _TestSessionNotifier extends ChatSessionNotifier {
   @override
   ChatSessionState build() =>
       ChatSessionState(tabs: <ChannelTabSession>[_tab]);
+
+  void bumpRevision() {
+    state = state.copyWith(revision: state.revision + 1);
+  }
 }
