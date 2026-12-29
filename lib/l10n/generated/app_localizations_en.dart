@@ -1019,4 +1019,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authDiagnosticLogCopied => 'Diagnostic log copied';
+
+  @override
+  String get animationsLabel => 'Animations';
+
+  @override
+  String get animationsFull => 'Full';
+
+  @override
+  String get animationsReduced => 'Reduced';
+
+  @override
+  String get animationsOff => 'Off';
+
+  @override
+  String get animationsDesc =>
+      'Controls UI transitions and live chat setting animations. Respects the OS reduce-motion preference.';
+
+  @override
+  String get modCannotBanModOrBroadcaster =>
+      'You can\'t ban or time out a moderator or the broadcaster';
+
+  @override
+  String get modLogFailedBadge => 'FAILED';
 }

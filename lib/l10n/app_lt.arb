@@ -302,5 +302,12 @@
   "authErrTransient": "Twitch laikinai nepasiekiamas. EchoChat išsaugos sesiją ir bandys dar kartą automatiškai.",
   "authReconnectingStatus": "Bandoma atkurti sesiją…",
   "authCopyDiagnosticLog": "Kopijuoti diagnostikos žurnalą",
-  "authDiagnosticLogCopied": "Diagnostikos žurnalas nukopijuotas"
+  "authDiagnosticLogCopied": "Diagnostikos žurnalas nukopijuotas",
+  "animationsLabel": "Animacijos",
+  "animationsFull": "Pilnos",
+  "animationsReduced": "Sumažintos",
+  "animationsOff": "Išjungtos",
+  "animationsDesc": "Valdo sąsajos perėjimus ir pokalbio nustatymų animacijas. Atsižvelgia į OS judesio mažinimo nustatymą.",
+  "modCannotBanModOrBroadcaster": "Negalite užblokuoti ar skirti pertraukos moderatoriui arba transliuotojui",
+  "modLogFailedBadge": "NEPAVYKO"
 }

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../core/motion/echochat_motion.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
@@ -47,28 +48,14 @@ class _PinnedMessageBarState extends State<PinnedMessageBar> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final ext = context.echoChatTheme;
+    final motion = EchoChatMotion.of(context);
     final l10n = context.l10n;
     final pin = widget.pinned;
 
-    return AnimatedSize(
-      duration: ext.motionNormal,
-      curve: ext.motionCurve,
-      alignment: Alignment.topCenter,
-      child: AnimatedSwitcher(
-        duration: ext.motionNormal,
-        switchInCurve: ext.motionCurve,
-        switchOutCurve: Curves.easeIn,
-        transitionBuilder: (child, anim) => FadeTransition(
-          opacity: anim,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, -0.15),
-              end: Offset.zero,
-            ).animate(anim),
-            child: child,
-          ),
-        ),
+    return EchoChatAnimatedSize(
+      child: EchoChatAnimatedSwitcher(
+        slideOffset: const Offset(0, -0.15),
+        alignment: Alignment.topCenter,
         child: pin == null
             ? const SizedBox.shrink(key: ValueKey<String>('pinned-none'))
             : Container(
@@ -146,8 +133,8 @@ class _PinnedMessageBarState extends State<PinnedMessageBar> {
                       ),
                       icon: AnimatedRotation(
                         turns: _expanded ? 0.5 : 0.0,
-                        duration: ext.motionFast,
-                        curve: ext.motionCurve,
+                        duration: motion.fast,
+                        curve: motion.curve,
                         child: const Icon(
                           FluentIcons.chevron_down_20_regular,
                           size: 20,

@@ -1916,6 +1916,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Diagnostic log copied'**
   String get authDiagnosticLogCopied;
+
+  /// No description provided for @animationsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Animations'**
+  String get animationsLabel;
+
+  /// No description provided for @animationsFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get animationsFull;
+
+  /// No description provided for @animationsReduced.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduced'**
+  String get animationsReduced;
+
+  /// No description provided for @animationsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get animationsOff;
+
+  /// No description provided for @animationsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Controls UI transitions and live chat setting animations. Respects the OS reduce-motion preference.'**
+  String get animationsDesc;
+
+  /// No description provided for @modCannotBanModOrBroadcaster.
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t ban or time out a moderator or the broadcaster'**
+  String get modCannotBanModOrBroadcaster;
+
+  /// No description provided for @modLogFailedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'FAILED'**
+  String get modLogFailedBadge;
 }
 
 class _AppLocalizationsDelegate

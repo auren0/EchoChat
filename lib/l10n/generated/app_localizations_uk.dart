@@ -1023,4 +1023,27 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get authDiagnosticLogCopied => 'Лог діагностики скопійовано';
+
+  @override
+  String get animationsLabel => 'Анімації';
+
+  @override
+  String get animationsFull => 'Повні';
+
+  @override
+  String get animationsReduced => 'Зменшені';
+
+  @override
+  String get animationsOff => 'Вимк';
+
+  @override
+  String get animationsDesc =>
+      'Керує переходами інтерфейсу та анімаціями налаштувань у чаті. Враховує системне налаштування зменшення руху.';
+
+  @override
+  String get modCannotBanModOrBroadcaster =>
+      'Не можна заблокувати або видати таймаут модератору чи стрімеру';
+
+  @override
+  String get modLogFailedBadge => 'ПОМИЛКА';
 }

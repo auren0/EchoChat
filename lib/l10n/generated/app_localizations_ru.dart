@@ -1020,4 +1020,27 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get authDiagnosticLogCopied => 'Лог диагностики скопирован';
+
+  @override
+  String get animationsLabel => 'Анимации';
+
+  @override
+  String get animationsFull => 'Полные';
+
+  @override
+  String get animationsReduced => 'Уменьшенные';
+
+  @override
+  String get animationsOff => 'Выкл';
+
+  @override
+  String get animationsDesc =>
+      'Управляет переходами интерфейса и анимациями настроек в чате. Учитывает системную настройку уменьшения движения.';
+
+  @override
+  String get modCannotBanModOrBroadcaster =>
+      'Нельзя забанить или выдать таймаут модератору или стримеру';
+
+  @override
+  String get modLogFailedBadge => 'ОШИБКА';
 }

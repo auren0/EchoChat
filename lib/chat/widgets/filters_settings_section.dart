@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/motion/echochat_motion.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/chat_filters.dart';
@@ -186,7 +187,7 @@ class _FiltersSettingsSectionState
   Future<void> _openImportDialog() async {
     final l10n = context.l10n;
     final ctrl = TextEditingController();
-    final imported = await showDialog<ChatFilterConfig>(
+    final imported = await EchoChatMotion.showAnimatedDialog<ChatFilterConfig>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.filtersImportJson),
@@ -209,8 +210,10 @@ class _FiltersSettingsSectionState
                 final cfg = ChatFilterConfig.importJson(ctrl.text);
                 Navigator.of(ctx).pop(cfg);
               } catch (e) {
-                ScaffoldMessenger.of(ctx).showSnackBar(
-                  SnackBar(content: Text('${l10n.filtersImportError}: $e')),
+                EchoChatMotion.showToast(
+                  ctx,
+                  '${l10n.filtersImportError}: $e',
+                  isError: true,
                 );
               }
             },
@@ -231,6 +234,7 @@ class _FiltersSettingsSectionState
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final motion = EchoChatMotion.of(context);
     final l10n = context.l10n;
     final filters = ref.watch(settingsProvider.select((s) => s.filters));
     final notifier = ref.read(settingsProvider.notifier);
@@ -238,8 +242,10 @@ class _FiltersSettingsSectionState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (_statusMsg != null) ...<Widget>[
-          Container(
+        EchoChatAnimatedReveal(
+          visible: _statusMsg != null,
+          useFastDuration: true,
+          child: Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
@@ -249,7 +255,7 @@ class _FiltersSettingsSectionState
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              _statusMsg!,
+              _statusMsg ?? '',
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
@@ -259,7 +265,7 @@ class _FiltersSettingsSectionState
               ),
             ),
           ),
-        ],
+        ),
 
         // 1. Filter Rules Card
         _SubCard(
@@ -294,32 +300,38 @@ class _FiltersSettingsSectionState
                     ),
                 ],
               ),
-              if (_ruleAction == FilterAction.highlight) ...<Widget>[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: <Widget>[
-                    for (final c in _highlightColors)
-                      GestureDetector(
-                        onTap: () => setState(() => _ruleColor = c),
-                        child: Container(
-                          width: 24,
-                          height: 24,
-                          decoration: BoxDecoration(
-                            color: c,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: _ruleColor.toARGB32() == c.toARGB32()
-                                  ? scheme.onSurface
-                                  : Colors.transparent,
-                              width: 2,
+              EchoChatAnimatedReveal(
+                visible: _ruleAction == FilterAction.highlight,
+                useFastDuration: true,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Wrap(
+                    spacing: 8,
+                    children: <Widget>[
+                      for (final c in _highlightColors)
+                        GestureDetector(
+                          onTap: () => setState(() => _ruleColor = c),
+                          child: AnimatedContainer(
+                            duration: motion.fast,
+                            curve: motion.curve,
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(
+                              color: c,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: _ruleColor.toARGB32() == c.toARGB32()
+                                    ? scheme.onSurface
+                                    : Colors.transparent,
+                                width: 2,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ],
+              ),
               const SizedBox(height: 10),
               Row(
                 children: <Widget>[
@@ -351,81 +363,94 @@ class _FiltersSettingsSectionState
                   ),
                 ],
               ),
-              if (filters.rules.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 10),
-                for (final rule in filters.rules)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: ListTile(
-                      shape: EchoChatSizing.tileShape(),
-                      contentPadding: EchoChatSizing.tilePadding,
-                      tileColor: scheme.surfaceContainerHigh.withValues(
-                        alpha: 0.45,
-                      ),
-                      leading: rule.action == FilterAction.highlight
-                          ? EchoChatLeadingIcon(
-                              icon: FluentIcons.sparkle_20_filled,
-                              color:
-                                  rule.highlightColor ??
-                                  const Color(0xFFF59E0B),
-                              backgroundColor:
-                                  (rule.highlightColor ??
-                                          const Color(0xFFF59E0B))
-                                      .withValues(alpha: 0.16),
-                            )
-                          : const EchoChatLeadingIcon(
-                              icon: FluentIcons.filter_20_regular,
-                            ),
-                      title: Text(
-                        rule.pattern,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+              EchoChatAnimatedSize(
+                useFastDuration: true,
+                child: filters.rules.isEmpty
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            for (final rule in filters.rules)
+                              EchoChatAnimatedEntrance(
+                                key: ValueKey<String>('rule-${rule.id}'),
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: ListTile(
+                                    shape: EchoChatSizing.tileShape(),
+                                    contentPadding: EchoChatSizing.tilePadding,
+                                    tileColor: scheme.surfaceContainerHigh
+                                        .withValues(alpha: 0.45),
+                                    leading:
+                                        rule.action == FilterAction.highlight
+                                        ? EchoChatLeadingIcon(
+                                            icon: FluentIcons.sparkle_20_filled,
+                                            color:
+                                                rule.highlightColor ??
+                                                const Color(0xFFF59E0B),
+                                            backgroundColor:
+                                                (rule.highlightColor ??
+                                                        const Color(0xFFF59E0B))
+                                                    .withValues(alpha: 0.16),
+                                          )
+                                        : const EchoChatLeadingIcon(
+                                            icon: FluentIcons.filter_20_regular,
+                                          ),
+                                    title: Text(
+                                      rule.pattern,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      '${_matchTypeLabel(rule.matchType, l10n)} · '
+                                      '${_actionLabel(rule.action, l10n)} · '
+                                      '${rule.isGlobal ? l10n.filtersGlobalScope : "#${rule.channel}"}',
+                                      style: const TextStyle(fontSize: 11.5),
+                                    ),
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: <Widget>[
+                                        Switch(
+                                          value: rule.enabled,
+                                          onChanged: (v) {
+                                            final next = filters.rules
+                                                .map(
+                                                  (r) => r.id == rule.id
+                                                      ? r.copyWith(enabled: v)
+                                                      : r,
+                                                )
+                                                .toList(growable: false);
+                                            notifier.setFilters(
+                                              filters.copyWith(rules: next),
+                                            );
+                                          },
+                                        ),
+                                        IconButton(
+                                          onPressed: () {
+                                            final next = filters.rules
+                                                .where((r) => r.id != rule.id)
+                                                .toList(growable: false);
+                                            notifier.setFilters(
+                                              filters.copyWith(rules: next),
+                                            );
+                                          },
+                                          icon: const Icon(
+                                            FluentIcons.delete_20_regular,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                      subtitle: Text(
-                        '${_matchTypeLabel(rule.matchType, l10n)} · '
-                        '${_actionLabel(rule.action, l10n)} · '
-                        '${rule.isGlobal ? l10n.filtersGlobalScope : "#${rule.channel}"}',
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          Switch(
-                            value: rule.enabled,
-                            onChanged: (v) {
-                              final next = filters.rules
-                                  .map(
-                                    (r) => r.id == rule.id
-                                        ? r.copyWith(enabled: v)
-                                        : r,
-                                  )
-                                  .toList(growable: false);
-                              notifier.setFilters(
-                                filters.copyWith(rules: next),
-                              );
-                            },
-                          ),
-                          IconButton(
-                            onPressed: () {
-                              final next = filters.rules
-                                  .where((r) => r.id != rule.id)
-                                  .toList(growable: false);
-                              notifier.setFilters(
-                                filters.copyWith(rules: next),
-                              );
-                            },
-                            icon: const Icon(
-                              FluentIcons.delete_20_regular,
-                              size: 20,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
+              ),
             ],
           ),
         ),
@@ -461,27 +486,37 @@ class _FiltersSettingsSectionState
                   ),
                 ],
               ),
-              if (filters.ignoredUsers.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: <Widget>[
-                    for (final user in filters.ignoredUsers)
-                      InputChip(
-                        label: Text('@$user'),
-                        onDeleted: () {
-                          final next = filters.ignoredUsers
-                              .where((u) => u != user)
-                              .toList(growable: false);
-                          notifier.setFilters(
-                            filters.copyWith(ignoredUsers: next),
-                          );
-                        },
+              EchoChatAnimatedSize(
+                useFastDuration: true,
+                child: filters.ignoredUsers.isEmpty
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: <Widget>[
+                            for (final user in filters.ignoredUsers)
+                              EchoChatAnimatedEntrance(
+                                key: ValueKey<String>('ignored-$user'),
+                                scaleBegin: 0.85,
+                                slideOffset: null,
+                                child: InputChip(
+                                  label: Text('@$user'),
+                                  onDeleted: () {
+                                    final next = filters.ignoredUsers
+                                        .where((u) => u != user)
+                                        .toList(growable: false);
+                                    notifier.setFilters(
+                                      filters.copyWith(ignoredUsers: next),
+                                    );
+                                  },
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                  ],
-                ),
-              ],
+              ),
             ],
           ),
         ),
@@ -572,65 +607,82 @@ class _FiltersSettingsSectionState
                   filters.copyWith(syncBlockedTermsForMod: v),
                 ),
               ),
-              if (filters.syncBlockedTermsForMod) ...<Widget>[
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.tonalIcon(
-                    onPressed: _syncingBlocked ? null : _syncBlockedTerms,
-                    icon: const Icon(
-                      FluentIcons.arrow_sync_20_regular,
-                      size: 20,
+              EchoChatAnimatedReveal(
+                visible: filters.syncBlockedTermsForMod,
+                useFastDuration: true,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _syncingBlocked ? null : _syncBlockedTerms,
+                      icon: EchoChatSpinningIcon(
+                        icon: FluentIcons.arrow_sync_20_regular,
+                        spinning: _syncingBlocked,
+                        size: 20,
+                      ),
+                      label: Text(l10n.filtersSyncNow),
                     ),
-                    label: Text(l10n.filtersSyncNow),
                   ),
                 ),
-              ],
-              if (filters.banwords.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 10),
-                for (final bw in filters.banwords)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: ListTile(
-                      shape: EchoChatSizing.tileShape(),
-                      contentPadding: EchoChatSizing.tilePadding,
-                      tileColor: scheme.surfaceContainerHigh.withValues(
-                        alpha: 0.45,
-                      ),
-                      leading: const EchoChatLeadingIcon(
-                        icon: FluentIcons.prohibited_20_regular,
-                      ),
-                      title: Text(
-                        bw.term,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+              ),
+              EchoChatAnimatedSize(
+                useFastDuration: true,
+                child: filters.banwords.isEmpty
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            for (final bw in filters.banwords)
+                              EchoChatAnimatedEntrance(
+                                key: ValueKey<String>('bw-${bw.id}'),
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: ListTile(
+                                    shape: EchoChatSizing.tileShape(),
+                                    contentPadding: EchoChatSizing.tilePadding,
+                                    tileColor: scheme.surfaceContainerHigh
+                                        .withValues(alpha: 0.45),
+                                    leading: const EchoChatLeadingIcon(
+                                      icon: FluentIcons.prohibited_20_regular,
+                                    ),
+                                    title: Text(
+                                      bw.term,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      '${bw.action == BanwordAction.hide ? l10n.banwordHideMessage : l10n.banwordReplaceStars}'
+                                      '${bw.isRegex ? " · Regex" : ""}'
+                                      ' · ${bw.isGlobal ? l10n.filtersGlobalScope : "#${bw.channel}"}'
+                                      '${bw.twitchTermId != null ? " · Twitch" : ""}',
+                                      style: const TextStyle(fontSize: 11.5),
+                                    ),
+                                    trailing: IconButton(
+                                      onPressed: () {
+                                        final next = filters.banwords
+                                            .where((b) => b.id != bw.id)
+                                            .toList(growable: false);
+                                        notifier.setFilters(
+                                          filters.copyWith(banwords: next),
+                                        );
+                                      },
+                                      icon: const Icon(
+                                        FluentIcons.delete_20_regular,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                      subtitle: Text(
-                        '${bw.action == BanwordAction.hide ? l10n.banwordHideMessage : l10n.banwordReplaceStars}'
-                        '${bw.isRegex ? " · Regex" : ""}'
-                        ' · ${bw.isGlobal ? l10n.filtersGlobalScope : "#${bw.channel}"}'
-                        '${bw.twitchTermId != null ? " · Twitch" : ""}',
-                        style: const TextStyle(fontSize: 11.5),
-                      ),
-                      trailing: IconButton(
-                        onPressed: () {
-                          final next = filters.banwords
-                              .where((b) => b.id != bw.id)
-                              .toList(growable: false);
-                          notifier.setFilters(
-                            filters.copyWith(banwords: next),
-                          );
-                        },
-                        icon: const Icon(
-                          FluentIcons.delete_20_regular,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+              ),
             ],
           ),
         ),

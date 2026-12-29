@@ -1029,4 +1029,27 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get authDiagnosticLogCopied => 'Diagnostikos žurnalas nukopijuotas';
+
+  @override
+  String get animationsLabel => 'Animacijos';
+
+  @override
+  String get animationsFull => 'Pilnos';
+
+  @override
+  String get animationsReduced => 'Sumažintos';
+
+  @override
+  String get animationsOff => 'Išjungtos';
+
+  @override
+  String get animationsDesc =>
+      'Valdo sąsajos perėjimus ir pokalbio nustatymų animacijas. Atsižvelgia į OS judesio mažinimo nustatymą.';
+
+  @override
+  String get modCannotBanModOrBroadcaster =>
+      'Negalite užblokuoti ar skirti pertraukos moderatoriui arba transliuotojui';
+
+  @override
+  String get modLogFailedBadge => 'NEPAVYKO';
 }

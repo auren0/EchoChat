@@ -511,5 +511,12 @@
   "authErrTransient": "Twitch is temporarily unavailable. EchoChat will keep your session and retry automatically.",
   "authReconnectingStatus": "Reconnecting session…",
   "authCopyDiagnosticLog": "Copy diagnostic log",
-  "authDiagnosticLogCopied": "Diagnostic log copied"
+  "authDiagnosticLogCopied": "Diagnostic log copied",
+  "animationsLabel": "Animations",
+  "animationsFull": "Full",
+  "animationsReduced": "Reduced",
+  "animationsOff": "Off",
+  "animationsDesc": "Controls UI transitions and live chat setting animations. Respects the OS reduce-motion preference.",
+  "modCannotBanModOrBroadcaster": "You can't ban or time out a moderator or the broadcaster",
+  "modLogFailedBadge": "FAILED"
 }

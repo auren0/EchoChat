@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'chat/screens/home_screen.dart';
-import 'core/motion/smooth_scroll.dart';
+import 'core/motion/echochat_motion.dart';
 import 'core/storage/app_storage.dart';
 import 'l10n/l10n.dart';
 import 'theme/echochat_theme.dart';
@@ -68,6 +68,18 @@ class SmoothScrollModeNotifier extends Notifier<SmoothScrollMode> {
   }
 }
 
+final animationLevelProvider =
+    NotifierProvider<AnimationLevelNotifier, AnimationLevel>(
+      AnimationLevelNotifier.new,
+    );
+
+class AnimationLevelNotifier extends Notifier<AnimationLevel> {
+  @override
+  AnimationLevel build() => AnimationLevel.full;
+
+  void setLevel(AnimationLevel level) => state = level;
+}
+
 /// Resolves a device/requested locale against [supportedLocales], falling back
 /// to English (`en`) when the system language is unsupported.
 Locale resolveEchoChatLocale(
@@ -95,34 +107,51 @@ class EchoChatApp extends ConsumerWidget {
     final seed = ref.watch(seedColorProvider);
     final localeCode = ref.watch(localeCodeProvider);
     final smoothScrollMode = ref.watch(smoothScrollModeProvider);
+    final animationLevel = ref.watch(animationLevelProvider);
 
-    return SmoothScrollScope(
-      mode: smoothScrollMode,
-      child: MaterialApp(
-        title: 'EchoChat',
-        debugShowCheckedModeBanner: false,
-        scrollBehavior: const EchoChatScrollBehavior(),
-        shortcuts: <ShortcutActivator, Intent>{
-          ...WidgetsApp.defaultShortcuts,
-          ...echoChatScrollShortcuts,
-        },
-        actions: <Type, Action<Intent>>{
-          ...WidgetsApp.defaultActions,
-          ScrollIntent: SmoothScrollAction(),
-          ScrollToEdgeIntent: ScrollToEdgeAction(),
-        },
-        locale: localeCode == null ? null : Locale(localeCode),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        localeResolutionCallback: resolveEchoChatLocale,
-        themeMode: choice.themeMode,
-        theme: EchoChatTheme.build(brightness: Brightness.light, seedColor: seed),
-        darkTheme: EchoChatTheme.build(
-          brightness: Brightness.dark,
-          seedColor: seed,
-          oled: choice.isOled,
+    final themeAnimDuration = switch (animationLevel) {
+      AnimationLevel.full => EchoChatMotion.normal,
+      AnimationLevel.reduced => EchoChatMotion.reducedNormal,
+      AnimationLevel.off => Duration.zero,
+    };
+
+    return EchoChatMotionScope(
+      level: animationLevel,
+      child: SmoothScrollScope(
+        mode: smoothScrollMode,
+        child: MaterialApp(
+          title: 'EchoChat',
+          debugShowCheckedModeBanner: false,
+          scrollBehavior: const EchoChatScrollBehavior(),
+          shortcuts: <ShortcutActivator, Intent>{
+            ...WidgetsApp.defaultShortcuts,
+            ...echoChatScrollShortcuts,
+          },
+          actions: <Type, Action<Intent>>{
+            ...WidgetsApp.defaultActions,
+            ScrollIntent: SmoothScrollAction(),
+            ScrollToEdgeIntent: ScrollToEdgeAction(),
+          },
+          locale: localeCode == null ? null : Locale(localeCode),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localeResolutionCallback: resolveEchoChatLocale,
+          themeMode: choice.themeMode,
+          themeAnimationDuration: themeAnimDuration,
+          themeAnimationCurve: animationLevel == AnimationLevel.full
+              ? EchoChatMotion.curve
+              : Curves.easeOut,
+          theme: EchoChatTheme.build(
+            brightness: Brightness.light,
+            seedColor: seed,
+          ),
+          darkTheme: EchoChatTheme.build(
+            brightness: Brightness.dark,
+            seedColor: seed,
+            oled: choice.isOled,
+          ),
+          home: home ?? const HomeScreen(),
         ),
-        home: home ?? const HomeScreen(),
       ),
     );
   }

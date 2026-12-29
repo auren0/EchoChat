@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/motion/echochat_motion.dart';
 import '../../core/storage/app_storage.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
@@ -60,11 +61,8 @@ class TwitchDeviceLoginDialog extends ConsumerStatefulWidget {
 
 class _TwitchDeviceLoginDialogState
     extends ConsumerState<TwitchDeviceLoginDialog>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulseCtrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  )..repeat(reverse: true);
+    with TickerProviderStateMixin {
+  AnimationController? _pulseCtrl;
 
   DeviceCodeSession? _session;
   TwitchAuthException? _error;
@@ -84,11 +82,31 @@ class _TwitchDeviceLoginDialogState
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncPulse();
+  }
+
+  void _syncPulse() {
+    final motion = EchoChatMotion.of(context);
+    final shouldPulse = motion.isFull && _session != null && _error == null && !_requestingCode;
+    if (shouldPulse) {
+      _pulseCtrl ??= AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 1400),
+      )..repeat(reverse: true);
+    } else {
+      _pulseCtrl?.dispose();
+      _pulseCtrl = null;
+    }
+  }
+
+  @override
   void dispose() {
     _cancelled = true;
     _countdownTimer?.cancel();
     _copyFeedbackTimer?.cancel();
-    _pulseCtrl.dispose();
+    _pulseCtrl?.dispose();
     super.dispose();
   }
 
@@ -112,6 +130,7 @@ class _TwitchDeviceLoginDialogState
         _requestingCode = false;
         _remaining = session.expiresAt.difference(DateTime.now().toUtc());
       });
+      _syncPulse();
       _startCountdown(session);
 
       final account = await auth.pollUntilAuthorized(
@@ -130,6 +149,7 @@ class _TwitchDeviceLoginDialogState
         _requestingCode = false;
         _error = e;
       });
+      _syncPulse();
     } catch (e) {
       if (!mounted || _cancelled) return;
       _countdownTimer?.cancel();
@@ -253,10 +273,13 @@ class _TwitchDeviceLoginDialogState
               ),
               const SizedBox(height: 16),
 
-              AnimatedSwitcher(
-                duration: ext.motionFast,
-                switchInCurve: ext.motionCurve,
-                child: _buildBody(context, scheme, ext, l10n),
+              EchoChatAnimatedSize(
+                useFastDuration: true,
+                child: EchoChatAnimatedSwitcher(
+                  useFastDuration: true,
+                  slideOffset: const Offset(0, 0.04),
+                  child: _buildBody(context, scheme, ext, l10n),
+                ),
               ),
             ],
           ),
@@ -435,22 +458,20 @@ class _TwitchDeviceLoginDialogState
                   ),
                 ],
               ),
-              AnimatedSize(
-                duration: ext.motionFast,
-                curve: ext.motionCurve,
-                child: _codeCopiedFeedback
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          l10n.deviceLoginCodeCopied,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF38D39F),
-                          ),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
+              EchoChatAnimatedReveal(
+                visible: _codeCopiedFeedback,
+                useFastDuration: true,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    l10n.deviceLoginCodeCopied,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF38D39F),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -479,19 +500,29 @@ class _TwitchDeviceLoginDialogState
           ),
           child: Row(
             children: <Widget>[
-              FadeTransition(
-                opacity: Tween<double>(begin: 0.45, end: 1.0).animate(
-                  CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut),
-                ),
-                child: SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.2,
-                    color: ext.twitchAccent,
+              if (_pulseCtrl != null)
+                FadeTransition(
+                  opacity: Tween<double>(begin: 0.45, end: 1.0).animate(
+                    CurvedAnimation(
+                      parent: _pulseCtrl!,
+                      curve: Curves.easeInOut,
+                    ),
                   ),
+                  child: SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: ext.twitchAccent,
+                    ),
+                  ),
+                )
+              else
+                Icon(
+                  FluentIcons.clock_20_regular,
+                  size: 16,
+                  color: ext.twitchAccent,
                 ),
-              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

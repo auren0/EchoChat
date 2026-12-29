@@ -6,7 +6,7 @@ import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
 import '../../core/hotkeys/echochat_hotkeys.dart';
-import '../../core/motion/smooth_scroll.dart';
+import '../../core/motion/echochat_motion.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
@@ -306,6 +306,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final ripple = context.echoChatTheme;
+    final motion = EchoChatMotion.of(context);
     final l10n = context.l10n;
     final canSend =
         widget.platform == ChatPlatform.twitch && widget.isAuthenticated;
@@ -323,9 +324,8 @@ class _ChatInputBarState extends State<ChatInputBar> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           // Live autocomplete popup (vertical list for /commands, compact row for emotes/@users)
-          AnimatedSize(
-            duration: ripple.motionFast,
-            curve: ripple.motionCurve,
+          EchoChatAnimatedSize(
+            useFastDuration: true,
             alignment: Alignment.bottomCenter,
             child: _suggestions.isNotEmpty && _suggestions.first.command != null
                 ? Container(
@@ -420,8 +420,8 @@ class _ChatInputBarState extends State<ChatInputBar> {
                                 borderRadius: BorderRadius.circular(8),
                                 onTap: () => _applySuggestion(_suggestions[i]),
                                 child: AnimatedContainer(
-                                  duration: ripple.motionFast,
-                                  curve: ripple.motionCurve,
+                                  duration: motion.fast,
+                                  curve: motion.curve,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 8,
                                     vertical: 4,
@@ -479,12 +479,14 @@ class _ChatInputBarState extends State<ChatInputBar> {
                 : const SizedBox.shrink(),
           ),
           // Reply banner (animated expand/collapse)
-          AnimatedSize(
-            duration: ripple.motionFast,
-            curve: ripple.motionCurve,
+          EchoChatAnimatedReveal(
+            visible: widget.replyingTo != null,
+            useFastDuration: true,
             alignment: Alignment.bottomCenter,
-            child: widget.replyingTo != null
-                ? Container(
+            slideOffset: const Offset(0, 0.15),
+            child: widget.replyingTo == null
+                ? const SizedBox.shrink()
+                : Container(
                     margin: const EdgeInsets.only(bottom: 6),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -529,8 +531,7 @@ class _ChatInputBarState extends State<ChatInputBar> {
                         ),
                       ],
                     ),
-                  )
-                : const SizedBox.shrink(),
+                  ),
           ),
           // Input row — uniform 48px height, r=14, aligned centers; grows up to 4 lines
           Row(

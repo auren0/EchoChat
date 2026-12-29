@@ -407,7 +407,13 @@ abstract final class SlashCommandService {
           reason: reason,
         );
         if (res.ok) onLocalDeleteUser?.call(user);
-        return wrap(res, target: user, targetId: uid, reason: reason);
+        final friendly = res.ok
+            ? res
+            : (
+                ok: false,
+                message: TwitchHelixService.friendlyModError(res.message, l10n),
+              );
+        return wrap(friendly, target: user, targetId: uid, reason: reason);
 
       case 'unban':
       case 'untimeout':
@@ -467,8 +473,14 @@ abstract final class SlashCommandService {
           reason: reason,
         );
         if (res.ok) onLocalDeleteUser?.call(user);
+        final friendly = res.ok
+            ? res
+            : (
+                ok: false,
+                message: TwitchHelixService.friendlyModError(res.message, l10n),
+              );
         return wrap(
-          res,
+          friendly,
           target: user,
           targetId: uid,
           durationSeconds: duration,

@@ -9,7 +9,6 @@ import '../../core/emote_engine/shared_emote_clock.dart';
 import '../../core/motion/echochat_motion.dart';
 import '../../core/storage/app_storage.dart';
 import '../../l10n/l10n.dart';
-import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
 import '../state/message_buffer.dart';
 import 'chat_message_row.dart';
@@ -82,7 +81,7 @@ class ChatView extends StatefulWidget {
   State<ChatView> createState() => _ChatViewState();
 }
 
-class _ChatViewState extends State<ChatView> {
+class _ChatViewState extends State<ChatView> with TickerProviderStateMixin {
   final SmoothScrollController _scrollController = SmoothScrollController();
   final GlobalKey<SelectionAreaState> _selectionAreaKey =
       GlobalKey<SelectionAreaState>();
@@ -105,15 +104,89 @@ class _ChatViewState extends State<ChatView> {
   ChatMessage? _rightClickedMessage;
   Offset? _secondaryDownPosition;
 
+  // Lazy single-controller live settings transition (disposed immediately on settle).
+  AnimationController? _settingsCtrl;
+  Animation<double>? _settingsCurved;
+  double _fromFontSize = 13.5;
+  double _fromEmoteScale = 1.0;
+  bool _crossFadeToggle = false;
+  Locale? _lastLocale;
+
   bool get _pauseOnHover => widget.pauseMode == ChatPauseMode.onHover;
 
   @override
   void initState() {
     super.initState();
+    _fromFontSize = widget.fontSize;
+    _fromEmoteScale = widget.emoteScale;
     _highestSeenAbsIdx = widget.buffer.visibleCursor - 1;
     _lastBufferCursor = widget.buffer.visibleCursor;
     _scrollController.addListener(_onScroll);
     widget.buffer.addListener(_onBufferChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final locale = Localizations.maybeLocaleOf(context);
+    if (_lastLocale != null && locale != _lastLocale) {
+      _triggerLiveSettingsTransition(
+        fromFont: widget.fontSize,
+        fromEmote: widget.emoteScale,
+        crossFade: true,
+      );
+    }
+    _lastLocale = locale;
+  }
+
+  void _disposeSettingsCtrl() {
+    final c = _settingsCtrl;
+    if (c != null) {
+      c.removeStatusListener(_onSettingsAnimStatus);
+      c.dispose();
+      _settingsCtrl = null;
+      _settingsCurved = null;
+      _crossFadeToggle = false;
+    }
+  }
+
+  void _onSettingsAnimStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      _fromFontSize = widget.fontSize;
+      _fromEmoteScale = widget.emoteScale;
+      _disposeSettingsCtrl();
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _triggerLiveSettingsTransition({
+    required double fromFont,
+    required double fromEmote,
+    required bool crossFade,
+  }) {
+    final motion = EchoChatMotion.readOf(context);
+    if (motion.isOff || widget.buffer.isHighVelocityBurst) {
+      _disposeSettingsCtrl();
+      _fromFontSize = widget.fontSize;
+      _fromEmoteScale = widget.emoteScale;
+      return;
+    }
+    _fromFontSize = fromFont;
+    _fromEmoteScale = fromEmote;
+    _crossFadeToggle = crossFade;
+    final ctrl = _settingsCtrl;
+    if (ctrl != null) {
+      ctrl
+        ..duration = motion.fast
+        ..forward(from: 0.0);
+    } else {
+      final created = AnimationController(vsync: this, duration: motion.fast);
+      _settingsCurved = CurvedAnimation(parent: created, curve: motion.curve);
+      created.addStatusListener(_onSettingsAnimStatus);
+      _settingsCtrl = created;
+      // ignore: unawaited_futures
+      created.forward();
+    }
   }
 
   @override
@@ -147,6 +220,32 @@ class _ChatViewState extends State<ChatView> {
     if (widget.highlightedMessageId != null &&
         widget.highlightedMessageId != oldWidget.highlightedMessageId) {
       _scrollToMessageId(widget.highlightedMessageId!);
+    }
+
+    final sizeChanged =
+        oldWidget.fontSize != widget.fontSize ||
+        oldWidget.emoteScale != widget.emoteScale;
+    final toggleChanged =
+        oldWidget.showTimestamps != widget.showTimestamps ||
+        oldWidget.timestampFormat != widget.timestampFormat ||
+        oldWidget.alternatingRows != widget.alternatingRows ||
+        oldWidget.showBadges != widget.showBadges ||
+        oldWidget.showReplyThreads != widget.showReplyThreads ||
+        oldWidget.showModButtons != widget.showModButtons ||
+        oldWidget.deletedMessageMode != widget.deletedMessageMode ||
+        oldWidget.clearedChatMessageMode != widget.clearedChatMessageMode;
+
+    if (sizeChanged || toggleChanged) {
+      final currentT = _settingsCurved?.value ?? 1.0;
+      final curFont =
+          _fromFontSize + (oldWidget.fontSize - _fromFontSize) * currentT;
+      final curEmote =
+          _fromEmoteScale + (oldWidget.emoteScale - _fromEmoteScale) * currentT;
+      _triggerLiveSettingsTransition(
+        fromFont: curFont,
+        fromEmote: curEmote,
+        crossFade: toggleChanged,
+      );
     }
   }
 
@@ -281,7 +380,6 @@ class _ChatViewState extends State<ChatView> {
     if (_contextMenuOpen || !mounted) return;
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    final ripple = context.echoChatTheme;
     final overlay =
         Overlay.maybeOf(context)?.context.findRenderObject() as RenderBox?;
     if (overlay == null) return;
@@ -376,23 +474,11 @@ class _ChatViewState extends State<ChatView> {
 
     _ChatContextAction? selected;
     try {
-      selected = await showMenu<_ChatContextAction>(
+      selected = await EchoChatMotion.showAnimatedMenu<_ChatContextAction>(
         context: context,
         position: RelativeRect.fromRect(
           Rect.fromLTWH(globalPosition.dx, globalPosition.dy, 1, 1),
           Offset.zero & overlay.size,
-        ),
-        color: scheme.surfaceContainerHigh,
-        elevation: 6,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.35),
-          ),
-        ),
-        popUpAnimationStyle: AnimationStyle(
-          duration: ripple.motionFast,
-          reverseDuration: ripple.motionFast,
         ),
         items: items,
       );
@@ -474,6 +560,7 @@ class _ChatViewState extends State<ChatView> {
 
   @override
   void dispose() {
+    _disposeSettingsCtrl();
     _hoverPreview.dispose();
     widget.buffer.removeListener(_onBufferChanged);
     _scrollController
@@ -486,7 +573,7 @@ class _ChatViewState extends State<ChatView> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final ripple = context.echoChatTheme;
+    final motion = EchoChatMotion.of(context);
     final l10n = context.l10n;
 
     return MouseRegion(
@@ -613,70 +700,108 @@ class _ChatViewState extends State<ChatView> {
                     if (cursor - 1 > _highestSeenAbsIdx) {
                       _highestSeenAbsIdx = cursor - 1;
                     }
-                    final innerList = ListView.builder(
-                      controller: _scrollController,
-                      reverse: true,
-                      // Tight cacheExtent keeps off-screen emotes detached.
-                      scrollCacheExtent: const ScrollCacheExtent.pixels(40),
-                      addAutomaticKeepAlives: false,
-                      addRepaintBoundaries: false,
-                      addSemanticIndexes: false,
-                      itemCount: count,
-                      findChildIndexCallback: (Key key) {
-                        if (key is ValueKey<int>) {
-                          final idx = cursor - 1 - key.value;
-                          if (idx >= 0 && idx < count) return idx;
-                        }
-                        return null;
-                      },
-                      itemBuilder: (context, index) {
-                        final absIdx = cursor - 1 - index;
-                        final msg = widget.buffer.messageAtReverseIndex(index);
-                        if (msg == null) {
-                          return const SizedBox.shrink();
-                        }
-                        final shouldAnimateIn =
-                            !burst &&
-                            index < 4 &&
-                            absIdx > animateThreshold &&
-                            absIdx >= widget.buffer.preloadWatermark;
-                        final isSearchFocused =
-                            widget.highlightedMessageId != null &&
-                            msg.id == widget.highlightedMessageId;
-                        final row = _MemoizedChatRow(
-                          message: msg,
-                          rowIndex: absIdx & 1,
-                          emoteCache: widget.emoteCache,
-                          emoteClock: widget.emoteClock,
-                          fontSize: widget.fontSize,
-                          emoteScale: widget.emoteScale,
-                          showTimestamps: widget.showTimestamps,
-                          timestampFormat: widget.timestampFormat,
-                          alternatingRows: widget.alternatingRows,
-                          showBadges: widget.showBadges,
-                          showReplyThreads: widget.showReplyThreads,
-                          showModButtons: widget.showModButtons,
-                          modButtons: widget.modButtons,
-                          deletedMessageMode: widget.deletedMessageMode,
-                          clearedChatMessageMode: widget.clearedChatMessageMode,
-                          isSearchFocused: isSearchFocused,
-                          selectionEnabled: selectionEnabled,
-                          onUserTap: widget.onUserTap,
-                          onLinkTap: widget.onLinkTap,
-                          onModAction: widget.onModAction,
-                          onReplyTap: widget.onReplyTap,
-                          onCopyMessage: widget.onCopyMessage,
-                          onSecondaryMessagePointerDown: (m) =>
-                              _rightClickedMessage = m,
-                        );
-                        return KeyedSubtree(
-                          key: ValueKey<int>(absIdx),
-                          child: shouldAnimateIn
-                              ? _MessageEntrance(child: row)
-                              : row,
-                        );
-                      },
-                    );
+                    final settingsAnim = _settingsCurved;
+                    Widget buildListWith({
+                      required double effFontSize,
+                      required double effEmoteScale,
+                    }) {
+                      return ListView.builder(
+                        controller: _scrollController,
+                        reverse: true,
+                        // Tight cacheExtent keeps off-screen emotes detached.
+                        scrollCacheExtent: const ScrollCacheExtent.pixels(40),
+                        addAutomaticKeepAlives: false,
+                        addRepaintBoundaries: false,
+                        addSemanticIndexes: false,
+                        itemCount: count,
+                        findChildIndexCallback: (Key key) {
+                          if (key is ValueKey<int>) {
+                            final idx = cursor - 1 - key.value;
+                            if (idx >= 0 && idx < count) return idx;
+                          }
+                          return null;
+                        },
+                        itemBuilder: (context, index) {
+                          final absIdx = cursor - 1 - index;
+                          final msg = widget.buffer.messageAtReverseIndex(
+                            index,
+                          );
+                          if (msg == null) {
+                            return const SizedBox.shrink();
+                          }
+                          final shouldAnimateIn =
+                              motion.enabled &&
+                              !burst &&
+                              index < 4 &&
+                              absIdx > animateThreshold &&
+                              absIdx >= widget.buffer.preloadWatermark;
+                          final isSearchFocused =
+                              widget.highlightedMessageId != null &&
+                              msg.id == widget.highlightedMessageId;
+                          final row = _MemoizedChatRow(
+                            message: msg,
+                            rowIndex: absIdx & 1,
+                            emoteCache: widget.emoteCache,
+                            emoteClock: widget.emoteClock,
+                            fontSize: effFontSize,
+                            emoteScale: effEmoteScale,
+                            showTimestamps: widget.showTimestamps,
+                            timestampFormat: widget.timestampFormat,
+                            alternatingRows: widget.alternatingRows,
+                            showBadges: widget.showBadges,
+                            showReplyThreads: widget.showReplyThreads,
+                            showModButtons: widget.showModButtons,
+                            modButtons: widget.modButtons,
+                            deletedMessageMode: widget.deletedMessageMode,
+                            clearedChatMessageMode:
+                                widget.clearedChatMessageMode,
+                            isSearchFocused: isSearchFocused,
+                            selectionEnabled: selectionEnabled,
+                            animateRemoval: motion.enabled && !burst,
+                            onUserTap: widget.onUserTap,
+                            onLinkTap: widget.onLinkTap,
+                            onModAction: widget.onModAction,
+                            onReplyTap: widget.onReplyTap,
+                            onCopyMessage: widget.onCopyMessage,
+                            onSecondaryMessagePointerDown: (m) =>
+                                _rightClickedMessage = m,
+                          );
+                          return KeyedSubtree(
+                            key: ValueKey<int>(absIdx),
+                            child: shouldAnimateIn
+                                ? _MessageEntrance(motion: motion, child: row)
+                                : row,
+                          );
+                        },
+                      );
+                    }
+
+                    final Widget innerList = settingsAnim == null
+                        ? buildListWith(
+                            effFontSize: widget.fontSize,
+                            effEmoteScale: widget.emoteScale,
+                          )
+                        : AnimatedBuilder(
+                            animation: settingsAnim,
+                            builder: (context, _) {
+                              final t = settingsAnim.value;
+                              final effFont =
+                                  _fromFontSize +
+                                  (widget.fontSize - _fromFontSize) * t;
+                              final effEmote =
+                                  _fromEmoteScale +
+                                  (widget.emoteScale - _fromEmoteScale) * t;
+                              final list = buildListWith(
+                                effFontSize: effFont,
+                                effEmoteScale: effEmote,
+                              );
+                              if (!_crossFadeToggle) return list;
+                              return Opacity(
+                                opacity: (0.76 + 0.24 * t).clamp(0.0, 1.0),
+                                child: list,
+                              );
+                            },
+                          );
                     final listView = RepaintBoundary(
                       child: NotificationListener<UserScrollNotification>(
                         onNotification: (notification) {
@@ -725,59 +850,66 @@ class _ChatViewState extends State<ChatView> {
                         _scrolledUp ||
                         (_pauseOnHover && _hovered));
                 if (show) _pillEverShown = true;
-                if (!show && !_pillEverShown) {
+                if (!show && (motion.isOff || !_pillEverShown)) {
                   return const SizedBox.shrink();
+                }
+                final pillContent = Center(
+                  child: FilledButton.tonalIcon(
+                    onPressed: _resumeToBottom,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: scheme.primaryContainer.withValues(
+                        alpha: 0.95,
+                      ),
+                      foregroundColor: scheme.onPrimaryContainer,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      elevation: 3,
+                    ),
+                    icon: Icon(
+                      unread > 0
+                          ? FluentIcons.arrow_down_20_regular
+                          : FluentIcons.pause_circle_20_regular,
+                      size: 20,
+                    ),
+                    label: Text(
+                      unread > 0
+                          ? l10n.newMessagesCount(unread)
+                          : _scrolledUp
+                          ? l10n.scrollToBottom
+                          : l10n.chatPausedOnHover,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                );
+                if (motion.isOff) {
+                  return RepaintBoundary(child: pillContent);
                 }
                 return RepaintBoundary(
                   child: IgnorePointer(
                     ignoring: !show,
                     child: AnimatedSlide(
-                    offset: show ? Offset.zero : const Offset(0, 0.35),
-                    duration: ripple.motionNormal,
-                    curve: ripple.motionCurve,
-                    child: AnimatedScale(
-                      scale: show ? 1.0 : 0.92,
-                      duration: ripple.motionNormal,
-                      curve: ripple.motionCurve,
-                      child: AnimatedOpacity(
-                        opacity: show ? 1.0 : 0.0,
-                        duration: ripple.motionFast,
-                        curve: ripple.motionCurve,
-                        child: Center(
-                          child: FilledButton.tonalIcon(
-                            onPressed: _resumeToBottom,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: scheme.primaryContainer
-                                  .withValues(alpha: 0.95),
-                              foregroundColor: scheme.onPrimaryContainer,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 8,
-                              ),
-                              elevation: 3,
-                            ),
-                            icon: Icon(
-                              unread > 0
-                                  ? FluentIcons.arrow_down_20_regular
-                                  : FluentIcons.pause_circle_20_regular,
-                              size: 20,
-                            ),
-                            label: Text(
-                              unread > 0
-                                  ? l10n.newMessagesCount(unread)
-                                  : _scrolledUp
-                                  ? l10n.scrollToBottom
-                                  : l10n.chatPausedOnHover,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
+                      offset: show || motion.isReduced
+                          ? Offset.zero
+                          : const Offset(0, 0.35),
+                      duration: motion.normal,
+                      curve: motion.curve,
+                      child: AnimatedScale(
+                        scale: show || motion.isReduced ? 1.0 : 0.92,
+                        duration: motion.normal,
+                        curve: motion.curve,
+                        child: AnimatedOpacity(
+                          opacity: show ? 1.0 : 0.0,
+                          duration: motion.fast,
+                          curve: motion.curve,
+                          child: pillContent,
                         ),
                       ),
                     ),
-                  ),
                   ),
                 );
               },
@@ -836,6 +968,7 @@ class _MemoizedChatRow extends StatefulWidget {
     this.clearedChatMessageMode = DeletedMessageMode.strikeThrough,
     this.isSearchFocused = false,
     this.selectionEnabled = true,
+    this.animateRemoval = false,
     this.onUserTap,
     this.onLinkTap,
     this.onModAction,
@@ -861,6 +994,7 @@ class _MemoizedChatRow extends StatefulWidget {
   final DeletedMessageMode clearedChatMessageMode;
   final bool isSearchFocused;
   final bool selectionEnabled;
+  final bool animateRemoval;
   final UserTapCallback? onUserTap;
   final LinkTapCallback? onLinkTap;
   final ModActionCallback? onModAction;
@@ -875,10 +1009,19 @@ class _MemoizedChatRow extends StatefulWidget {
 class _MemoizedChatRowState extends State<_MemoizedChatRow> {
   Widget? _cached;
   ThemeData? _lastTheme;
+  bool _animateRemovalPulse = false;
 
   @override
   void didUpdateWidget(_MemoizedChatRow oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.animateRemoval &&
+        oldWidget.message.id == widget.message.id &&
+        oldWidget.message.effectiveRemovalKind == MessageRemovalKind.none &&
+        widget.message.effectiveRemovalKind != MessageRemovalKind.none) {
+      _animateRemovalPulse = true;
+    } else if (oldWidget.message.id != widget.message.id) {
+      _animateRemovalPulse = false;
+    }
     if (!identical(oldWidget.message, widget.message) ||
         oldWidget.rowIndex != widget.rowIndex ||
         oldWidget.fontSize != widget.fontSize ||
@@ -905,7 +1048,7 @@ class _MemoizedChatRowState extends State<_MemoizedChatRow> {
       _lastTheme = theme;
       _cached = null;
     }
-    return _cached ??= ChatMessageRow(
+    final row = _cached ??= ChatMessageRow(
       message: widget.message,
       rowIndex: widget.rowIndex,
       emoteCache: widget.emoteCache,
@@ -929,14 +1072,25 @@ class _MemoizedChatRowState extends State<_MemoizedChatRow> {
       onCopyMessage: widget.onCopyMessage,
       onSecondaryMessagePointerDown: widget.onSecondaryMessagePointerDown,
     );
+    if (!_animateRemovalPulse) return row;
+    return EchoChatAnimatedEntrance(
+      key: ValueKey<String>(
+        'removal-${widget.message.id}-${widget.message.effectiveRemovalKind.name}',
+      ),
+      slideOffset: null,
+      child: row,
+    );
   }
 }
 
-/// Short, tasteful entrance animation (fade + 6px upward slide) played once for
-/// newly arrived messages when chat traffic is below the burst threshold (~15 msg/s).
+/// Short, tasteful entrance animation (fade + upward slide in Full, fade in
+/// Reduced, instant in Off) played once for newly arrived messages when chat
+/// traffic is below the burst threshold (~15 msg/s). Disposes its controller
+/// immediately on completion so settled messages hold zero tickers.
 class _MessageEntrance extends StatefulWidget {
-  const _MessageEntrance({required this.child});
+  const _MessageEntrance({required this.motion, required this.child});
 
+  final EchoChatMotionData motion;
   final Widget child;
 
   @override
@@ -944,38 +1098,73 @@ class _MessageEntrance extends StatefulWidget {
 }
 
 class _MessageEntranceState extends State<_MessageEntrance>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 160),
-  );
-  late final Animation<double> _opacity = CurvedAnimation(
-    parent: _ctrl,
-    curve: Curves.easeOutCubic,
-  );
-  late final Animation<Offset> _slide = Tween<Offset>(
-    begin: const Offset(0, 0.14),
-    end: Offset.zero,
-  ).animate(_opacity);
+    with TickerProviderStateMixin {
+  AnimationController? _ctrl;
+  late Animation<double> _opacity;
+  Animation<Offset>? _slide;
 
   @override
   void initState() {
     super.initState();
+    final motion = widget.motion;
+    if (motion.isOff) {
+      _opacity = kAlwaysCompleteAnimation;
+      return;
+    }
+    final ctrl = AnimationController(vsync: this, duration: motion.fast);
+    final opacity = CurvedAnimation(parent: ctrl, curve: motion.curve);
+    _opacity = opacity;
+    _slide = motion.isFull
+        ? Tween<Offset>(
+            begin: const Offset(0, 0.14),
+            end: Offset.zero,
+          ).animate(opacity)
+        : null;
+    ctrl.addStatusListener(_onStatus);
+    _ctrl = ctrl;
     // ignore: unawaited_futures
-    _ctrl.forward();
+    ctrl.forward();
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      _disposeController();
+      if (mounted) {
+        setState(() {
+          _opacity = kAlwaysCompleteAnimation;
+          if (_slide != null) {
+            _slide = const AlwaysStoppedAnimation<Offset>(Offset.zero);
+          }
+        });
+      }
+    }
+  }
+
+  void _disposeController() {
+    final c = _ctrl;
+    if (c != null) {
+      c.removeStatusListener(_onStatus);
+      c.dispose();
+      _ctrl = null;
+    }
   }
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _disposeController();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.motion.isOff) return widget.child;
+    final slide = _slide;
+    if (slide == null) {
+      return FadeTransition(opacity: _opacity, child: widget.child);
+    }
     return FadeTransition(
       opacity: _opacity,
-      child: SlideTransition(position: _slide, child: widget.child),
+      child: SlideTransition(position: slide, child: widget.child),
     );
   }
 }

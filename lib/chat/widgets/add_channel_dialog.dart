@@ -1,5 +1,7 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/motion/echochat_motion.dart';
 import '../../l10n/l10n.dart';
 import '../models/chat_message.dart';
 import 'echochat_text_field.dart';
@@ -21,10 +23,24 @@ class AddChannelDialog extends StatefulWidget {
 class _AddChannelDialogState extends State<AddChannelDialog> {
   final TextEditingController _ctrl = TextEditingController();
   ChatPlatform _platform = ChatPlatform.twitch;
+  bool _hasText = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.addListener(_onTextChanged);
+  }
+
+  void _onTextChanged() {
+    final has = _ctrl.text.isNotEmpty;
+    if (has != _hasText) setState(() => _hasText = has);
+  }
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _ctrl
+      ..removeListener(_onTextChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -80,6 +96,20 @@ class _AddChannelDialogState extends State<AddChannelDialog> {
                   fontWeight: FontWeight.w700,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
+              ),
+              suffixIcon: EchoChatAnimatedSwitcher(
+                useFastDuration: true,
+                scaleBegin: 0.7,
+                child: _hasText
+                    ? IconButton(
+                        key: const ValueKey<bool>(true),
+                        onPressed: _ctrl.clear,
+                        icon: const Icon(
+                          FluentIcons.dismiss_16_regular,
+                          size: 16,
+                        ),
+                      )
+                    : const SizedBox.shrink(key: ValueKey<bool>(false)),
               ),
             ),
             const SizedBox(height: 12),

@@ -1,7 +1,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/motion/smooth_scroll.dart';
+import '../../core/motion/echochat_motion.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/moderation.dart';
@@ -30,79 +30,78 @@ class _AutoModQueueBannerState extends State<AutoModQueueBanner> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final ext = context.echoChatTheme;
+    final motion = EchoChatMotion.of(context);
     final l10n = context.l10n;
     final items = widget.heldMessages;
 
-    return AnimatedSize(
-      duration: ext.motionNormal,
-      curve: ext.motionCurve,
-      alignment: Alignment.topCenter,
-      child: items.isEmpty
-          ? const SizedBox.shrink()
-          : Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: scheme.tertiaryContainer.withValues(alpha: 0.34),
-                border: Border(
-                  bottom: BorderSide(
-                    color: scheme.tertiary.withValues(alpha: 0.35),
+    return EchoChatAnimatedReveal(
+      visible: items.isNotEmpty,
+      slideOffset: const Offset(0, -0.12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: scheme.tertiaryContainer.withValues(alpha: 0.34),
+          border: Border(
+            bottom: BorderSide(color: scheme.tertiary.withValues(alpha: 0.35)),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(
+                  FluentIcons.shield_20_regular,
+                  size: 20,
+                  color: scheme.tertiary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: EchoChatAnimatedText(
+                    l10n.autoModQueueHeader(items.length),
+                    slide: false,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurface,
+                    ),
                   ),
                 ),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Icon(
-                        FluentIcons.shield_20_regular,
-                        size: 20,
-                        color: scheme.tertiary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          l10n.autoModQueueHeader(items.length),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.onSurface,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => setState(() => _expanded = !_expanded),
-                        style: EchoChatSizing.rowIconButtonStyle(
-                          size: 28,
-                          radius: 8,
-                        ),
-                        icon: AnimatedRotation(
-                          turns: _expanded ? 0.5 : 0,
-                          duration: ext.motionFast,
-                          curve: ext.motionCurve,
-                          child: const Icon(
-                            FluentIcons.chevron_down_20_regular,
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                    ],
+                IconButton(
+                  onPressed: () => setState(() => _expanded = !_expanded),
+                  style: EchoChatSizing.rowIconButtonStyle(size: 28, radius: 8),
+                  icon: AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0,
+                    duration: motion.fast,
+                    curve: motion.curve,
+                    child: const Icon(
+                      FluentIcons.chevron_down_20_regular,
+                      size: 20,
+                    ),
                   ),
-                  if (_expanded) ...<Widget>[
-                    const SizedBox(height: 6),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 160),
-                      child: SmoothScrollControllerBuilder(
-                        builder: (context, scrollCtrl) => ListView.separated(
-                          controller: scrollCtrl,
-                          shrinkWrap: true,
-                          itemCount: items.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 6),
-                        itemBuilder: (context, index) {
-                          final held = items[index];
-                          return Container(
+                ),
+              ],
+            ),
+            EchoChatAnimatedReveal(
+              visible: _expanded,
+              useFastDuration: true,
+              slideOffset: const Offset(0, -0.05),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 160),
+                  child: SmoothScrollControllerBuilder(
+                    builder: (context, scrollCtrl) => ListView.separated(
+                      controller: scrollCtrl,
+                      shrinkWrap: true,
+                      itemCount: items.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 6),
+                      itemBuilder: (context, index) {
+                        final held = items[index];
+                        return EchoChatAnimatedEntrance(
+                          key: ValueKey<String>('automod-${held.messageId}'),
+                          child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
                               vertical: 7,
@@ -210,15 +209,17 @@ class _AutoModQueueBannerState extends State<AutoModQueueBanner> {
                                 ),
                               ],
                             ),
-                          );
-                        },
-                        ),
-                      ),
+                          ),
+                        );
+                      },
                     ),
-                  ],
-                ],
+                  ),
+                ),
               ),
             ),
+          ],
+        ),
+      ),
     );
   }
 }

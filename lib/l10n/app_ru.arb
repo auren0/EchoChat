@@ -302,5 +302,12 @@
   "authErrTransient": "Twitch временно недоступен. EchoChat сохранит сессию и повторит попытку автоматически.",
   "authReconnectingStatus": "Переподключение сессии…",
   "authCopyDiagnosticLog": "Скопировать лог диагностики",
-  "authDiagnosticLogCopied": "Лог диагностики скопирован"
+  "authDiagnosticLogCopied": "Лог диагностики скопирован",
+  "animationsLabel": "Анимации",
+  "animationsFull": "Полные",
+  "animationsReduced": "Уменьшенные",
+  "animationsOff": "Выкл",
+  "animationsDesc": "Управляет переходами интерфейса и анимациями настроек в чате. Учитывает системную настройку уменьшения движения.",
+  "modCannotBanModOrBroadcaster": "Нельзя забанить или выдать таймаут модератору или стримеру",
+  "modLogFailedBadge": "ОШИБКА"
 }

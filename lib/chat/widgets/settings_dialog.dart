@@ -154,7 +154,7 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       _authMessage = null;
     });
 
-    final account = await showDialog<AuthAccount>(
+    final account = await EchoChatMotion.showAnimatedDialog<AuthAccount>(
       context: context,
       barrierDismissible: false,
       builder: (_) => TwitchDeviceLoginDialog(clientId: effectiveClientId),
@@ -205,7 +205,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
       icon: FluentIcons.color_20_regular,
       selectedIcon: FluentIcons.color_20_filled,
       title: l10n.sectionAppearance,
-      keywords: 'theme dark oled light accent color language font emote size',
+      keywords:
+          'theme dark oled light accent color language font emote size animations motion reduce',
     ),
     _NavPageSpec(
       page: SettingsPage.chat,
@@ -251,7 +252,6 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     final notifier = ref.read(settingsProvider.notifier);
     final sysAccent = ref.watch(systemAccentColorProvider);
     final scheme = Theme.of(context).colorScheme;
-    final ext = context.echoChatTheme;
     final l10n = context.l10n;
 
     final allPages = _navPages(l10n);
@@ -345,6 +345,25 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                                   FluentIcons.search_20_regular,
                                   size: 20,
                                 ),
+                                suffixIcon: EchoChatAnimatedSwitcher(
+                                  useFastDuration: true,
+                                  scaleBegin: 0.7,
+                                  child: _searchQuery.isNotEmpty
+                                      ? IconButton(
+                                          key: const ValueKey<bool>(true),
+                                          onPressed: () {
+                                            _searchCtrl.clear();
+                                            setState(() => _searchQuery = '');
+                                          },
+                                          icon: const Icon(
+                                            FluentIcons.dismiss_16_regular,
+                                            size: 16,
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(
+                                          key: ValueKey<bool>(false),
+                                        ),
+                                ),
                                 onChanged: (v) {
                                   setState(() {
                                     _searchQuery = v;
@@ -371,51 +390,17 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                               ),
                             ),
                             Expanded(
-                              child: ListView.separated(
-                                controller: _navScrollCtrl,
-                                padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
-                                itemCount: visiblePages.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(height: 3),
-                                itemBuilder: (context, idx) {
-                                  final item = visiblePages[idx];
-                                  final selected = item.page == _page;
-                                  return ListTile(
-                                    selected: selected,
-                                    selectedTileColor: scheme.secondaryContainer
-                                        .withValues(alpha: 0.78),
-                                    shape: EchoChatSizing.tileShape(),
-                                    contentPadding: EchoChatSizing.tilePadding,
-                                    leading: Icon(
-                                      selected ? item.selectedIcon : item.icon,
-                                      size: 20,
-                                      color: selected
-                                          ? scheme.onSecondaryContainer
-                                          : scheme.onSurfaceVariant,
-                                    ),
-                                    title: Text(
-                                      item.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: selected
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                        color: selected
-                                            ? scheme.onSecondaryContainer
-                                            : scheme.onSurface,
-                                      ),
-                                    ),
-                                    onTap: () => setState(() {
-                                      _page = item.page;
-                                      if (_page != SettingsPage.hotkeys) {
-                                        _recordingHotkey = null;
-                                        _hotkeyError = null;
-                                      }
-                                    }),
-                                  );
-                                },
+                              child: _SettingsSidebarNav(
+                                pages: visiblePages,
+                                selectedPage: _page,
+                                scrollController: _navScrollCtrl,
+                                onSelect: (p) => setState(() {
+                                  _page = p;
+                                  if (_page != SettingsPage.hotkeys) {
+                                    _recordingHotkey = null;
+                                    _hotkeyError = null;
+                                  }
+                                }),
                               ),
                             ),
                           ],
@@ -424,9 +409,9 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                       ),
                       // Right page content with rounded cards
                       Expanded(
-                        child: AnimatedSwitcher(
-                          duration: ext.motionFast,
-                          switchInCurve: ext.motionCurve,
+                        child: EchoChatAnimatedSwitcher(
+                          slideOffset: const Offset(0, 0.025),
+                          alignment: Alignment.topCenter,
                           child: SmoothScrollControllerBuilder(
                             key: ValueKey<SettingsPage>(_page),
                             builder: (context, scrollCtrl) => ListView(
@@ -986,6 +971,50 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
           max: 1.5,
           divisions: 6,
           onChanged: notifier.setEmoteScale,
+        ),
+        _sectionDivider(scheme),
+
+        _SettingRowLabel(
+          icon: FluentIcons.sparkle_20_regular,
+          label: l10n.animationsLabel,
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            ChoiceChip(
+              avatar: const Icon(FluentIcons.sparkle_20_regular, size: 16),
+              showCheckmark: false,
+              label: Text(l10n.animationsFull),
+              selected: settings.animationLevel == AnimationLevel.full,
+              onSelected: (_) =>
+                  notifier.setAnimationLevel(AnimationLevel.full),
+            ),
+            ChoiceChip(
+              avatar: const Icon(
+                FluentIcons.subtract_circle_20_regular,
+                size: 16,
+              ),
+              showCheckmark: false,
+              label: Text(l10n.animationsReduced),
+              selected: settings.animationLevel == AnimationLevel.reduced,
+              onSelected: (_) =>
+                  notifier.setAnimationLevel(AnimationLevel.reduced),
+            ),
+            ChoiceChip(
+              avatar: const Icon(FluentIcons.prohibited_20_regular, size: 16),
+              showCheckmark: false,
+              label: Text(l10n.animationsOff),
+              selected: settings.animationLevel == AnimationLevel.off,
+              onSelected: (_) => notifier.setAnimationLevel(AnimationLevel.off),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          l10n.animationsDesc,
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
         ),
       ],
     );
@@ -1839,6 +1868,121 @@ class _NavPageSpec {
   final String keywords;
 }
 
+class _SettingsSidebarNav extends StatelessWidget {
+  const _SettingsSidebarNav({
+    required this.pages,
+    required this.selectedPage,
+    required this.scrollController,
+    required this.onSelect,
+  });
+
+  final List<_NavPageSpec> pages;
+  final SettingsPage selectedPage;
+  final ScrollController scrollController;
+  final ValueChanged<SettingsPage> onSelect;
+
+  static const double _itemHeight = 44.0;
+  static const double _itemGap = 3.0;
+  static const double _itemStride = _itemHeight + _itemGap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final motion = EchoChatMotion.of(context);
+    final selectedIdx = pages.indexWhere((p) => p.page == selectedPage);
+
+    return EchoChatAnimatedSwitcher(
+      useFastDuration: true,
+      alignment: Alignment.topCenter,
+      child: pages.isEmpty
+          ? Center(
+              key: const ValueKey<String>('settings-nav-empty'),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Icon(
+                  FluentIcons.search_20_regular,
+                  size: 24,
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+                ),
+              ),
+            )
+          : SingleChildScrollView(
+              key: ValueKey<String>(
+                'settings-nav-${pages.map((p) => p.page.name).join(",")}',
+              ),
+              controller: scrollController,
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
+              child: Stack(
+                children: <Widget>[
+                  if (selectedIdx >= 0)
+                    AnimatedPositioned(
+                      duration: motion.normal,
+                      curve: motion.curve,
+                      left: 0,
+                      right: 0,
+                      top: selectedIdx * _itemStride,
+                      height: _itemHeight,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: scheme.secondaryContainer.withValues(
+                            alpha: 0.78,
+                          ),
+                          borderRadius: BorderRadius.circular(
+                            EchoChatSizing.tileRadius,
+                          ),
+                        ),
+                      ),
+                    ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      for (var idx = 0; idx < pages.length; idx++) ...<Widget>[
+                        SizedBox(
+                          height: _itemHeight,
+                          child: ListTile(
+                            dense: true,
+                            selected: pages[idx].page == selectedPage,
+                            selectedTileColor: Colors.transparent,
+                            shape: EchoChatSizing.tileShape(),
+                            contentPadding: EchoChatSizing.tilePadding,
+                            leading: Icon(
+                              pages[idx].page == selectedPage
+                                  ? pages[idx].selectedIcon
+                                  : pages[idx].icon,
+                              size: 20,
+                              color: pages[idx].page == selectedPage
+                                  ? scheme.onSecondaryContainer
+                                  : scheme.onSurfaceVariant,
+                            ),
+                            title: Text(
+                              pages[idx].title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: pages[idx].page == selectedPage
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: pages[idx].page == selectedPage
+                                    ? scheme.onSecondaryContainer
+                                    : scheme.onSurface,
+                              ),
+                            ),
+                            onTap: () => onSelect(pages[idx].page),
+                          ),
+                        ),
+                        if (idx < pages.length - 1)
+                          const SizedBox(height: _itemGap),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
 class _SettingsSectionCard extends StatelessWidget {
   const _SettingsSectionCard({
     required this.icon,
@@ -1968,8 +2112,9 @@ class _SliderRow extends StatelessWidget {
             color: scheme.secondaryContainer.withValues(alpha: 0.7),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Text(
+          child: EchoChatAnimatedText(
             valueBadge,
+            slide: false,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -2071,12 +2216,12 @@ class _AccentSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final ext = context.echoChatTheme;
+    final motion = EchoChatMotion.of(context);
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: ext.motionFast,
-        curve: ext.motionCurve,
+        duration: motion.fast,
+        curve: motion.curve,
         width: 26,
         height: 26,
         decoration: BoxDecoration(
@@ -2087,13 +2232,18 @@ class _AccentSwatch extends StatelessWidget {
             width: 2.2,
           ),
         ),
-        child: selected
-            ? const Icon(
-                FluentIcons.checkmark_20_filled,
-                size: 16,
-                color: Colors.white,
-              )
-            : null,
+        child: EchoChatAnimatedSwitcher(
+          useFastDuration: true,
+          scaleBegin: 0.5,
+          child: selected
+              ? const Icon(
+                  FluentIcons.checkmark_20_filled,
+                  key: ValueKey<bool>(true),
+                  size: 16,
+                  color: Colors.white,
+                )
+              : const SizedBox.shrink(key: ValueKey<bool>(false)),
+        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/storage/app_storage.dart';
+import '../../l10n/l10n.dart';
 import '../models/chat_message.dart';
 import '../models/chatter_list.dart';
 
@@ -620,6 +621,24 @@ class TwitchHelixService {
     } catch (e) {
       return (ok: false, message: 'Delete failed: $e');
     }
+  }
+
+  /// Returns true when Twitch Helix rejects a ban/timeout because the target
+  /// is a channel moderator or the broadcaster.
+  static bool isCannotBanModOrBroadcasterError(String rawMessage) {
+    final lower = rawMessage.toLowerCase();
+    return lower.contains('may not be banned') ||
+        lower.contains('may not be timed out') ||
+        lower.contains('cannot be banned');
+  }
+
+  /// Maps raw Twitch Helix moderation error text to a friendly localized
+  /// message when a known error pattern matches.
+  static String friendlyModError(String rawMessage, AppLocalizations l10n) {
+    if (isCannotBanModOrBroadcasterError(rawMessage)) {
+      return l10n.modCannotBanModOrBroadcaster;
+    }
+    return rawMessage;
   }
 
   /// Bans or times out a user via Helix Moderation API.

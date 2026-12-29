@@ -35,36 +35,81 @@ class ChatterListDrawer extends StatefulWidget {
 }
 
 class _ChatterListDrawerState extends State<ChatterListDrawer>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _curved;
+    with TickerProviderStateMixin {
+  AnimationController? _ctrl;
+  Animation<double>? _curved;
+  bool _initialized = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
+  void _ensureController(EchoChatMotionData motion, {required double value}) {
+    final existing = _ctrl;
+    if (existing != null) {
+      existing
+        ..duration = motion.normal
+        ..reverseDuration = motion.fast;
+      return;
+    }
+    final ctrl = AnimationController(
       vsync: this,
-      duration: EchoChatMotion.normal,
-      reverseDuration: EchoChatMotion.fast,
-      value: (widget.open && !widget.animateOnMount) ? 1.0 : 0.0,
+      duration: motion.normal,
+      reverseDuration: motion.fast,
+      value: value,
     );
     _curved = CurvedAnimation(
-      parent: _ctrl,
-      curve: EchoChatMotion.curve,
-      reverseCurve: Curves.easeInCubic,
+      parent: ctrl,
+      curve: motion.curve,
+      reverseCurve: motion.reverseCurve,
     );
-    _ctrl.addStatusListener(_onStatus);
-    if (widget.open && widget.animateOnMount) {
-      // ignore: unawaited_futures
-      _ctrl.forward();
+    ctrl.addStatusListener(_onStatus);
+    _ctrl = ctrl;
+  }
+
+  void _disposeController() {
+    final c = _ctrl;
+    if (c != null) {
+      c.removeStatusListener(_onStatus);
+      c.dispose();
+      _ctrl = null;
+      _curved = null;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final motion = EchoChatMotion.of(context);
+    if (!_initialized) {
+      _initialized = true;
+      if (motion.isOff) {
+        if (!widget.open) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && !widget.open) widget.onDismissed();
+          });
+        }
+        return;
+      }
+      if (widget.open && widget.animateOnMount) {
+        _ensureController(motion, value: 0.0);
+        // ignore: unawaited_futures
+        _ctrl!.forward();
+      }
+      return;
+    }
+    if (motion.isOff) {
+      _disposeController();
+    } else if (_ctrl != null) {
+      _ctrl!
+        ..duration = motion.normal
+        ..reverseDuration = motion.fast;
     }
   }
 
   void _onStatus(AnimationStatus status) {
     if (status == AnimationStatus.dismissed && !widget.open) {
+      _disposeController();
       widget.onDismissed();
     } else if (status == AnimationStatus.completed && mounted) {
-      // Rebuild once on settle to drop ClipRect/FadeTransition overhead.
+      // Dispose controller on settle so idle open drawer holds zero tickers.
+      _disposeController();
       setState(() {});
     }
   }
@@ -73,12 +118,25 @@ class _ChatterListDrawerState extends State<ChatterListDrawer>
   void didUpdateWidget(ChatterListDrawer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.open != oldWidget.open) {
+      final motion = EchoChatMotion.readOf(context);
+      if (motion.isOff) {
+        _disposeController();
+        if (!widget.open) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && !widget.open) widget.onDismissed();
+          });
+        }
+        setState(() {});
+        return;
+      }
       if (widget.open) {
+        _ensureController(motion, value: 0.0);
         // ignore: unawaited_futures
-        _ctrl.forward();
+        _ctrl!.forward();
       } else {
+        _ensureController(motion, value: 1.0);
         // ignore: unawaited_futures
-        _ctrl.reverse();
+        _ctrl!.reverse();
       }
       setState(() {});
     }
@@ -86,17 +144,15 @@ class _ChatterListDrawerState extends State<ChatterListDrawer>
 
   @override
   void dispose() {
-    _ctrl
-      ..removeStatusListener(_onStatus)
-      ..dispose();
+    _disposeController();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // Settled open fast path: zero ClipRect, zero Opacity/saveLayer, zero
-    // AnimatedBuilder overhead; isolated in its own GPU layer via RepaintBoundary.
-    if (widget.open && !_ctrl.isAnimating && _ctrl.value == 1.0) {
+    final curved = _curved;
+    if (curved == null) {
+      if (!widget.open) return const SizedBox.shrink();
       return RepaintBoundary(
         child: SizedBox(width: widget.width, child: widget.child),
       );
@@ -104,18 +160,15 @@ class _ChatterListDrawerState extends State<ChatterListDrawer>
 
     return RepaintBoundary(
       child: AnimatedBuilder(
-        animation: _curved,
+        animation: curved,
         child: SizedBox(width: widget.width, child: widget.child),
         builder: (context, child) {
-          final v = _curved.value;
+          final v = curved.value;
           return ClipRect(
             child: Align(
               alignment: Alignment.topLeft,
               widthFactor: v.clamp(0.0, 1.0),
-              child: Opacity(
-                opacity: v.clamp(0.0, 1.0),
-                child: child,
-              ),
+              child: Opacity(opacity: v.clamp(0.0, 1.0), child: child),
             ),
           );
         },
@@ -260,7 +313,7 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
     final l10n = context.l10n;
     final overlay =
         Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final selected = await showMenu<String>(
+    final selected = await EchoChatMotion.showAnimatedMenu<String>(
       context: context,
       position: RelativeRect.fromRect(
         Rect.fromLTWH(globalPosition.dx, globalPosition.dy, 1, 1),
@@ -351,21 +404,12 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
                     size: EchoChatSizing.compactHeight,
                     radius: EchoChatSizing.compactRadius,
                   ),
-                  icon: _loading
-                      ? RepaintBoundary(
-                          child: SizedBox(
-                            width: 15,
-                            height: 15,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: scheme.primary,
-                            ),
-                          ),
-                        )
-                      : const Icon(
-                          FluentIcons.arrow_clockwise_20_regular,
-                          size: 18,
-                        ),
+                  icon: EchoChatSpinningIcon(
+                    icon: FluentIcons.arrow_clockwise_20_regular,
+                    spinning: _loading,
+                    size: 18,
+                    color: _loading ? scheme.primary : null,
+                  ),
                 ),
                 const SizedBox(width: 4),
                 IconButton(
@@ -392,75 +436,94 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
                 size: 18,
                 color: scheme.onSurfaceVariant,
               ),
-              suffixIcon: _query.isNotEmpty
-                  ? IconButton(
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        setState(() => _query = '');
-                      },
-                      icon: const Icon(
-                        FluentIcons.dismiss_16_regular,
-                        size: 16,
-                      ),
-                    )
-                  : null,
+              suffixIcon: EchoChatAnimatedSwitcher(
+                useFastDuration: true,
+                scaleBegin: 0.7,
+                child: _query.isNotEmpty
+                    ? IconButton(
+                        key: const ValueKey<bool>(true),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _query = '');
+                        },
+                        icon: const Icon(
+                          FluentIcons.dismiss_16_regular,
+                          size: 16,
+                        ),
+                      )
+                    : const SizedBox.shrink(key: ValueKey<bool>(false)),
+              ),
               onChanged: (v) => setState(() => _query = v),
             ),
           ),
 
           // Meta row: source count + last updated
-          if (snap != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: Row(
-                children: <Widget>[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.secondaryContainer.withValues(alpha: 0.7),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      snap.truncated && snap.totalReported != null
-                          ? '${entries.length} / ${snap.totalReported}'
-                          : '${entries.length}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: scheme.onSecondaryContainer,
-                        fontFeatures: const <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
-                      ),
+          EchoChatAnimatedReveal(
+            visible: snap != null,
+            useFastDuration: true,
+            child: snap == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: Row(
+                      children: <Widget>[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.secondaryContainer.withValues(
+                              alpha: 0.7,
+                            ),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: EchoChatAnimatedText(
+                            snap.truncated && snap.totalReported != null
+                                ? '${entries.length} / ${snap.totalReported}'
+                                : '${entries.length}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSecondaryContainer,
+                              fontFeatures: const <FontFeature>[
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: EchoChatAnimatedText(
+                            l10n.chattersUpdatedAt(_formatTime(snap.updatedAt)),
+                            slide: false,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.chattersUpdatedAt(_formatTime(snap.updatedAt)),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          ),
 
           // Fallback / scope / error notice
-          if (snap != null && snap.source == ChatterListSource.recentFallback)
-            _FallbackNoticeBanner(
-              reason: snap.fallbackReason ?? ChatterFallbackReason.notModerator,
-              errorMessage: snap.errorMessage,
-              onOpenAccountSettings: widget.onOpenAccountSettings,
-              onRetry: _refresh,
-            ),
+          EchoChatAnimatedReveal(
+            visible:
+                snap != null && snap.source == ChatterListSource.recentFallback,
+            useFastDuration: true,
+            child: snap == null
+                ? const SizedBox.shrink()
+                : _FallbackNoticeBanner(
+                    reason:
+                        snap.fallbackReason ??
+                        ChatterFallbackReason.notModerator,
+                    errorMessage: snap.errorMessage,
+                    onOpenAccountSettings: widget.onOpenAccountSettings,
+                    onRetry: _refresh,
+                  ),
+          ),
 
           Divider(
             height: 1,
@@ -469,7 +532,11 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
 
           // Virtualized chatter list / loading / empty state
           Expanded(
-            child: _buildBody(context, snap, items),
+            child: EchoChatAnimatedSwitcher(
+              useFastDuration: true,
+              alignment: Alignment.topCenter,
+              child: _buildBody(context, snap, items),
+            ),
           ),
         ],
       ),
@@ -486,24 +553,33 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
     final l10n = context.l10n;
 
     if (_loading && snap == null) {
-      return Center(
+      return Padding(
+        key: const ValueKey<String>('chatters-loading'),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            RepaintBoundary(
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.4,
-                  color: scheme.primary,
+            const EchoChatShimmerBox(width: 90, height: 12, borderRadius: 6),
+            const SizedBox(height: 10),
+            for (final w in const <double>[160, 120, 180, 140, 150, 110])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  children: <Widget>[
+                    const EchoChatShimmerBox(
+                      width: 16,
+                      height: 16,
+                      borderRadius: 6,
+                    ),
+                    const SizedBox(width: 10),
+                    EchoChatShimmerBox(width: w, height: 14, borderRadius: 7),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 4),
             Text(
               l10n.chattersLoading,
-              style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+              style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -513,6 +589,7 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
     if (items.isEmpty) {
       final hasQuery = _query.trim().isNotEmpty;
       return Center(
+        key: ValueKey<String>(hasQuery ? 'chatters-nomatch' : 'chatters-empty'),
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -541,6 +618,7 @@ class _ChatterListPanelState extends ConsumerState<ChatterListPanel> {
     }
 
     return SmoothWheelScrollWrapper(
+      key: ValueKey<String>('chatters-list-${_query.trim().toLowerCase()}'),
       controller: _scrollCtrl,
       child: ListView.builder(
         controller: _scrollCtrl,

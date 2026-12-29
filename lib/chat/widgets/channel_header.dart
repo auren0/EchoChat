@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/hotkeys/echochat_hotkeys.dart';
+import '../../core/motion/echochat_motion.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
@@ -77,6 +78,7 @@ class _ChannelHeaderState extends State<ChannelHeader> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final ripple = context.echoChatTheme;
+    final motion = EchoChatMotion.of(context);
     final l10n = context.l10n;
     final info = widget.info;
     final displayName = info?.displayName.isNotEmpty == true
@@ -104,8 +106,8 @@ class _ChannelHeaderState extends State<ChannelHeader> {
         children: <Widget>[
           // Channel avatar with live ring
           AnimatedContainer(
-            duration: ripple.motionNormal,
-            curve: ripple.motionCurve,
+            duration: motion.normal,
+            curve: motion.curve,
             padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
@@ -154,12 +156,11 @@ class _ChannelHeaderState extends State<ChannelHeader> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    AnimatedSwitcher(
-                      duration: ripple.motionFast,
-                      switchInCurve: ripple.motionCurve,
+                    EchoChatAnimatedSwitcher(
+                      useFastDuration: true,
                       child: isLive
                           ? _LivePill(
-                              key: ValueKey<String>('live:$uptimeText'),
+                              key: const ValueKey<String>('live'),
                               label: l10n.liveBadge,
                               uptime: uptimeText,
                             )
@@ -170,13 +171,7 @@ class _ChannelHeaderState extends State<ChannelHeader> {
                     ),
                     if (isLive && info != null) ...<Widget>[
                       const SizedBox(width: 8),
-                      AnimatedSwitcher(
-                        duration: ripple.motionFast,
-                        child: _ViewerCountBadge(
-                          key: ValueKey<int>(info.viewerCount),
-                          count: info.viewerCount,
-                        ),
-                      ),
+                      _ViewerCountBadge(count: info.viewerCount),
                     ],
                     if (info != null && info.categoryName.isNotEmpty) ...<Widget>[
                       const SizedBox(width: 8),
@@ -192,10 +187,9 @@ class _ChannelHeaderState extends State<ChannelHeader> {
                             ),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: Text(
+                          child: EchoChatAnimatedText(
                             info.categoryName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            slide: false,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
@@ -212,26 +206,12 @@ class _ChannelHeaderState extends State<ChannelHeader> {
                   Tooltip(
                     message: info.title,
                     waitDuration: const Duration(milliseconds: 500),
-                    child: AnimatedSwitcher(
-                      duration: ripple.motionNormal,
-                      layoutBuilder: (currentChild, previousChildren) {
-                        return Stack(
-                          alignment: Alignment.centerLeft,
-                          children: <Widget>[
-                            ...previousChildren,
-                            ?currentChild,
-                          ],
-                        );
-                      },
-                      child: Text(
-                        info.title,
-                        key: ValueKey<String>(info.title),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: scheme.onSurfaceVariant,
-                        ),
+                    child: EchoChatAnimatedText(
+                      info.title,
+                      slide: false,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -332,8 +312,9 @@ class _LivePill extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 5),
-          Text(
+          EchoChatAnimatedText(
             uptime != null ? '$label · $uptime' : label,
+            slide: false,
             style: const TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
@@ -374,7 +355,7 @@ class _OfflinePill extends StatelessWidget {
 }
 
 class _ViewerCountBadge extends StatelessWidget {
-  const _ViewerCountBadge({super.key, required this.count});
+  const _ViewerCountBadge({required this.count});
 
   final int count;
 
@@ -390,7 +371,7 @@ class _ViewerCountBadge extends StatelessWidget {
           color: const Color(0xFFFF453A).withValues(alpha: 0.9),
         ),
         const SizedBox(width: 3),
-        Text(
+        EchoChatAnimatedText(
           _formatCount(count),
           style: TextStyle(
             fontSize: 11.5,

@@ -218,6 +218,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
     ref
         .read(smoothScrollModeProvider.notifier)
         .setMode(loaded.smoothScrollMode);
+    ref
+        .read(animationLevelProvider.notifier)
+        .setLevel(loaded.animationLevel);
 
     final activeAccount = await ref
         .read(authControllerProvider.notifier)
@@ -316,6 +319,11 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setSmoothScrollMode(SmoothScrollMode mode) {
     ref.read(smoothScrollModeProvider.notifier).setMode(mode);
     _update(state.copyWith(smoothScrollMode: mode));
+  }
+
+  void setAnimationLevel(AnimationLevel level) {
+    ref.read(animationLevelProvider.notifier).setLevel(level);
+    _update(state.copyWith(animationLevel: level));
   }
 
   void setPauseOnHover(bool v) => _update(state.copyWith(pauseOnHover: v));

@@ -12,6 +12,7 @@ import '../models/chat_message.dart';
 import '../models/chatter_list.dart';
 import '../models/emote.dart';
 import '../models/moderation.dart';
+import '../services/twitch_helix_service.dart';
 import '../spike/spike_benchmark_screen.dart';
 import '../state/echochat_providers.dart';
 import '../widgets/add_channel_dialog.dart';
@@ -289,6 +290,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       }
     }
 
+    final friendlyDetail = res.ok
+        ? res.message
+        : TwitchHelixService.friendlyModError(res.message, l10n);
+
     final logEntry = ModLogEntry(
       id: 'mod_${DateTime.now().microsecondsSinceEpoch}',
       timestamp: DateTime.now(),
@@ -299,19 +304,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       targetUserId: message.userId,
       durationSeconds: action.durationSeconds,
       ok: res.ok,
-      detail: res.message,
+      detail: friendlyDetail,
     );
     ref.read(chatSessionProvider.notifier).recordModLog(logEntry);
 
     if (res.ok && logEntry.canUndo) {
       _showToast(
-        res.message,
+        friendlyDetail,
         actionLabel: l10n.undoAction,
         onAction: () =>
             ref.read(chatSessionProvider.notifier).undoModLogEntry(logEntry),
       );
     } else {
-      _showToast(res.message);
+      _showToast(friendlyDetail, isError: !res.ok);
     }
   }
 
@@ -326,20 +331,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     String msg, {
     String? actionLabel,
     VoidCallback? onAction,
+    bool isError = false,
   }) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(msg),
-          behavior: SnackBarBehavior.floating,
-          duration: Duration(seconds: actionLabel != null ? 4 : 2),
-          action: actionLabel != null && onAction != null
-              ? SnackBarAction(label: actionLabel, onPressed: onAction)
-              : null,
-        ),
-      );
+    EchoChatMotion.showToast(
+      context,
+      msg,
+      actionLabel: actionLabel,
+      onAction: onAction,
+      isError: isError,
+    );
   }
 
   void _insertEmote(ChatEmote emote) {
@@ -464,15 +465,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 onOpenBenchmark: kReleaseMode ? null : _openBenchmark,
               ),
               Expanded(
-                child: activeTab == null
-                    ? _EmptyWelcome(
-                        hotkeys: hotkeys,
-                        onAddChannel: _openAddChannel,
-                        onOpenSettings: _openSettings,
-                        onOpenBenchmark: kReleaseMode ? null : _openBenchmark,
-                      )
-                    : Stack(
-                        children: <Widget>[
+                child: EchoChatAnimatedSwitcher(
+                  useFastDuration: true,
+                  child: activeTab == null
+                      ? _EmptyWelcome(
+                          key: const ValueKey<String>('empty-welcome'),
+                          hotkeys: hotkeys,
+                          onAddChannel: _openAddChannel,
+                          onOpenSettings: _openSettings,
+                          onOpenBenchmark: kReleaseMode ? null : _openBenchmark,
+                        )
+                      : Stack(
+                          key: const ValueKey<String>('active-workspace'),
+                          children: <Widget>[
                           Column(
                             children: <Widget>[
                               ChannelHeader(
@@ -549,10 +554,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   children: <Widget>[
                                     Expanded(
                                       child: RepaintBoundary(
-                                        child: AnimatedSwitcher(
-                                          duration: EchoChatMotion.fast,
-                                          switchInCurve: EchoChatMotion.curve,
-                                          switchOutCurve: Curves.easeIn,
+                                        child: EchoChatAnimatedSwitcher(
+                                          useFastDuration: true,
                                           child: ChatView(
                                             key: ValueKey<String>(activeTab.id),
                                             buffer: activeTab.buffer,
@@ -687,24 +690,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           Positioned(
                             right: 12,
                             bottom: 72,
-                            child: AnimatedSwitcher(
-                              duration: EchoChatMotion.normal,
-                              reverseDuration: EchoChatMotion.fast,
-                              switchInCurve: EchoChatMotion.curve,
-                              switchOutCurve: Curves.easeInCubic,
-                              transitionBuilder: (child, animation) {
-                                return FadeTransition(
-                                  opacity: animation,
-                                  child: ScaleTransition(
-                                    alignment: Alignment.bottomRight,
-                                    scale: Tween<double>(
-                                      begin: 0.93,
-                                      end: 1.0,
-                                    ).animate(animation),
-                                    child: child,
-                                  ),
-                                );
-                              },
+                            child: EchoChatAnimatedSwitcher(
+                              alignment: Alignment.bottomRight,
+                              scaleBegin: 0.93,
                               child: _showEmotePicker
                                   ? ListenableBuilder(
                                       key: const ValueKey<String>(
@@ -764,6 +752,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                         ],
                       ),
+                ),
               ),
             ],
           ),
@@ -775,6 +764,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
 class _EmptyWelcome extends StatelessWidget {
   const _EmptyWelcome({
+    super.key,
     this.hotkeys = const HotkeyBindings(),
     required this.onAddChannel,
     required this.onOpenSettings,

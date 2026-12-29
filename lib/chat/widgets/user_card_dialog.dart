@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/emote_engine/animated_emote_widget.dart';
-import '../../core/motion/smooth_scroll.dart';
+import '../../core/motion/echochat_motion.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
@@ -174,6 +174,10 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
       }
     }
 
+    final friendlyDetail = !res.ok && mounted
+        ? TwitchHelixService.friendlyModError(res.message, context.l10n)
+        : res.message;
+
     ref
         .read(chatSessionProvider.notifier)
         .recordModLog(
@@ -188,7 +192,7 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
             durationSeconds: durationSeconds,
             reason: _reasonCtrl.text.trim(),
             ok: res.ok,
-            detail: res.message,
+            detail: friendlyDetail,
           ),
         );
 
@@ -196,7 +200,7 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
     setState(() {
       _busyMod = false;
       _modError = !res.ok;
-      _modStatus = res.message;
+      _modStatus = friendlyDetail;
     });
   }
 
@@ -337,13 +341,30 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                 ],
               ),
             ),
-            if (_loadingProfile) const LinearProgressIndicator(minHeight: 2),
-            if (_profile?.description != null &&
-                _profile!.description!.trim().isNotEmpty)
-              Padding(
+            EchoChatAnimatedReveal(
+              visible: _loadingProfile,
+              useFastDuration: true,
+              slideOffset: null,
+              child: const Padding(
+                padding: EdgeInsets.fromLTRB(18, 0, 18, 10),
+                child: Row(
+                  children: <Widget>[
+                    EchoChatShimmerBox(width: 90, height: 14, borderRadius: 6),
+                    SizedBox(width: 8),
+                    EchoChatShimmerBox(width: 120, height: 14, borderRadius: 6),
+                  ],
+                ),
+              ),
+            ),
+            EchoChatAnimatedReveal(
+              visible:
+                  _profile?.description != null &&
+                  _profile!.description!.trim().isNotEmpty,
+              useFastDuration: true,
+              child: Padding(
                 padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
                 child: Text(
-                  _profile!.description!,
+                  _profile?.description ?? '',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -352,6 +373,7 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                   ),
                 ),
               ),
+            ),
             const Divider(height: 1),
 
             // Moderation panel (Twitch channels)
@@ -495,17 +517,21 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                       controller: _reasonCtrl,
                       hintText: l10n.optionalModReason,
                     ),
-                    if (_modStatus != null) ...<Widget>[
-                      const SizedBox(height: 6),
-                      Text(
-                        _modStatus!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: _modError ? scheme.error : scheme.primary,
+                    EchoChatAnimatedReveal(
+                      visible: _modStatus != null,
+                      useFastDuration: true,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          _modStatus ?? '',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _modError ? scheme.error : scheme.primary,
+                          ),
                         ),
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),

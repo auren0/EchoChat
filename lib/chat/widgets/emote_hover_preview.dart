@@ -9,6 +9,7 @@ import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../core/emote_engine/decoded_emote.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
+import '../../core/motion/echochat_motion.dart';
 import '../../core/storage/app_storage.dart';
 import '../../l10n/l10n.dart';
 import '../models/badge.dart';
@@ -415,69 +416,98 @@ class _AnimatedPreviewCard extends StatefulWidget {
 }
 
 class _AnimatedPreviewCardState extends State<_AnimatedPreviewCard>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 130),
-    reverseDuration: const Duration(milliseconds: 100),
-  );
-  late final Animation<double> _opacity = CurvedAnimation(
-    parent: _ctrl,
-    curve: Curves.easeOutCubic,
-    reverseCurve: Curves.easeIn,
-  );
-  late final Animation<double> _scale = Tween<double>(
-    begin: 0.92,
-    end: 1.0,
-  ).animate(_opacity);
+    with TickerProviderStateMixin {
+  AnimationController? _ctrl;
+  Animation<double>? _opacity;
+  Animation<double>? _scale;
+  bool _initialized = false;
+
+  void _ensureController(EchoChatMotionData motion) {
+    if (_ctrl != null) return;
+    final ctrl = AnimationController(
+      vsync: this,
+      duration: motion.fast,
+      reverseDuration: motion.fast,
+    );
+    final opacity = CurvedAnimation(
+      parent: ctrl,
+      curve: motion.curve,
+      reverseCurve: motion.reverseCurve,
+    );
+    _ctrl = ctrl;
+    _opacity = opacity;
+    _scale = motion.isFull
+        ? Tween<double>(begin: 0.92, end: 1.0).animate(opacity)
+        : null;
+  }
 
   @override
-  void initState() {
-    super.initState();
-    if (widget.visible) {
-      // ignore: unawaited_futures
-      _ctrl.forward();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final motion = EchoChatMotion.of(context);
+    if (!_initialized) {
+      _initialized = true;
+      if (motion.enabled) {
+        _ensureController(motion);
+        if (widget.visible) {
+          // ignore: unawaited_futures
+          _ctrl!.forward();
+        }
+      }
+    } else if (motion.isOff) {
+      _ctrl?.dispose();
+      _ctrl = null;
+      _opacity = null;
+      _scale = null;
     }
   }
 
   @override
   void didUpdateWidget(_AnimatedPreviewCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final ctrl = _ctrl;
+    if (ctrl == null) return;
     if (widget.visible && !oldWidget.visible) {
       // ignore: unawaited_futures
-      _ctrl.forward();
+      ctrl.forward();
     } else if (!widget.visible && oldWidget.visible) {
       // ignore: unawaited_futures
-      _ctrl.reverse();
+      ctrl.reverse();
     }
   }
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _ctrl?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _opacity,
-      child: ScaleTransition(
-        scale: _scale,
-        child: switch (widget.target) {
-          EmoteHoverItem(:final emote) => _EmotePreviewCard(
-            emote: emote,
-            size: widget.size,
-            emoteCache: widget.emoteCache,
-            emoteClock: widget.emoteClock,
-          ),
-          BadgeHoverItem(:final badge) => _BadgeTooltipCard(
-            badge: badge,
-            emoteCache: widget.emoteCache,
-            emoteClock: widget.emoteClock,
-          ),
-        },
+    final card = switch (widget.target) {
+      EmoteHoverItem(:final emote) => _EmotePreviewCard(
+        emote: emote,
+        size: widget.size,
+        emoteCache: widget.emoteCache,
+        emoteClock: widget.emoteClock,
       ),
+      BadgeHoverItem(:final badge) => _BadgeTooltipCard(
+        badge: badge,
+        emoteCache: widget.emoteCache,
+        emoteClock: widget.emoteClock,
+      ),
+    };
+    final opacity = _opacity;
+    if (opacity == null) {
+      return widget.visible ? card : const SizedBox.shrink();
+    }
+    final scale = _scale;
+    if (scale == null) {
+      return FadeTransition(opacity: opacity, child: card);
+    }
+    return FadeTransition(
+      opacity: opacity,
+      child: ScaleTransition(scale: scale, child: card),
     );
   }
 }

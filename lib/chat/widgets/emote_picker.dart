@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/emote_engine/animated_emote_widget.dart';
 import '../../core/emote_engine/emote_cache.dart';
 import '../../core/emote_engine/shared_emote_clock.dart';
-import '../../core/motion/smooth_scroll.dart';
+import '../../core/motion/echochat_motion.dart';
 import '../../core/storage/app_storage.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
@@ -214,6 +214,7 @@ class _EmotePickerState extends State<EmotePicker> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final motion = EchoChatMotion.of(context);
     final l10n = context.l10n;
     final items = _filteredEmotes();
 
@@ -243,6 +244,23 @@ class _EmotePickerState extends State<EmotePicker> {
                         FluentIcons.search_20_regular,
                         size: 20,
                         color: scheme.onSurfaceVariant,
+                      ),
+                      suffixIcon: EchoChatAnimatedSwitcher(
+                        useFastDuration: true,
+                        scaleBegin: 0.7,
+                        child: _query.isNotEmpty
+                            ? IconButton(
+                                key: const ValueKey<bool>(true),
+                                onPressed: () {
+                                  _searchCtrl.clear();
+                                  setState(() => _query = '');
+                                },
+                                icon: const Icon(
+                                  FluentIcons.dismiss_16_regular,
+                                  size: 16,
+                                ),
+                              )
+                            : const SizedBox.shrink(key: ValueKey<bool>(false)),
                       ),
                       onChanged: (v) => setState(() => _query = v.trim()),
                     ),
@@ -308,8 +326,8 @@ class _EmotePickerState extends State<EmotePicker> {
                         bottom: 0,
                         child: AnimatedOpacity(
                           opacity: _canScrollLeft ? 1.0 : 0.0,
-                          duration: const Duration(milliseconds: 140),
-                          curve: Curves.easeOutCubic,
+                          duration: motion.fast,
+                          curve: motion.curve,
                           child: SizedBox(
                             width: 34,
                             child: Stack(
@@ -360,8 +378,8 @@ class _EmotePickerState extends State<EmotePicker> {
                         bottom: 0,
                         child: AnimatedOpacity(
                           opacity: _canScrollRight ? 1.0 : 0.0,
-                          duration: const Duration(milliseconds: 140),
-                          curve: Curves.easeOutCubic,
+                          duration: motion.fast,
+                          curve: motion.curve,
                           child: SizedBox(
                             width: 34,
                             child: Stack(
@@ -415,20 +433,24 @@ class _EmotePickerState extends State<EmotePicker> {
             const SizedBox(height: 6),
             // Grid
             Expanded(
-              child: items.isEmpty
-                  ? Center(
-                      child: Text(
-                        _tab == _PickerTab.favorites && _query.isEmpty
-                            ? l10n.noFavEmotes
-                            : l10n.noMatchingEmotes,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: scheme.onSurfaceVariant,
+              child: EchoChatAnimatedSwitcher(
+                useFastDuration: true,
+                child: items.isEmpty
+                    ? Center(
+                        key: ValueKey<String>('empty-${_tab.name}-$_query'),
+                        child: Text(
+                          _tab == _PickerTab.favorites && _query.isEmpty
+                              ? l10n.noFavEmotes
+                              : l10n.noMatchingEmotes,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                    )
-                  : MouseRegion(
-                      onExit: (_) => _hoverPreview.hide(),
+                      )
+                    : MouseRegion(
+                        key: ValueKey<String>('grid-${_tab.name}'),
+                        onExit: (_) => _hoverPreview.hide(),
                       child: Listener(
                         key: _gridHitTestKey,
                         behavior: HitTestBehavior.translucent,
@@ -531,6 +553,7 @@ class _EmotePickerState extends State<EmotePicker> {
                         ),
                       ),
                     ),
+              ),
             ),
             // Hover preview footer
             Container(

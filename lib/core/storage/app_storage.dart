@@ -21,6 +21,8 @@ enum ChatPauseMode { onHover, onlyWhenScrolledUp }
 
 enum SmoothScrollMode { off, smooth, verySmooth }
 
+enum AnimationLevel { full, reduced, off }
+
 enum EmotePreviewSize { small, medium, large }
 
 enum EmotePreviewDelay { instant, short, normal }
@@ -227,6 +229,7 @@ class AppSettings {
     this.alternatingRows = true,
     this.chatPauseMode = ChatPauseMode.onHover,
     this.smoothScrollMode = SmoothScrollMode.smooth,
+    this.animationLevel = AnimationLevel.full,
     this.showBadges = true,
     this.messageLimit = 5000,
     this.showReplyThreads = true,
@@ -274,6 +277,7 @@ class AppSettings {
   final bool alternatingRows;
   final ChatPauseMode chatPauseMode;
   final SmoothScrollMode smoothScrollMode;
+  final AnimationLevel animationLevel;
   final bool showBadges;
   final int messageLimit;
   final bool showReplyThreads;
@@ -313,6 +317,7 @@ class AppSettings {
     ChatPauseMode? chatPauseMode,
     bool? pauseOnHover,
     SmoothScrollMode? smoothScrollMode,
+    AnimationLevel? animationLevel,
     bool? showBadges,
     int? messageLimit,
     bool? showReplyThreads,
@@ -354,6 +359,7 @@ class AppSettings {
                     ? ChatPauseMode.onHover
                     : ChatPauseMode.onlyWhenScrolledUp)),
       smoothScrollMode: smoothScrollMode ?? this.smoothScrollMode,
+      animationLevel: animationLevel ?? this.animationLevel,
       showBadges: showBadges ?? this.showBadges,
       messageLimit: messageLimit ?? this.messageLimit,
       showReplyThreads: showReplyThreads ?? this.showReplyThreads,
@@ -391,6 +397,7 @@ class AppSettings {
     'chatPauseMode': chatPauseMode.name,
     'pauseOnHover': pauseOnHover,
     'smoothScrollMode': smoothScrollMode.name,
+    'animationLevel': animationLevel.name,
     'showBadges': showBadges,
     'messageLimit': messageLimit,
     'showReplyThreads': showReplyThreads,
@@ -470,6 +477,10 @@ class AppSettings {
       smoothScrollMode: SmoothScrollMode.values.firstWhere(
         (m) => m.name == json['smoothScrollMode'],
         orElse: () => SmoothScrollMode.smooth,
+      ),
+      animationLevel: AnimationLevel.values.firstWhere(
+        (m) => m.name == json['animationLevel'],
+        orElse: () => AnimationLevel.full,
       ),
       showBadges: (json['showBadges'] as bool?) ?? true,
       messageLimit: ((json['messageLimit'] as num?)?.toInt() ?? 5000).clamp(
