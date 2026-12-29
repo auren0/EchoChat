@@ -5,6 +5,17 @@ All notable changes to EchoChat will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-29
+
+### Added
+- **Multiple Twitch accounts:** Sign in with multiple Twitch accounts via Device Code Grant, switch accounts from the top-bar account menu or Settings → Account, store isolated per-account OAuth tokens securely, and optionally assign a specific account per channel tab (`en`, `ru`, `uk`, `lt`).
+- **Emote hover preview in User Card:** Hovering emotes inside a user's message history in the User Card now displays the high-resolution emote hover preview popup.
+
+### Fixed
+- **Twitch, 7TV, BTTV & FFZ badges:** Reworked badge loading to fetch Twitch Helix global and channel badge sets with on-disk caching and reliable fallbacks alongside 7TV, BetterTTV, and FrankerFaceZ badges.
+- **Own channel roles from `USERSTATE`:** Parse the signed-in user's roles from Twitch `USERSTATE` so the role-based hover moderation toolbar and chatter list immediately reflect broadcaster/moderator/VIP status.
+- **Account menu, tab unread dot & close button glitch:** Fixed layout/interaction glitches around the top-bar account menu, tab close button, and unread indicator dot, and added a smooth animation for the unread dot.
+
 ## [0.3.1] - 2026-12-29
 
 ### Fixed / Changed

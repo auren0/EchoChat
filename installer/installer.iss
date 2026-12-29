@@ -10,7 +10,7 @@
 ; {#BuildDir} so both the installer and the portable zip run out of the box.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "0.3.1"
+  #define MyAppVersion "0.4.0"
 #endif
 
 #ifndef BuildDir

@@ -23,7 +23,8 @@ EchoChat is a native desktop chat client built with Flutter for **Windows** and 
 
 ## Features
 
-- **Full Emote Ecosystem & Hover Preview** — Native rendering and picker support for **Twitch**, **7TV**, **BetterTTV (BTTV)**, and **FrankerFaceZ (FFZ)** global and channel emotes (static & animated), **7TV username paints**, channel/global **badges**, and Chatterino-style **emote & badge hover previews** (high-res preview, provider, author, and zero-width details in both chat and the emote picker).
+- **Full Emote & Badge Ecosystem with Hover Preview** — Native rendering and picker support for **Twitch**, **7TV**, **BetterTTV (BTTV)**, and **FrankerFaceZ (FFZ)** global and channel emotes (static & animated), **7TV username paints**, Twitch Helix + third-party **badges** (with on-disk caching), and Chatterino-style **emote & badge hover previews** (in chat, the emote picker, and the user card).
+- **Multiple Twitch Accounts** — Sign in with multiple Twitch accounts with isolated secure per-account token storage, quick switching from the top-bar account menu, and optional **per-tab account assignment**.
 - **Twitch + Kick Multi-Tab Chat** — Follow multiple Twitch and Kick channels side by side in a **horizontally scrollable tab bar** with smooth animated scroll arrows, an **All Tabs** dropdown menu, optional **compact "Avatar only" inactive tabs**, selectable chat text (copying emotes by name), and configurable **chat pause modes** (pause on hover or only when scrolled up).
 - **Moderation Tools & Hover Toolbar** — Floating hover moderation toolbar (delete, timeout, ban) with friendly moderation error messages, user card with message history, AutoMod/Helix integration, and built-in **slash commands** (`/ban`, `/timeout`, `/delete`, `/slow`, `/announce`, `/raid`, and more).
 - **Filters & Banwords** — Custom highlight keywords, ignore lists, and local banword filtering.
@@ -74,7 +75,7 @@ EchoChat includes a built-in Twitch Public Client ID and uses Twitch's **Device 
 2. Click **Open twitch.tv/activate** (the activation code is copied automatically).
 3. Enter the code on Twitch, press **Authorize**, and return to EchoChat.
 
-> Reading chat works without signing in. Sign in to send messages and use moderation tools. Tokens are stored securely and refreshed automatically.
+> Reading chat works without signing in. Sign in to send messages and use moderation tools. You can sign in with multiple Twitch accounts, switch between them from the top-bar account menu, and optionally assign a specific account per tab. Tokens are stored securely per account and refreshed automatically.
 
 ## Build from Source
 
@@ -142,7 +143,8 @@ All primary shortcuts can be customized in **Settings → Hotkeys**:
 - **Pinned messages & chatter list on Twitch:** Due to Twitch API restrictions, viewing the full chatter list and receiving/managing pinned messages requires broadcaster or moderator privileges in the channel.
 - **Channel points:** Twitch Channel Points redemptions and predictions/polls management are not supported.
 - **Kick connection:** Kick chat currently connects via an unofficial Pusher WebSocket endpoint and may be affected by upstream protocol changes.
-- **Linux build:** Linux support is implemented in the codebase, but release builds have not yet been verified across Linux distributions.
+- **Linux build:** Linux is **experimental / untested** — desktop support is implemented in the codebase, but release builds have not yet been verified on Linux distributions.
+- **Mobile platforms:** Android and iOS are not supported (Windows and Linux desktop only).
 
 ## FAQ
 
