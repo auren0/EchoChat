@@ -69,7 +69,13 @@ class SecureTokenStorage {
   final bool _inMemory;
   final bool _useDpapi;
   final void Function(String event, String? details)? _onLog;
-  SecureTokens? _memoryTokens;
+
+  /// Legacy sentinel key used when migrating v1 single-account files before
+  /// the owning account ID is known.
+  static const String legacyAccountKey = '__legacy__';
+
+  final Map<String, SecureTokens> _memoryAccountTokens =
+      <String, SecureTokens>{};
 
   Future<void> _mutex = Future<void>.value();
   int _tempSeq = 0;
@@ -98,17 +104,21 @@ class SecureTokenStorage {
 
   File _backupFileFor(File mainFile) => File('${mainFile.path}.bak');
 
-  Uint8List _encodePayload(SecureTokens tokens) {
-    final plainBytes = Uint8List.fromList(
-      utf8.encode(jsonEncode(tokens.toJson())),
-    );
+  Uint8List _encodeAccountMap(Map<String, SecureTokens> map) {
+    final jsonMap = <String, Object?>{
+      'v': 2,
+      'accounts': <String, Object?>{
+        for (final entry in map.entries) entry.key: entry.value.toJson(),
+      },
+    };
+    final plainBytes = Uint8List.fromList(utf8.encode(jsonEncode(jsonMap)));
     if (_useDpapi) {
       return _WindowsDpapi.protect(plainBytes) ?? plainBytes;
     }
     return plainBytes;
   }
 
-  SecureTokens? _decodePayload(Uint8List rawBytes) {
+  Map<String, SecureTokens>? _decodeAccountMap(Uint8List rawBytes) {
     if (rawBytes.isEmpty) return null;
     try {
       Uint8List plainBytes;
@@ -119,20 +129,128 @@ class SecureTokenStorage {
         plainBytes = rawBytes;
       }
       final decoded = jsonDecode(utf8.decode(plainBytes));
-      return SecureTokens.fromJson(decoded);
+      if (decoded is! Map<String, dynamic>) return null;
+
+      // Version 2 multi-account envelope: {"v": 2, "accounts": {id: {...}}}
+      final rawAccounts = decoded['accounts'];
+      if (rawAccounts is Map<String, dynamic>) {
+        final out = <String, SecureTokens>{};
+        for (final entry in rawAccounts.entries) {
+          final parsed = SecureTokens.fromJson(entry.value);
+          if (parsed != null && entry.key.isNotEmpty) {
+            out[entry.key] = parsed;
+          }
+        }
+        return out;
+      }
+
+      // Version 1 legacy single-account payload: {"accessToken": ..., ...}
+      final legacy = SecureTokens.fromJson(decoded);
+      if (legacy != null) {
+        return <String, SecureTokens>{legacyAccountKey: legacy};
+      }
+      return null;
     } catch (_) {
       return null;
     }
   }
 
-  Future<SecureTokens?> _tryReadFile(File file) async {
+  Future<Map<String, SecureTokens>?> _tryReadAccountMapFile(File file) async {
     try {
       if (!await file.exists()) return null;
       final rawBytes = await file.readAsBytes();
-      return _decodePayload(rawBytes);
+      return _decodeAccountMap(rawBytes);
     } catch (_) {
       return null;
     }
+  }
+
+  Future<Map<String, SecureTokens>> _readMapUnlocked() async {
+    if (_inMemory) {
+      return Map<String, SecureTokens>.from(_memoryAccountTokens);
+    }
+    try {
+      final file = await _resolveFile();
+      final primary = await _tryReadAccountMapFile(file);
+      if (primary != null) return primary;
+
+      final primaryExisted = await file.exists();
+      final bak = _backupFileFor(file);
+      final backup = await _tryReadAccountMapFile(bak);
+      if (backup != null) {
+        _onLog?.call(
+          'storage_fallback_bak',
+          primaryExisted
+              ? 'Primary token file was corrupt; recovered from .bak.'
+              : 'Primary token file missing; recovered from .bak.',
+        );
+        // Self-heal primary file atomically from the recovered backup.
+        try {
+          final bytes = _encodeAccountMap(backup);
+          await _atomicWriteBytes(file, bytes);
+        } catch (_) {}
+        return backup;
+      }
+
+      if (primaryExisted) {
+        _onLog?.call(
+          'storage_read_corrupt',
+          'Primary token file unreadable and no valid .bak available.',
+        );
+      }
+      return <String, SecureTokens>{};
+    } catch (_) {
+      return <String, SecureTokens>{};
+    }
+  }
+
+  Future<void> _writeMapUnlocked(Map<String, SecureTokens> map) async {
+    if (_inMemory) {
+      _memoryAccountTokens
+        ..clear()
+        ..addAll(map);
+      return;
+    }
+    if (map.isEmpty) {
+      await _deleteFilesUnlocked();
+      return;
+    }
+    try {
+      final file = await _resolveFile();
+      final bak = _backupFileFor(file);
+      final encoded = _encodeAccountMap(map);
+
+      // 1. Atomically replace primary file (previous .bak remains intact
+      //    during this rename).
+      await _atomicWriteBytes(file, encoded);
+
+      // 2. Atomically mirror latest valid tokens into .bak so recovery
+      //    yields the newest rotated refresh tokens.
+      try {
+        await _atomicWriteBytes(bak, encoded);
+      } catch (e) {
+        _onLog?.call('storage_bak_write_failed', '$e');
+      }
+    } catch (e) {
+      _onLog?.call('storage_write_failed', '$e');
+    }
+  }
+
+  Future<void> _deleteFilesUnlocked() async {
+    if (_inMemory) {
+      _memoryAccountTokens.clear();
+      return;
+    }
+    try {
+      final file = await _resolveFile();
+      final bak = _backupFileFor(file);
+      if (await file.exists()) {
+        await file.delete();
+      }
+      if (await bak.exists()) {
+        await bak.delete();
+      }
+    } catch (_) {}
   }
 
   Future<void> _atomicWriteBytes(File target, Uint8List bytes) async {
@@ -180,90 +298,73 @@ class SecureTokenStorage {
     }
   }
 
-  Future<SecureTokens?> read() {
+  /// Reads all stored per-account tokens atomically.
+  Future<Map<String, SecureTokens>> readAllAccounts() {
+    return _synchronized<Map<String, SecureTokens>>(_readMapUnlocked);
+  }
+
+  /// Reads stored tokens for a specific [accountId] (with fallback to legacy
+  /// single-account entry if not yet migrated).
+  Future<SecureTokens?> readForAccount(String accountId) {
     return _synchronized<SecureTokens?>(() async {
-      if (_inMemory) return _memoryTokens;
-      try {
-        final file = await _resolveFile();
-        final primary = await _tryReadFile(file);
-        if (primary != null) return primary;
-
-        final primaryExisted = await file.exists();
-        final bak = _backupFileFor(file);
-        final backup = await _tryReadFile(bak);
-        if (backup != null) {
-          _onLog?.call(
-            'storage_fallback_bak',
-            primaryExisted
-                ? 'Primary token file was corrupt; recovered from .bak.'
-                : 'Primary token file missing; recovered from .bak.',
-          );
-          // Self-heal primary file atomically from the recovered backup.
-          try {
-            final bytes = _encodePayload(backup);
-            await _atomicWriteBytes(file, bytes);
-          } catch (_) {}
-          return backup;
-        }
-
-        if (primaryExisted) {
-          _onLog?.call(
-            'storage_read_corrupt',
-            'Primary token file unreadable and no valid .bak available.',
-          );
-        }
-        return null;
-      } catch (_) {
-        return null;
-      }
+      final map = await _readMapUnlocked();
+      return map[accountId] ?? map[legacyAccountKey];
     });
   }
 
+  /// Atomically writes tokens for [accountId] without affecting any other
+  /// stored accounts.
+  Future<void> writeForAccount(String accountId, SecureTokens tokens) {
+    return _synchronized<void>(() async {
+      final map = await _readMapUnlocked();
+      map.remove(legacyAccountKey);
+      map[accountId] = tokens;
+      await _writeMapUnlocked(map);
+    });
+  }
+
+  /// Atomically replaces the entire per-account token map.
+  Future<void> writeAllAccounts(Map<String, SecureTokens> accounts) {
+    return _synchronized<void>(() => _writeMapUnlocked(accounts));
+  }
+
+  /// Removes ONLY [accountId]'s tokens without affecting other accounts.
+  Future<void> removeAccount(String accountId) {
+    return _synchronized<void>(() async {
+      final map = await _readMapUnlocked();
+      final removed = map.remove(accountId) != null;
+      if (!removed && map.containsKey(legacyAccountKey) && map.length == 1) {
+        map.remove(legacyAccountKey);
+      }
+      await _writeMapUnlocked(map);
+    });
+  }
+
+  /// Backwards-compatible single-account read (returns legacy entry or first
+  /// stored account's tokens).
+  Future<SecureTokens?> read() {
+    return _synchronized<SecureTokens?>(() async {
+      final map = await _readMapUnlocked();
+      if (map.isEmpty) return null;
+      return map[legacyAccountKey] ?? map.values.first;
+    });
+  }
+
+  /// Backwards-compatible single-account write (updates legacy/sole entry).
   Future<void> write(SecureTokens tokens) {
     return _synchronized<void>(() async {
-      if (_inMemory) {
-        _memoryTokens = tokens;
-        return;
+      final map = await _readMapUnlocked();
+      if (map.length == 1 && !map.containsKey(legacyAccountKey)) {
+        map[map.keys.first] = tokens;
+      } else {
+        map[legacyAccountKey] = tokens;
       }
-      try {
-        final file = await _resolveFile();
-        final bak = _backupFileFor(file);
-        final encoded = _encodePayload(tokens);
-
-        // 1. Atomically replace primary file (previous .bak remains intact
-        //    during this rename).
-        await _atomicWriteBytes(file, encoded);
-
-        // 2. Atomically mirror latest valid tokens into .bak so recovery
-        //    yields the newest rotated refresh token.
-        try {
-          await _atomicWriteBytes(bak, encoded);
-        } catch (e) {
-          _onLog?.call('storage_bak_write_failed', '$e');
-        }
-      } catch (e) {
-        _onLog?.call('storage_write_failed', '$e');
-      }
+      await _writeMapUnlocked(map);
     });
   }
 
   Future<void> clear() {
-    return _synchronized<void>(() async {
-      if (_inMemory) {
-        _memoryTokens = null;
-        return;
-      }
-      try {
-        final file = await _resolveFile();
-        final bak = _backupFileFor(file);
-        if (await file.exists()) {
-          await file.delete();
-        }
-        if (await bak.exists()) {
-          await bak.delete();
-        }
-      } catch (_) {}
-    });
+    return _synchronized<void>(_deleteFilesUnlocked);
   }
 }
 

@@ -1059,4 +1059,38 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get modLogFailedBadge => 'ПОМИЛКА';
+
+  @override
+  String get accountAdd => 'Додати акаунт';
+
+  @override
+  String get accountSwitch => 'Перемкнути';
+
+  @override
+  String get accountActive => 'Активний';
+
+  @override
+  String get accountSwitching => 'Перемикання акаунта…';
+
+  @override
+  String get accountSwitchTooltip =>
+      'Перемикання та керування акаунтами Twitch';
+
+  @override
+  String get accountRememberPerChannelLabel =>
+      'Запам\'ятовувати акаунт для кожного каналу';
+
+  @override
+  String get accountRememberPerChannelDesc =>
+      'Автоматично перемикатися на акаунт, використаний на каналі, при виборі його вкладки.';
+
+  @override
+  String get deviceLoginCopyLink => 'Копіювати посилання';
+
+  @override
+  String get deviceLoginLinkCopied => 'Посилання скопійовано';
+
+  @override
+  String get deviceLoginOtherAccountNote =>
+      'Twitch входить під акаунтом, який зараз авторизовано у вашому браузері. Щоб додати інший акаунт, спочатку увійдіть у нього на twitch.tv або відкрийте посилання активації у приватному вікні.';
 }

@@ -161,8 +161,18 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     );
     if (!mounted) return;
     if (account != null) {
-      await ref.read(authControllerProvider.notifier).setAccount(account);
+      await ref
+          .read(authControllerProvider.notifier)
+          .addOrUpdateAccount(
+            account,
+            reason: 'settings_add_account',
+          );
       if (!mounted) return;
+      if (ref.read(settingsProvider).rememberAccountPerChannel) {
+        ref
+            .read(chatSessionProvider.notifier)
+            .rememberActiveTabAccount(account.accountKey);
+      }
       setState(() {
         _signingIn = false;
         _authMessage = l10n.signedInAs(account.displayName);
@@ -554,8 +564,8 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     final ext = context.echoChatTheme;
     final authState = ref.watch(authControllerProvider);
     final authCtrl = ref.read(authControllerProvider.notifier);
+    final accounts = authState.accounts;
     final account = authState.account;
-    final isReconnecting = authState.isReconnecting;
     final missingScopes = account == null || account.scopes.isEmpty
         ? const <String>[]
         : account.missingScopes(TwitchAuthService.moderationScopes);
@@ -563,130 +573,102 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (account != null)
+        if (authState.isSwitching) ...<Widget>[
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            margin: const EdgeInsets.only(bottom: 10),
             decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isReconnecting
-                    ? Colors.orange.withValues(alpha: 0.5)
-                    : ext.twitchAccent.withValues(alpha: 0.35),
-              ),
+              color: scheme.primaryContainer.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: Row(
               children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundColor: ext.twitchAccent.withValues(alpha: 0.2),
-                      backgroundImage:
-                          account.avatarUrl != null &&
-                              account.avatarUrl!.isNotEmpty
-                          ? NetworkImage(account.avatarUrl!)
-                          : null,
-                      child:
-                          account.avatarUrl == null ||
-                              account.avatarUrl!.isEmpty
-                          ? Text(
-                              account.displayName[0].toUpperCase(),
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: ext.twitchAccent,
-                              ),
-                            )
-                          : null,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            account.displayName,
-                            style: const TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Row(
-                            children: <Widget>[
-                              Container(
-                                width: 7,
-                                height: 7,
-                                decoration: BoxDecoration(
-                                  color: isReconnecting
-                                      ? Colors.orange
-                                      : const Color(0xFF38D39F),
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  isReconnecting
-                                      ? '@${account.login} · ${l10n.authReconnectingStatus}'
-                                      : '@${account.login} · ${l10n.connected}',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: isReconnecting
-                                        ? Colors.orange
-                                        : scheme.onSurfaceVariant,
-                                    fontWeight: isReconnecting
-                                        ? FontWeight.w600
-                                        : FontWeight.normal,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: authCtrl.signOut,
-                      style: EchoChatSizing.rowButtonStyle(),
-                      icon: const Icon(
-                        FluentIcons.sign_out_20_regular,
-                        size: 20,
-                      ),
-                      label: Text(l10n.signOut),
-                    ),
-                  ],
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: scheme.primary,
+                  ),
                 ),
-                const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: _copyDiagnosticLog,
-                    style: EchoChatSizing.rowButtonStyle(
-                      height: EchoChatSizing.compactHeight,
-                      radius: EchoChatSizing.compactRadius,
-                    ),
-                    icon: Icon(
-                      _diagCopied
-                          ? FluentIcons.checkmark_20_regular
-                          : FluentIcons.document_text_20_regular,
-                      size: 18,
-                    ),
-                    label: Text(
-                      _diagCopied
-                          ? l10n.authDiagnosticLogCopied
-                          : l10n.authCopyDiagnosticLog,
-                    ),
+                const SizedBox(width: 10),
+                Text(
+                  l10n.accountSwitching,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onPrimaryContainer,
                   ),
                 ),
               ],
             ),
-          )
-        else
+          ),
+        ],
+        if (accounts.isNotEmpty) ...<Widget>[
+          for (var i = 0; i < accounts.length; i++) ...<Widget>[
+            _buildAccountCard(
+              context,
+              acc: accounts[i],
+              isActive: accounts[i].accountKey == authState.activeAccountId,
+              isReconnecting:
+                  authState.statusForAccount(accounts[i].accountKey) ==
+                  AuthStatus.reconnecting,
+              isSwitching: authState.isSwitching,
+              l10n: l10n,
+              onSwitch: () async {
+                final ok = await authCtrl.switchAccount(accounts[i].accountKey);
+                if (ok &&
+                    mounted &&
+                    ref.read(settingsProvider).rememberAccountPerChannel) {
+                  ref
+                      .read(chatSessionProvider.notifier)
+                      .rememberActiveTabAccount(accounts[i].accountKey);
+                }
+              },
+              onSignOut: () => authCtrl.signOutAccount(
+                accounts[i].accountKey,
+                reason: 'settings_sign_out',
+              ),
+            ),
+            if (i < accounts.length - 1) const SizedBox(height: 10),
+          ],
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              FilledButton.icon(
+                key: const ValueKey<String>('settings-add-account-btn'),
+                onPressed: _signingIn ? null : _startDeviceLogin,
+                style: EchoChatSizing.rowButtonStyle(
+                  backgroundColor: ext.twitchAccent,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                ),
+                icon: const Icon(
+                  FluentIcons.person_add_20_regular,
+                  size: 19,
+                ),
+                label: Text(l10n.accountAdd),
+              ),
+              OutlinedButton.icon(
+                onPressed: _copyDiagnosticLog,
+                style: EchoChatSizing.rowButtonStyle(),
+                icon: Icon(
+                  _diagCopied
+                      ? FluentIcons.checkmark_20_regular
+                      : FluentIcons.document_text_20_regular,
+                  size: 18,
+                ),
+                label: Text(
+                  _diagCopied
+                      ? l10n.authDiagnosticLogCopied
+                      : l10n.authCopyDiagnosticLog,
+                ),
+              ),
+            ],
+          ),
+        ] else
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -779,6 +761,15 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
             ),
           ),
 
+        _sectionDivider(scheme),
+        _SettingsSwitchTile(
+          icon: FluentIcons.tab_desktop_20_regular,
+          title: l10n.accountRememberPerChannelLabel,
+          subtitle: l10n.accountRememberPerChannelDesc,
+          value: settings.rememberAccountPerChannel,
+          onChanged: notifier.setRememberAccountPerChannel,
+        ),
+
         if (authState.needsRelogin && account == null) ...<Widget>[
           const SizedBox(height: 10),
           Container(
@@ -870,6 +861,167 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildAccountCard(
+    BuildContext context, {
+    required AuthAccount acc,
+    required bool isActive,
+    required bool isReconnecting,
+    required bool isSwitching,
+    required AppLocalizations l10n,
+    required VoidCallback onSwitch,
+    required VoidCallback onSignOut,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final ext = context.echoChatTheme;
+    final hasAvatar = acc.avatarUrl != null && acc.avatarUrl!.isNotEmpty;
+
+    return Container(
+      key: ValueKey<String>('settings-account-card-${acc.accountKey}'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isActive
+            ? scheme.surfaceContainerHigh.withValues(alpha: 0.85)
+            : scheme.surfaceContainerLow.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isReconnecting
+              ? Colors.orange.withValues(alpha: 0.55)
+              : isActive
+              ? ext.twitchAccent.withValues(alpha: 0.45)
+              : scheme.outlineVariant.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          CircleAvatar(
+            radius: 20,
+            backgroundColor: ext.twitchAccent.withValues(alpha: 0.2),
+            backgroundImage: hasAvatar ? NetworkImage(acc.avatarUrl!) : null,
+            child: hasAvatar
+                ? null
+                : Text(
+                    acc.displayName[0].toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: ext.twitchAccent,
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        acc.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (isActive) ...<Widget>[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: ext.twitchAccent.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          l10n.accountActive,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: ext.twitchAccent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Row(
+                  children: <Widget>[
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: isReconnecting
+                            ? Colors.orange
+                            : isActive
+                            ? const Color(0xFF38D39F)
+                            : scheme.outline,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        isReconnecting
+                            ? '@${acc.login} · ${l10n.authReconnectingStatus}'
+                            : isActive
+                            ? '@${acc.login} · ${l10n.connected}'
+                            : '@${acc.login}',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isReconnecting
+                              ? Colors.orange
+                              : scheme.onSurfaceVariant,
+                          fontWeight: isReconnecting
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (!isActive) ...<Widget>[
+            FilledButton.tonalIcon(
+              key: ValueKey<String>(
+                'settings-account-switch-${acc.accountKey}',
+              ),
+              onPressed: isSwitching ? null : onSwitch,
+              style: EchoChatSizing.rowButtonStyle(),
+              icon: const Icon(
+                FluentIcons.arrow_swap_20_regular,
+                size: 18,
+              ),
+              label: Text(l10n.accountSwitch),
+            ),
+            const SizedBox(width: 8),
+          ],
+          OutlinedButton.icon(
+            key: ValueKey<String>(
+              'settings-account-signout-${acc.accountKey}',
+            ),
+            onPressed: onSignOut,
+            style: EchoChatSizing.rowButtonStyle(),
+            icon: const Icon(
+              FluentIcons.sign_out_20_regular,
+              size: 19,
+            ),
+            label: Text(l10n.signOut),
+          ),
+        ],
+      ),
     );
   }
 

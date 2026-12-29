@@ -25,11 +25,17 @@ class ChannelTabBar extends StatefulWidget {
     required this.activeIndex,
     required this.twitchStatus,
     required this.loggedInUser,
+    this.accounts = const <AuthAccount>[],
+    this.activeAccount,
     this.authReconnecting = false,
+    this.authSwitching = false,
     required this.onSelectTab,
     required this.onCloseTab,
     required this.onAddChannel,
     required this.onOpenSettings,
+    this.onSwitchAccount,
+    this.onAddAccount,
+    this.onSignOutAccount,
     this.onOpenBenchmark,
     this.onReorderTabs,
     this.onOpenQuickSwitcher,
@@ -41,11 +47,17 @@ class ChannelTabBar extends StatefulWidget {
   final int activeIndex;
   final ConnectionStatus twitchStatus;
   final String? loggedInUser;
+  final List<AuthAccount> accounts;
+  final AuthAccount? activeAccount;
   final bool authReconnecting;
+  final bool authSwitching;
   final ValueChanged<int> onSelectTab;
   final ValueChanged<int> onCloseTab;
   final VoidCallback onAddChannel;
   final VoidCallback onOpenSettings;
+  final ValueChanged<String>? onSwitchAccount;
+  final VoidCallback? onAddAccount;
+  final ValueChanged<String>? onSignOutAccount;
   final VoidCallback? onOpenBenchmark;
   final void Function(int oldIndex, int newIndex)? onReorderTabs;
   final VoidCallback? onOpenQuickSwitcher;
@@ -85,6 +97,7 @@ class _ChannelTabBarState extends State<ChannelTabBar> {
   );
   final GlobalKey _stripKey = GlobalKey();
   final GlobalKey _allTabsBtnKey = GlobalKey();
+  final GlobalKey _accountBtnKey = GlobalKey();
   final Map<String, GlobalKey> _tabKeys = <String, GlobalKey>{};
   final Set<String> _knownTabIds = <String>{};
   final Set<String> _enteringTabIds = <String>{};
@@ -400,6 +413,31 @@ class _ChannelTabBarState extends State<ChannelTabBar> {
     );
   }
 
+  Future<void> _openAccountMenu() async {
+    final renderBox =
+        _accountBtnKey.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox == null || !renderBox.attached) return;
+    final offset = renderBox.localToGlobal(Offset.zero);
+    final anchorRect = offset & renderBox.size;
+
+    await Navigator.of(context).push<void>(
+      _AccountMenuPopupRoute(
+        anchorRect: anchorRect,
+        accounts: widget.accounts,
+        activeAccountId: widget.activeAccount?.accountKey,
+        onSwitchAccount: (id) => widget.onSwitchAccount?.call(id),
+        onAddAccount: () {
+          if (widget.onAddAccount != null) {
+            widget.onAddAccount!();
+          } else {
+            widget.onOpenSettings();
+          }
+        },
+        onSignOutAccount: (id) => widget.onSignOutAccount?.call(id),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -627,10 +665,18 @@ class _ChannelTabBarState extends State<ChannelTabBar> {
                   )
                 : const SizedBox.shrink(key: ValueKey<bool>(false)),
           ),
-          _ConnectionChip(
+          _AccountMenuChip(
+            key: _accountBtnKey,
             status: widget.twitchStatus,
-            user: widget.loggedInUser,
+            user: widget.activeAccount?.displayName ?? widget.loggedInUser,
+            avatarUrl: widget.activeAccount?.avatarUrl,
             authReconnecting: widget.authReconnecting,
+            authSwitching: widget.authSwitching,
+            interactive:
+                widget.onAddAccount != null ||
+                widget.onSwitchAccount != null ||
+                widget.accounts.isNotEmpty,
+            onTap: _openAccountMenu,
           ),
           const SizedBox(width: 4),
           if (!kReleaseMode && widget.onOpenBenchmark != null) ...<Widget>[
@@ -1308,23 +1354,35 @@ class _ChannelTabChipState extends State<_ChannelTabChip>
   }
 }
 
-class _ConnectionChip extends StatelessWidget {
-  const _ConnectionChip({
+class _AccountMenuChip extends StatelessWidget {
+  const _AccountMenuChip({
+    super.key,
     required this.status,
     required this.user,
+    this.avatarUrl,
     this.authReconnecting = false,
+    this.authSwitching = false,
+    this.interactive = true,
+    this.onTap,
   });
 
   final ConnectionStatus status;
   final String? user;
+  final String? avatarUrl;
   final bool authReconnecting;
+  final bool authSwitching;
+  final bool interactive;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final ext = context.echoChatTheme;
     final motion = EchoChatMotion.of(context);
     final l10n = context.l10n;
-    final (Color dot, String label) = authReconnecting
+    final (Color dot, String label) = authSwitching
+        ? (scheme.primary, l10n.accountSwitching)
+        : authReconnecting
         ? (
             Colors.orange,
             user != null
@@ -1338,43 +1396,410 @@ class _ConnectionChip extends StatelessWidget {
             ),
             ConnectionStatus.connecting => (
               Colors.amber,
-              l10n.statusConnecting,
+              user ?? l10n.statusConnecting,
             ),
             ConnectionStatus.reconnecting => (
               Colors.orange,
-              l10n.statusReconnecting,
+              user != null
+                  ? '$user · ${l10n.statusReconnecting}'
+                  : l10n.statusReconnecting,
             ),
             ConnectionStatus.disconnected => (
               scheme.outline,
-              l10n.statusOffline,
+              user ?? l10n.statusOffline,
             ),
           };
-    return Container(
+    final hasAvatar = avatarUrl != null && avatarUrl!.isNotEmpty;
+    final hasUser = user != null && user!.isNotEmpty;
+    final radius = BorderRadius.circular(EchoChatSizing.compactRadius);
+
+    final inner = Container(
       height: EchoChatSizing.compactHeight,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 9),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(EchoChatSizing.compactRadius),
+        color: scheme.surfaceContainerHigh.withValues(alpha: 0.78),
+        borderRadius: radius,
+        border: Border.all(
+          color: authSwitching
+              ? scheme.primary.withValues(alpha: 0.45)
+              : scheme.outlineVariant.withValues(alpha: 0.28),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          AnimatedContainer(
-            duration: motion.fast,
-            curve: motion.curve,
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 5),
-          EchoChatAnimatedText(
-            label,
-            slide: false,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
+          if (authSwitching)
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: scheme.primary,
+              ),
+            )
+          else if (hasUser)
+            Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                CircleAvatar(
+                  radius: 10,
+                  backgroundColor: ext.twitchAccent.withValues(alpha: 0.22),
+                  backgroundImage: hasAvatar ? NetworkImage(avatarUrl!) : null,
+                  child: hasAvatar
+                      ? null
+                      : Text(
+                          user![0].toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: ext.twitchAccent,
+                          ),
+                        ),
+                ),
+                Positioned(
+                  right: -2,
+                  bottom: -2,
+                  child: AnimatedContainer(
+                    duration: motion.fast,
+                    curve: motion.curve,
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: dot,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: scheme.surfaceContainerHigh,
+                        width: 1.2,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else ...<Widget>[
+            AnimatedContainer(
+              duration: motion.fast,
+              curve: motion.curve,
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+            Icon(
+              FluentIcons.person_20_regular,
+              size: 16,
               color: scheme.onSurfaceVariant,
             ),
+          ],
+          const SizedBox(width: 7),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 132),
+            child: EchoChatAnimatedText(
+              label,
+              slide: false,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
+              ),
+            ),
+          ),
+          if (interactive) ...<Widget>[
+            const SizedBox(width: 4),
+            Icon(
+              FluentIcons.chevron_down_16_regular,
+              size: 14,
+              color: scheme.onSurfaceVariant,
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (!interactive || onTap == null) return inner;
+    return Tooltip(
+      message: l10n.accountSwitchTooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const ValueKey<String>('header-account-button'),
+          borderRadius: radius,
+          onTap: authSwitching ? null : onTap,
+          child: inner,
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountMenuPopupRoute extends PopupRoute<void> {
+  _AccountMenuPopupRoute({
+    required this.anchorRect,
+    required this.accounts,
+    required this.activeAccountId,
+    required this.onSwitchAccount,
+    required this.onAddAccount,
+    required this.onSignOutAccount,
+  });
+
+  final Rect anchorRect;
+  final List<AuthAccount> accounts;
+  final String? activeAccountId;
+  final ValueChanged<String> onSwitchAccount;
+  final VoidCallback onAddAccount;
+  final ValueChanged<String> onSignOutAccount;
+
+  @override
+  Color? get barrierColor => Colors.transparent;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  String? get barrierLabel => 'Account menu';
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 170);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 120);
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    final motion = EchoChatMotion.of(context);
+    final screenSize = MediaQuery.sizeOf(context);
+    const double menuWidth = 286;
+    final double maxHeight = math.min(380, screenSize.height - 84);
+    final double left = (anchorRect.right - menuWidth).clamp(
+      8.0,
+      math.max(8.0, screenSize.width - menuWidth - 8.0),
+    );
+    final double top = (anchorRect.bottom + 6).clamp(
+      8.0,
+      math.max(8.0, screenSize.height - maxHeight - 8.0),
+    );
+
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: motion.curve,
+      reverseCurve: motion.reverseCurve,
+    );
+
+    final card = _AccountMenuContent(
+      accounts: accounts,
+      activeAccountId: activeAccountId,
+      onSwitchAccount: onSwitchAccount,
+      onAddAccount: onAddAccount,
+      onSignOutAccount: onSignOutAccount,
+    );
+
+    final Widget animatedCard = motion.isOff
+        ? card
+        : FadeTransition(
+            opacity: curved,
+            child: motion.isReduced
+                ? card
+                : ScaleTransition(
+                    scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+                    alignment: Alignment.topRight,
+                    child: card,
+                  ),
+          );
+
+    return Stack(
+      children: <Widget>[
+        Positioned(
+          left: left,
+          top: top,
+          width: menuWidth,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: Material(
+              key: const ValueKey<String>('account-switcher-menu'),
+              elevation: 10,
+              shadowColor: Colors.black.withValues(alpha: 0.36),
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.outlineVariant.withValues(alpha: 0.45),
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: animatedCard,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AccountMenuContent extends StatelessWidget {
+  const _AccountMenuContent({
+    required this.accounts,
+    required this.activeAccountId,
+    required this.onSwitchAccount,
+    required this.onAddAccount,
+    required this.onSignOutAccount,
+  });
+
+  final List<AuthAccount> accounts;
+  final String? activeAccountId;
+  final ValueChanged<String> onSwitchAccount;
+  final VoidCallback onAddAccount;
+  final ValueChanged<String> onSignOutAccount;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ext = context.echoChatTheme;
+    final l10n = context.l10n;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (final acc in accounts) ...<Widget>[
+            Builder(
+              builder: (context) {
+                final isActive = acc.accountKey == activeAccountId;
+                final hasAvatar =
+                    acc.avatarUrl != null && acc.avatarUrl!.isNotEmpty;
+                return ListTile(
+                  key: ValueKey<String>('account-menu-item-${acc.accountKey}'),
+                  dense: true,
+                  shape: EchoChatSizing.tileShape(),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  selected: isActive,
+                  selectedTileColor: scheme.secondaryContainer.withValues(
+                    alpha: 0.72,
+                  ),
+                  leading: CircleAvatar(
+                    radius: 15,
+                    backgroundColor: ext.twitchAccent.withValues(alpha: 0.2),
+                    backgroundImage: hasAvatar
+                        ? NetworkImage(acc.avatarUrl!)
+                        : null,
+                    child: hasAvatar
+                        ? null
+                        : Text(
+                            acc.displayName[0].toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: ext.twitchAccent,
+                            ),
+                          ),
+                  ),
+                  title: Text(
+                    acc.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
+                      color: isActive
+                          ? scheme.onSecondaryContainer
+                          : scheme.onSurface,
+                    ),
+                  ),
+                  subtitle: Text(
+                    '@${acc.login}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      if (isActive)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: Icon(
+                            FluentIcons.checkmark_circle_20_filled,
+                            size: 18,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      IconButton(
+                        key: ValueKey<String>(
+                          'account-menu-signout-${acc.accountKey}',
+                        ),
+                        tooltip: l10n.signOut,
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          onSignOutAccount(acc.accountKey);
+                        },
+                        style: EchoChatSizing.rowIconButtonStyle(
+                          size: 28,
+                          radius: 8,
+                        ),
+                        icon: Icon(
+                          FluentIcons.sign_out_20_regular,
+                          size: 16,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    if (!isActive) {
+                      onSwitchAccount(acc.accountKey);
+                    }
+                  },
+                );
+              },
+            ),
+            const SizedBox(height: 2),
+          ],
+          if (accounts.isNotEmpty)
+            Divider(
+              height: 10,
+              color: scheme.outlineVariant.withValues(alpha: 0.3),
+            ),
+          ListTile(
+            key: const ValueKey<String>('account-menu-add'),
+            dense: true,
+            shape: EchoChatSizing.tileShape(),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 4,
+            ),
+            leading: Icon(
+              accounts.isEmpty
+                  ? FluentIcons.arrow_enter_20_regular
+                  : FluentIcons.person_add_20_regular,
+              size: 18,
+              color: ext.twitchAccent,
+            ),
+            title: Text(
+              accounts.isEmpty ? l10n.signInWithTwitch : l10n.accountAdd,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
+              ),
+            ),
+            onTap: () {
+              Navigator.of(context).pop();
+              onAddAccount();
+            },
           ),
         ],
       ),

@@ -313,5 +313,15 @@
   "inactiveTabsAvatarOnly": "Tik avataras",
   "inactiveTabsDesc": "Neaktyviose kortelėse rodyti tik kanalo avatarą, kad kortelių juostoje tilptų daugiau kanalų.",
   "modCannotBanModOrBroadcaster": "Negalite užblokuoti ar skirti pertraukos moderatoriui arba transliuotojui",
-  "modLogFailedBadge": "NEPAVYKO"
+  "modLogFailedBadge": "NEPAVYKO",
+  "accountAdd": "Pridėti paskyrą",
+  "accountSwitch": "Perjungti",
+  "accountActive": "Aktyvi",
+  "accountSwitching": "Perjungiama paskyra…",
+  "accountSwitchTooltip": "Perjungti arba tvarkyti Twitch paskyras",
+  "accountRememberPerChannelLabel": "Prisiminti paskyrą kiekvienam kanalui",
+  "accountRememberPerChannelDesc": "Automatiškai perjungti į kanale naudotą paskyrą pasirinkus jo skirtuką.",
+  "deviceLoginCopyLink": "Kopijuoti nuorodą",
+  "deviceLoginLinkCopied": "Nuoroda nukopijuota",
+  "deviceLoginOtherAccountNote": "„Twitch“ prisijungia su ta paskyra, kuri šiuo metu prijungta jūsų naršyklėje. Norėdami pridėti kitą paskyrą, pirmiausia prisijunkite prie jos svetainėje twitch.tv arba atidarykite aktyvinimo nuorodą privačiame lange."
 }

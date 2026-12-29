@@ -69,9 +69,11 @@ class _TwitchDeviceLoginDialogState
   bool _requestingCode = true;
   bool _cancelled = false;
   bool _codeCopiedFeedback = false;
+  bool _linkCopiedFeedback = false;
   bool _detailsCopiedFeedback = false;
   Timer? _countdownTimer;
   Timer? _copyFeedbackTimer;
+  Timer? _linkCopyFeedbackTimer;
   Duration _remaining = Duration.zero;
 
   @override
@@ -106,6 +108,7 @@ class _TwitchDeviceLoginDialogState
     _cancelled = true;
     _countdownTimer?.cancel();
     _copyFeedbackTimer?.cancel();
+    _linkCopyFeedbackTimer?.cancel();
     _pulseCtrl?.dispose();
     super.dispose();
   }
@@ -118,6 +121,7 @@ class _TwitchDeviceLoginDialogState
       _session = null;
       _cancelled = false;
       _codeCopiedFeedback = false;
+      _linkCopiedFeedback = false;
       _detailsCopiedFeedback = false;
     });
 
@@ -197,6 +201,18 @@ class _TwitchDeviceLoginDialogState
     );
   }
 
+  Future<void> _copyActivationLink() async {
+    final uri = _session?.verificationUri;
+    if (uri == null) return;
+    await Clipboard.setData(ClipboardData(text: uri.toString()));
+    if (!mounted) return;
+    _linkCopyFeedbackTimer?.cancel();
+    setState(() => _linkCopiedFeedback = true);
+    _linkCopyFeedbackTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _linkCopiedFeedback = false);
+    });
+  }
+
   Future<void> _copyErrorDetails() async {
     final err = _error;
     if (err == null) return;
@@ -228,8 +244,8 @@ class _TwitchDeviceLoginDialogState
     return Dialog(
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Padding(
+        constraints: const BoxConstraints(maxWidth: 490),
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(22),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -478,18 +494,76 @@ class _TwitchDeviceLoginDialogState
         ),
         const SizedBox(height: 14),
 
-        // Primary action: copies code + opens twitch.tv/activate
-        FilledButton.icon(
-          onPressed: _openActivateAndCopy,
-          style: EchoChatSizing.rowButtonStyle(
-            height: 42,
-            backgroundColor: ext.twitchAccent,
-            foregroundColor: Colors.white,
-          ),
-          icon: const Icon(FluentIcons.open_20_regular, size: 19),
-          label: Text(l10n.deviceLoginOpenActivate),
+        // Primary action row: Open twitch.tv/activate + Copy link (uniform height)
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _openActivateAndCopy,
+                style: EchoChatSizing.rowButtonStyle(
+                  height: 42,
+                  backgroundColor: ext.twitchAccent,
+                  foregroundColor: Colors.white,
+                ),
+                icon: const Icon(FluentIcons.open_20_regular, size: 19),
+                label: Text(l10n.deviceLoginOpenActivate),
+              ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              key: const ValueKey<String>('device-login-copy-link'),
+              onPressed: _copyActivationLink,
+              style: EchoChatSizing.rowButtonStyle(height: 42),
+              icon: Icon(
+                _linkCopiedFeedback
+                    ? FluentIcons.checkmark_20_regular
+                    : FluentIcons.link_20_regular,
+                size: 18,
+                color: _linkCopiedFeedback ? const Color(0xFF38D39F) : null,
+              ),
+              label: Text(
+                _linkCopiedFeedback
+                    ? l10n.deviceLoginLinkCopied
+                    : l10n.deviceLoginCopyLink,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+
+        // Clear multi-account browser-session guidance note
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: scheme.secondaryContainer.withValues(alpha: 0.38),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Icon(
+                FluentIcons.info_20_regular,
+                size: 18,
+                color: scheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.deviceLoginOtherAccountNote,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
 
         // Animated waiting state + countdown
         Container(

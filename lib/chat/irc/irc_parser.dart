@@ -47,6 +47,103 @@ class BadgeRef {
   final String version;
 
   String get key => '$id/$version';
+
+  @override
+  bool operator ==(Object other) =>
+      other is BadgeRef && other.id == id && other.version == version;
+
+  @override
+  int get hashCode => Object.hash(id, version);
+
+  @override
+  String toString() => 'BadgeRef($key)';
+}
+
+/// Parsed Twitch `USERSTATE` / `GLOBALUSERSTATE` tags representing the
+/// signed-in user's badges, color, display name, emote sets, and channel roles.
+class UserStateInfo {
+  const UserStateInfo({
+    this.badges = const <BadgeRef>[],
+    this.badgeInfo = const <String, String>{},
+    this.colorHex,
+    this.displayName,
+    this.emoteSets = const <String>[],
+    this.isModTag = false,
+    this.isSubscriberTag = false,
+  });
+
+  factory UserStateInfo.fromTags(Map<String, String> tags) {
+    final badges = IrcParser.parseBadgesTag(tags['badges']);
+    final badgeInfo = IrcParser.parseBadgeInfoTag(tags['badge-info']);
+    final rawColor = tags['color']?.trim();
+    final rawName = tags['display-name']?.trim();
+    final rawSets = tags['emote-sets']?.trim() ?? '';
+    final emoteSets = rawSets.isEmpty
+        ? const <String>[]
+        : rawSets
+              .split(',')
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty)
+              .toList(growable: false);
+    final userType = tags['user-type']?.trim().toLowerCase() ?? '';
+    return UserStateInfo(
+      badges: badges,
+      badgeInfo: badgeInfo,
+      colorHex: (rawColor != null && rawColor.isNotEmpty) ? rawColor : null,
+      displayName: (rawName != null && rawName.isNotEmpty) ? rawName : null,
+      emoteSets: emoteSets,
+      isModTag: tags['mod'] == '1' || userType == 'mod',
+      isSubscriberTag: tags['subscriber'] == '1',
+    );
+  }
+
+  final List<BadgeRef> badges;
+  final Map<String, String> badgeInfo;
+  final String? colorHex;
+  final String? displayName;
+  final List<String> emoteSets;
+  final bool isModTag;
+  final bool isSubscriberTag;
+
+  bool get isBroadcaster =>
+      badges.any((b) => b.id.toLowerCase() == 'broadcaster');
+
+  bool get isStaff => badges.any((b) {
+    final id = b.id.toLowerCase();
+    return id == 'staff' || id == 'admin' || id == 'global_mod';
+  });
+
+  bool get isModerator =>
+      isModTag ||
+      badges.any((b) {
+        final id = b.id.toLowerCase();
+        return id == 'moderator' || id == 'lead_moderator';
+      });
+
+  bool get isVip => badges.any((b) => b.id.toLowerCase() == 'vip');
+
+  bool get isSubscriber =>
+      isSubscriberTag ||
+      badges.any((b) {
+        final id = b.id.toLowerCase();
+        return id == 'subscriber' || id == 'founder';
+      });
+
+  bool get canModerate => isBroadcaster || isModerator;
+
+  int? get subMonths {
+    final raw = badgeInfo['subscriber'] ?? badgeInfo['founder'];
+    return raw == null ? null : int.tryParse(raw);
+  }
+
+  bool hasSameRolesAs(UserStateInfo? other) {
+    if (other == null) return false;
+    return isBroadcaster == other.isBroadcaster &&
+        isStaff == other.isStaff &&
+        isModerator == other.isModerator &&
+        isVip == other.isVip &&
+        isSubscriber == other.isSubscriber;
+  }
 }
 
 class IrcParser {
@@ -219,7 +316,7 @@ class IrcParser {
     return result;
   }
 
-  /// Parses Twitch's `badges` tag (`broadcaster/1,subscriber/12`).
+  /// Parses Twitch's `badges` tag (`broadcaster/1,subscriber/12,bits/1000`).
   static List<BadgeRef> parseBadgesTag(String? tag) {
     if (tag == null || tag.isEmpty) return const <BadgeRef>[];
     final result = <BadgeRef>[];
@@ -230,12 +327,36 @@ class IrcParser {
       if (comma < 0) comma = len;
       final slash = tag.indexOf('/', pos);
       if (slash > pos && slash < comma) {
-        result.add(
-          BadgeRef(
-            id: tag.substring(pos, slash),
-            version: tag.substring(slash + 1, comma),
-          ),
-        );
+        final id = tag.substring(pos, slash).trim();
+        final version = tag.substring(slash + 1, comma).trim();
+        if (id.isNotEmpty && version.isNotEmpty) {
+          result.add(BadgeRef(id: id, version: version));
+        }
+      }
+      pos = comma + 1;
+    }
+    return result;
+  }
+
+  /// Parses Twitch's `badge-info` tag (`subscriber/18,predictions/Blue 1`).
+  ///
+  /// Uses the first `/` inside each comma-separated entry so prediction text
+  /// containing slashes or spaces is preserved intact.
+  static Map<String, String> parseBadgeInfoTag(String? tag) {
+    if (tag == null || tag.isEmpty) return const <String, String>{};
+    final result = <String, String>{};
+    var pos = 0;
+    final len = tag.length;
+    while (pos < len) {
+      var comma = tag.indexOf(',', pos);
+      if (comma < 0) comma = len;
+      final slash = tag.indexOf('/', pos);
+      if (slash > pos && slash < comma) {
+        final id = tag.substring(pos, slash).trim();
+        final info = tag.substring(slash + 1, comma).trim();
+        if (id.isNotEmpty && info.isNotEmpty) {
+          result[id] = info;
+        }
       }
       pos = comma + 1;
     }

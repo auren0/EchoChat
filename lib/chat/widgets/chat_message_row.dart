@@ -12,6 +12,7 @@ import '../../core/emote_engine/shared_emote_clock.dart';
 import '../../core/storage/app_storage.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
+import '../models/badge.dart';
 import '../models/chat_message.dart';
 import '../models/emote.dart';
 import '../models/moderation.dart';
@@ -231,29 +232,13 @@ class ChatMessageRow extends StatelessWidget {
     // 3. Badges
     if (showBadges) {
       for (final badge in message.badges) {
-        final cachedBadge = emoteCache.getSync(badge.cacheKey);
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
             child: SelectionContainer.disabled(
               child: Padding(
                 padding: const EdgeInsets.only(right: 4),
-                child: cachedBadge != null
-                    ? AnimatedEmoteWidget(
-                        emote: cachedBadge,
-                        clock: emoteClock,
-                        height: badgeHeight,
-                        hoverData: badge,
-                      )
-                    : CachedEmoteWidget(
-                        url: badge.url,
-                        cacheKey: badge.cacheKey,
-                        fallbackCode: '',
-                        cache: emoteCache,
-                        clock: emoteClock,
-                        height: badgeHeight,
-                        hoverData: badge,
-                      ),
+                child: _buildBadgeWidget(badge, badgeHeight),
               ),
             ),
           ),
@@ -568,6 +553,76 @@ class ChatMessageRow extends StatelessWidget {
       onCopyMessage: onCopyMessage,
       child: rowBody,
     );
+  }
+
+  Widget _buildBadgeWidget(ChatBadge badge, double badgeHeight) {
+    if (badge.isSvgUrl) {
+      final bg = Color(badge.backgroundColor ?? 0xFFD50014);
+      final icon = _svgBadgeFallbackIcon(badge);
+      return MetaData(
+        metaData: badge,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          width: badgeHeight,
+          height: badgeHeight,
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            icon,
+            size: (badgeHeight * 0.72).clamp(11.0, 16.0),
+            color: Colors.white,
+          ),
+        ),
+      );
+    }
+
+    final cachedBadge = emoteCache.getSync(badge.cacheKey);
+    Widget inner = cachedBadge != null
+        ? AnimatedEmoteWidget(
+            emote: cachedBadge,
+            clock: emoteClock,
+            height: badgeHeight,
+            hoverData: badge,
+          )
+        : CachedEmoteWidget(
+            url: badge.url,
+            cacheKey: badge.cacheKey,
+            fallbackCode: '',
+            cache: emoteCache,
+            clock: emoteClock,
+            height: badgeHeight,
+            hoverData: badge,
+          );
+
+    if (badge.backgroundColor != null) {
+      inner = DecoratedBox(
+        decoration: BoxDecoration(
+          color: Color(badge.backgroundColor!),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: inner,
+        ),
+      );
+    }
+    return inner;
+  }
+
+  static IconData _svgBadgeFallbackIcon(ChatBadge badge) {
+    final lower = '${badge.key} ${badge.title}'.toLowerCase();
+    if (lower.contains('dev')) return FluentIcons.code_20_filled;
+    if (lower.contains('translat')) return FluentIcons.translate_20_filled;
+    if (lower.contains('approv')) {
+      return FluentIcons.checkmark_starburst_20_filled;
+    }
+    if (lower.contains('support') || lower.contains('pro')) {
+      return FluentIcons.heart_20_filled;
+    }
+    return FluentIcons.ribbon_20_filled;
   }
 
   static String _formatCompactDuration(int seconds) {

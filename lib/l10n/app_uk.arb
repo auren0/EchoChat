@@ -313,5 +313,15 @@
   "inactiveTabsAvatarOnly": "Лише аватар",
   "inactiveTabsDesc": "Показувати на неактивних вкладках лише аватар каналу, щоб на панелі вміщувалося більше каналів.",
   "modCannotBanModOrBroadcaster": "Не можна заблокувати або видати таймаут модератору чи стрімеру",
-  "modLogFailedBadge": "ПОМИЛКА"
+  "modLogFailedBadge": "ПОМИЛКА",
+  "accountAdd": "Додати акаунт",
+  "accountSwitch": "Перемкнути",
+  "accountActive": "Активний",
+  "accountSwitching": "Перемикання акаунта…",
+  "accountSwitchTooltip": "Перемикання та керування акаунтами Twitch",
+  "accountRememberPerChannelLabel": "Запам'ятовувати акаунт для кожного каналу",
+  "accountRememberPerChannelDesc": "Автоматично перемикатися на акаунт, використаний на каналі, при виборі його вкладки.",
+  "deviceLoginCopyLink": "Копіювати посилання",
+  "deviceLoginLinkCopied": "Посилання скопійовано",
+  "deviceLoginOtherAccountNote": "Twitch входить під акаунтом, який зараз авторизовано у вашому браузері. Щоб додати інший акаунт, спочатку увійдіть у нього на twitch.tv або відкрийте посилання активації у приватному вікні."
 }

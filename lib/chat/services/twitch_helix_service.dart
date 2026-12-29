@@ -238,6 +238,16 @@ class TwitchHelixService {
   ChannelStreamInfo? getCachedStreamInfo(String login) =>
       _streamInfoCache[login.trim().toLowerCase()];
 
+  /// Clears cached chatter lists (all channels if [channelLogin] is null).
+  void invalidateChatterCache([String? channelLogin]) {
+    if (channelLogin == null) {
+      _chatterListCache.clear();
+      return;
+    }
+    final lower = channelLogin.trim().toLowerCase();
+    _chatterListCache.removeWhere((k, _) => k.contains(':$lower:'));
+  }
+
   /// Fetches channel avatar, live status, uptime, viewer count, stream title,
   /// and category via Helix (`Get Users`, `Get Streams`, `Get Channels`) when
   /// signed in, with public GQL fallback when anonymous. Results are cached.

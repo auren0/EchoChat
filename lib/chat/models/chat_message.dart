@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/emote_engine/animated_emote_widget.dart';
+import '../irc/irc_parser.dart';
 import 'badge.dart';
 import 'emote.dart';
 
@@ -124,6 +125,8 @@ class ChatMessage {
     required this.timestamp,
     this.userColor,
     this.badges = const <ChatBadge>[],
+    this.rawBadgeRefs = const <BadgeRef>[],
+    this.badgeInfo = const <String, String>{},
     this.paint,
     this.reply,
     this.isAction = false,
@@ -152,6 +155,8 @@ class ChatMessage {
   final DateTime timestamp;
   final Color? userColor;
   final List<ChatBadge> badges;
+  final List<BadgeRef> rawBadgeRefs;
+  final Map<String, String> badgeInfo;
   final SevenTvPaint? paint;
   final ReplyContext? reply;
   final bool isAction;
@@ -199,6 +204,8 @@ class ChatMessage {
       timestamp: timestamp,
       userColor: userColor,
       badges: badges ?? this.badges,
+      rawBadgeRefs: rawBadgeRefs,
+      badgeInfo: badgeInfo,
       paint: paint ?? this.paint,
       reply: reply,
       isAction: isAction,

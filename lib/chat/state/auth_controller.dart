@@ -8,7 +8,7 @@ import '../../core/logging/auth_event_logger.dart';
 import '../../core/storage/app_storage.dart';
 import '../services/twitch_auth_service.dart';
 
-/// Connection/session health of the signed-in Twitch account.
+/// Connection/session health of a signed-in Twitch account.
 enum AuthStatus {
   /// No account signed in.
   signedOut,
@@ -26,14 +26,22 @@ enum AuthStatus {
 class AuthState {
   const AuthState({
     this.account,
+    this.accounts = const <AuthAccount>[],
+    this.activeAccountId,
+    this.perAccountStatus = const <String, AuthStatus>{},
     this.status = AuthStatus.signedOut,
+    this.isSwitching = false,
     this.needsRelogin = false,
     this.lastError,
     this.hydrated = false,
   });
 
   final AuthAccount? account;
+  final List<AuthAccount> accounts;
+  final String? activeAccountId;
+  final Map<String, AuthStatus> perAccountStatus;
   final AuthStatus status;
+  final bool isSwitching;
   final bool needsRelogin;
   final String? lastError;
   final bool hydrated;
@@ -41,23 +49,50 @@ class AuthState {
   bool get isSignedIn => account != null;
   bool get isReconnecting =>
       account != null && status == AuthStatus.reconnecting;
+  bool get hasMultipleAccounts => accounts.length > 1;
+
+  AuthAccount? accountById(String id) {
+    for (final a in accounts) {
+      if (a.accountKey == id) return a;
+    }
+    return null;
+  }
+
+  AuthStatus statusForAccount(String id) =>
+      perAccountStatus[id] ?? AuthStatus.signedIn;
 
   AuthState copyWith({
     AuthAccount? account,
     bool clearAccount = false,
+    List<AuthAccount>? accounts,
+    String? activeAccountId,
+    bool clearActiveAccountId = false,
+    Map<String, AuthStatus>? perAccountStatus,
     AuthStatus? status,
+    bool? isSwitching,
     bool? needsRelogin,
     String? lastError,
     bool clearLastError = false,
     bool? hydrated,
   }) {
+    final nextAccounts = accounts ?? this.accounts;
     final nextAccount = clearAccount ? null : (account ?? this.account);
+    final nextActiveId = clearActiveAccountId || clearAccount
+        ? null
+        : (activeAccountId ?? nextAccount?.accountKey ?? this.activeAccountId);
+    final nextPerAccountStatus = perAccountStatus ?? this.perAccountStatus;
     final nextStatus =
         status ??
-        (nextAccount == null ? AuthStatus.signedOut : this.status);
+        (nextAccount == null
+            ? AuthStatus.signedOut
+            : (nextPerAccountStatus[nextAccount.accountKey] ?? this.status));
     return AuthState(
       account: nextAccount,
+      accounts: nextAccounts,
+      activeAccountId: nextActiveId,
+      perAccountStatus: nextPerAccountStatus,
       status: nextAccount == null ? AuthStatus.signedOut : nextStatus,
+      isSwitching: isSwitching ?? this.isSwitching,
       needsRelogin: needsRelogin ?? this.needsRelogin,
       lastError: clearLastError ? null : (lastError ?? this.lastError),
       hydrated: hydrated ?? this.hydrated,
@@ -70,9 +105,9 @@ final authEventLoggerProvider = Provider<AuthEventLogger>((ref) {
   return AuthEventLogger();
 });
 
-/// Optional hooks invoked when [AuthController] updates or clears the active
-/// account, allowing IRC, EventSub, and EmoteRegistry to stay synchronized
-/// without circular provider watches.
+/// Optional hooks invoked when [AuthController] updates, switches, or clears
+/// the active account, allowing IRC, EventSub, and EmoteRegistry to stay
+/// synchronized without circular provider watches.
 @immutable
 class AuthSessionCallbacks {
   const AuthSessionCallbacks({
@@ -84,19 +119,21 @@ class AuthSessionCallbacks {
   final Future<void> Function(AuthAccount account)? onProfileEnriched;
 }
 
-/// Single shared authentication controller for EchoChat.
+/// Single shared multi-account authentication controller for EchoChat.
 ///
 /// Guarantees:
 /// - Single source of truth, never recreated on channel tab switch.
-/// - Single-flight token refresh: concurrent callers share one HTTP refresh.
-/// - Persists the rotated refresh token atomically BEFORE exposing or using
-///   the new access token.
-/// - On a failed refresh (e.g. `invalid_grant`), re-reads token storage ONCE
-///   in case another instance/call already rotated it, and retries once with
-///   the latest refresh token.
-/// - Only signs out on definitive auth rejection (after re-read retry) or
-///   explicit user Sign out; preserves session and retries with exponential
-///   backoff on transient network/timeout/5xx/429 errors.
+/// - Per-account single-flight token refresh: concurrent callers for the same
+///   account share ONE HTTP refresh, while concurrent refreshes for different
+///   accounts execute independently with zero token mixing.
+/// - Persists rotated refresh tokens atomically per-account BEFORE exposing or
+///   using the new access token.
+/// - On a failed refresh (e.g. `invalid_grant`), re-reads that account's token
+///   storage ONCE in case another instance/call already rotated it, and retries
+///   once with the latest refresh token.
+/// - Removing or signing out one account never affects other stored accounts;
+///   removing the active account seamlessly switches to another stored account
+///   or falls back to anonymous read-only mode.
 class AuthController extends Notifier<AuthState> {
   AuthController({
     this._storageOverride,
@@ -116,10 +153,11 @@ class AuthController extends Notifier<AuthState> {
   final Duration _maxRetryDelay;
   final bool _autoSyncIntegrations;
 
-  Timer? _proactiveRefreshTimer;
-  Timer? _retryBackoffTimer;
-  int _retryAttempt = 0;
-  Future<AuthAccount?>? _refreshInFlight;
+  final Map<String, Timer> _proactiveRefreshTimers = <String, Timer>{};
+  final Map<String, Timer> _retryBackoffTimers = <String, Timer>{};
+  final Map<String, int> _retryAttempts = <String, int>{};
+  final Map<String, Future<AuthAccount?>> _refreshInFlightByAccount =
+      <String, Future<AuthAccount?>>{};
 
   AppStorage Function()? _storageReader;
   TwitchAuthService Function()? _authServiceReader;
@@ -150,10 +188,15 @@ class AuthController extends Notifier<AuthState> {
   @override
   AuthState build() {
     ref.onDispose(() {
-      _proactiveRefreshTimer?.cancel();
-      _proactiveRefreshTimer = null;
-      _retryBackoffTimer?.cancel();
-      _retryBackoffTimer = null;
+      for (final t in _proactiveRefreshTimers.values) {
+        t.cancel();
+      }
+      _proactiveRefreshTimers.clear();
+      for (final t in _retryBackoffTimers.values) {
+        t.cancel();
+      }
+      _retryBackoffTimers.clear();
+      _retryAttempts.clear();
     });
     return const AuthState();
   }
@@ -161,20 +204,39 @@ class AuthController extends Notifier<AuthState> {
   static String _normalizeToken(String raw) =>
       raw.replaceFirst(RegExp(r'^oauth:', caseSensitive: false), '').trim();
 
-  /// Hydrates auth state from loaded settings (called once on startup).
-  Future<AuthAccount?> hydrate(AuthAccount? loadedAccount) async {
+  static AuthAccount _normalizeAccount(AuthAccount account) =>
+      account.copyWith(accessToken: _normalizeToken(account.accessToken));
+
+  /// Hydrates a single legacy account (backwards-compatible entry point).
+  Future<AuthAccount?> hydrate(AuthAccount? loadedAccount) {
+    return hydrateAccounts(
+      accounts: loadedAccount != null
+          ? <AuthAccount>[loadedAccount]
+          : const <AuthAccount>[],
+      activeAccountId: loadedAccount?.accountKey,
+    );
+  }
+
+  /// Hydrates all stored accounts and activates [activeAccountId] on startup.
+  Future<AuthAccount?> hydrateAccounts({
+    required List<AuthAccount> accounts,
+    String? activeAccountId,
+  }) async {
     // Never overwrite an active account if the user signed in before startup
     // hydration completed.
-    if (state.account != null) {
+    if (state.account != null || state.accounts.isNotEmpty) {
       if (!state.hydrated) {
         state = state.copyWith(hydrated: true);
       }
       return state.account;
     }
 
-    if (loadedAccount == null) {
+    if (accounts.isEmpty) {
       state = state.copyWith(
         clearAccount: true,
+        accounts: const <AuthAccount>[],
+        clearActiveAccountId: true,
+        perAccountStatus: const <String, AuthStatus>{},
         status: AuthStatus.signedOut,
         hydrated: true,
       );
@@ -182,12 +244,34 @@ class AuthController extends Notifier<AuthState> {
       return null;
     }
 
-    final normalizedLoaded = loadedAccount.copyWith(
-      accessToken: _normalizeToken(loadedAccount.accessToken),
-    );
+    final normalizedList = <AuthAccount>[];
+    final seen = <String>{};
+    for (final raw in accounts) {
+      final norm = _normalizeAccount(raw);
+      if (seen.add(norm.accountKey)) {
+        normalizedList.add(norm);
+      }
+    }
+
+    AuthAccount active = normalizedList.first;
+    if (activeAccountId != null && activeAccountId.isNotEmpty) {
+      for (final a in normalizedList) {
+        if (a.accountKey == activeAccountId) {
+          active = a;
+          break;
+        }
+      }
+    }
+
+    final statuses = <String, AuthStatus>{
+      for (final a in normalizedList) a.accountKey: AuthStatus.signedIn,
+    };
 
     state = state.copyWith(
-      account: normalizedLoaded,
+      account: active,
+      accounts: List<AuthAccount>.unmodifiable(normalizedList),
+      activeAccountId: active.accountKey,
+      perAccountStatus: Map<String, AuthStatus>.unmodifiable(statuses),
       status: AuthStatus.signedIn,
       needsRelogin: false,
       clearLastError: true,
@@ -196,13 +280,20 @@ class AuthController extends Notifier<AuthState> {
     _logger.log(
       'auth_hydrated',
       details:
-          'login=${normalizedLoaded.login} hasRefresh=${normalizedLoaded.canRefresh}',
+          'count=${normalizedList.length} activeLogin=${active.login} hasRefresh=${active.canRefresh}',
     );
 
-    AuthAccount activeAccount = normalizedLoaded;
-    if (normalizedLoaded.canRefresh &&
-        normalizedLoaded.isExpiringSoon(now: _clock())) {
+    // Schedule proactive refresh for all inactive accounts.
+    for (final a in normalizedList) {
+      if (a.accountKey != active.accountKey) {
+        _scheduleProactiveRefresh(a);
+      }
+    }
+
+    AuthAccount activeAccount = active;
+    if (active.canRefresh && active.isExpiringSoon(now: _clock())) {
       final refreshed = await refreshToken(
+        accountId: active.accountKey,
         force: true,
         reason: 'startup_expiring_soon',
       );
@@ -210,10 +301,11 @@ class AuthController extends Notifier<AuthState> {
       if (refreshed != null) {
         activeAccount = refreshed;
       } else if (state.account == null) {
-        // Definitive refresh failure signed the user out.
+        // Definitive refresh failure signed out the only account.
         return null;
       } else {
-        // Transient error kept session in reconnecting mode.
+        // Either transient error kept session in reconnecting mode, or we fell
+        // back to another healthy stored account.
         activeAccount = state.account!;
       }
     } else {
@@ -226,21 +318,53 @@ class AuthController extends Notifier<AuthState> {
     return activeAccount;
   }
 
-  /// Signs in (or replaces) the active Twitch account.
+  /// Adds or updates a Twitch account and optionally makes it active.
   /// Persists tokens atomically BEFORE updating state or notifying clients.
-  Future<void> setAccount(
+  Future<void> addOrUpdateAccount(
     AuthAccount account, {
+    bool makeActive = true,
     String reason = 'sign_in',
   }) async {
-    final normalized = account.copyWith(
-      accessToken: _normalizeToken(account.accessToken),
-    );
-    _cancelRetryTimer();
+    final normalized = _normalizeAccount(account);
+    final key = normalized.accountKey;
+    _cancelRetryTimer(key);
+
+    final nextList = <AuthAccount>[];
+    var replaced = false;
+    for (final existing in state.accounts) {
+      if (existing.accountKey == key) {
+        nextList.add(normalized);
+        replaced = true;
+      } else {
+        nextList.add(existing);
+      }
+    }
+    if (!replaced) {
+      nextList.add(normalized);
+    }
+
+    final shouldActivate = makeActive || state.account == null;
+    final nextActive = shouldActivate ? normalized : state.account!;
+    final nextActiveId = nextActive.accountKey;
+
     await _storage.saveAccount(normalized);
+    if (shouldActivate && nextList.length > 1) {
+      await _storage.setActiveAccountId(
+        nextActiveId,
+        allAccounts: nextList,
+      );
+    }
     if (!ref.mounted) return;
+
+    final nextStatuses = Map<String, AuthStatus>.from(state.perAccountStatus)
+      ..[key] = AuthStatus.signedIn;
+
     state = state.copyWith(
-      account: normalized,
-      status: AuthStatus.signedIn,
+      account: nextActive,
+      accounts: List<AuthAccount>.unmodifiable(nextList),
+      activeAccountId: nextActiveId,
+      perAccountStatus: Map<String, AuthStatus>.unmodifiable(nextStatuses),
+      status: nextStatuses[nextActiveId] ?? AuthStatus.signedIn,
       needsRelogin: false,
       clearLastError: true,
       hydrated: true,
@@ -249,22 +373,116 @@ class AuthController extends Notifier<AuthState> {
     _logger.log(
       'auth_account_set',
       details:
-          'reason=$reason login=${normalized.login} hasRefresh=${normalized.canRefresh}',
+          'reason=$reason login=${normalized.login} active=$shouldActivate total=${nextList.length} hasRefresh=${normalized.canRefresh}',
     );
-    if (_autoSyncIntegrations) {
+    if (shouldActivate && _autoSyncIntegrations) {
       await _callbacks.onAccountChanged?.call(normalized);
     }
   }
 
-  /// Updates non-secret profile metadata (e.g. avatarUrl/displayName) without
-  /// overwriting any newer access/refresh token that rotated concurrently.
+  /// Signs in (or replaces) the active Twitch account (backwards-compatible).
+  Future<void> setAccount(
+    AuthAccount account, {
+    String reason = 'sign_in',
+  }) {
+    return addOrUpdateAccount(account, reason: reason);
+  }
+
+  /// Switches the active account to [accountId], reconnecting IRC, EventSub,
+  /// Helix, and re-evaluating channel roles without losing open tabs or chat
+  /// history.
+  Future<bool> switchAccount(String accountId) async {
+    final target = state.accountById(accountId);
+    if (target == null) return false;
+    if (state.activeAccountId == target.accountKey && !state.isSwitching) {
+      return true;
+    }
+
+    state = state.copyWith(isSwitching: true, clearLastError: true);
+    _logger.log(
+      'auth_account_switch_started',
+      details: 'targetLogin=${target.login}',
+    );
+
+    try {
+      AuthAccount effectiveTarget = target;
+      if (effectiveTarget.canRefresh &&
+          effectiveTarget.isExpiringSoon(now: _clock())) {
+        final refreshed = await refreshToken(
+          accountId: effectiveTarget.accountKey,
+          force: true,
+          reason: 'account_switch_expiring',
+        );
+        if (!ref.mounted) return false;
+        if (refreshed != null) {
+          effectiveTarget = refreshed;
+        } else {
+          // If definitive refresh failure removed the target account, abort switch.
+          final stillPresent = state.accountById(accountId);
+          if (stillPresent == null) {
+            state = state.copyWith(isSwitching: false);
+            return false;
+          }
+          effectiveTarget = stillPresent;
+        }
+      }
+
+      await _storage.setActiveAccountId(
+        effectiveTarget.accountKey,
+        allAccounts: state.accounts,
+      );
+      if (!ref.mounted) return false;
+
+      final targetStatus =
+          state.perAccountStatus[effectiveTarget.accountKey] ??
+          AuthStatus.signedIn;
+      state = state.copyWith(
+        account: effectiveTarget,
+        activeAccountId: effectiveTarget.accountKey,
+        status: targetStatus,
+        needsRelogin: false,
+      );
+
+      if (_autoSyncIntegrations) {
+        await _callbacks.onAccountChanged?.call(effectiveTarget);
+      }
+      if (!ref.mounted) return false;
+
+      _scheduleProactiveRefresh(effectiveTarget);
+      _logger.log(
+        'auth_account_switched',
+        details: 'activeLogin=${effectiveTarget.login}',
+      );
+      return true;
+    } finally {
+      if (ref.mounted) {
+        state = state.copyWith(isSwitching: false);
+      }
+    }
+  }
+
+  /// Updates non-secret profile metadata (e.g. avatarUrl/displayName) for the
+  /// matching account without overwriting any newer access/refresh token that
+  /// rotated concurrently.
   Future<void> updateProfileMetadata({
     required String login,
+    String? accountId,
     String? displayName,
     String? avatarUrl,
   }) async {
-    final current = state.account;
-    if (current == null || current.login != login) return;
+    AuthAccount? current;
+    if (accountId != null && accountId.isNotEmpty) {
+      current = state.accountById(accountId);
+    } else {
+      for (final a in state.accounts) {
+        if (a.login.toLowerCase() == login.toLowerCase()) {
+          current = a;
+          break;
+        }
+      }
+    }
+    if (current == null) return;
+
     final updated = current.copyWith(
       displayName: (displayName != null && displayName.isNotEmpty)
           ? displayName
@@ -277,64 +495,73 @@ class AuthController extends Notifier<AuthState> {
         updated.avatarUrl == current.avatarUrl) {
       return;
     }
-    state = state.copyWith(account: updated);
+    _replaceAccountInState(updated);
     await _storage.saveAccount(updated);
   }
 
-  /// Single-flight token refresh.
+  /// Per-account single-flight token refresh.
   ///
-  /// Concurrent callers share the exact same in-flight Future and trigger at
-  /// most ONE HTTP `POST /oauth2/token` refresh request.
-  ///
-  /// If [failedAccessToken] is supplied and the current token in memory has
-  /// already rotated away from it, returns the current account immediately
-  /// without issuing another refresh request.
+  /// Concurrent callers for the same [accountId] (defaulting to the active
+  /// account) share the exact same in-flight Future and trigger at most ONE
+  /// HTTP `POST /oauth2/token` refresh request. Concurrent refreshes for two
+  /// different accounts run independently and produce exactly one request each.
   Future<AuthAccount?> refreshToken({
+    String? accountId,
     bool force = false,
     String? failedAccessToken,
     String reason = 'manual',
   }) {
+    final targetId = accountId ?? state.activeAccountId;
+    if (targetId == null || targetId.isEmpty) {
+      return Future<AuthAccount?>.value();
+    }
+
     final normalizedFailed = failedAccessToken != null
         ? _normalizeToken(failedAccessToken)
         : null;
-    final existing = state.account;
+    final existing = state.accountById(targetId);
     if (existing != null &&
         normalizedFailed != null &&
         normalizedFailed.isNotEmpty &&
         _normalizeToken(existing.accessToken) != normalizedFailed) {
       _logger.log(
         'refresh_skipped_already_rotated',
-        details: 'reason=$reason',
+        details: 'reason=$reason login=${existing.login}',
       );
       return Future<AuthAccount?>.value(existing);
     }
 
-    final inFlight = _refreshInFlight;
+    final inFlight = _refreshInFlightByAccount[targetId];
     if (inFlight != null) {
-      _logger.log('refresh_coalesced', details: 'reason=$reason');
+      _logger.log(
+        'refresh_coalesced',
+        details: 'reason=$reason login=${existing?.login ?? targetId}',
+      );
       return inFlight;
     }
 
     final future = _performRefresh(
+      targetAccountId: targetId,
       force: force,
       failedAccessToken: normalizedFailed,
       reason: reason,
     );
-    _refreshInFlight = future;
+    _refreshInFlightByAccount[targetId] = future;
     future.whenComplete(() {
-      if (identical(_refreshInFlight, future)) {
-        _refreshInFlight = null;
+      if (identical(_refreshInFlightByAccount[targetId], future)) {
+        _refreshInFlightByAccount.remove(targetId);
       }
     });
     return future;
   }
 
   Future<AuthAccount?> _performRefresh({
+    required String targetAccountId,
     required bool force,
     required String? failedAccessToken,
     required String reason,
   }) async {
-    var account = state.account;
+    var account = state.accountById(targetAccountId);
     if (account == null) return null;
 
     if (failedAccessToken != null &&
@@ -342,7 +569,7 @@ class AuthController extends Notifier<AuthState> {
         account.accessToken != failedAccessToken) {
       _logger.log(
         'refresh_skipped_already_rotated',
-        details: 'reason=$reason',
+        details: 'reason=$reason login=${account.login}',
       );
       return account;
     }
@@ -353,8 +580,9 @@ class AuthController extends Notifier<AuthState> {
 
     var refreshToken = account.refreshToken?.trim() ?? '';
     if (refreshToken.isEmpty) {
-      // Re-read storage once in case a refresh token was persisted on disk.
-      final stored = await _storage.readTokens();
+      // Re-read storage once for THIS account in case a refresh token was
+      // persisted on disk.
+      final stored = await _storage.readTokensForAccount(targetAccountId);
       if (!ref.mounted) return null;
       if (stored != null &&
           stored.refreshToken != null &&
@@ -364,15 +592,17 @@ class AuthController extends Notifier<AuthState> {
           refreshToken: stored.refreshToken,
           expiresAt: stored.expiresAt ?? account.expiresAt,
         );
-        state = state.copyWith(account: account);
+        _replaceAccountInState(account);
         refreshToken = stored.refreshToken!;
       } else {
         if (force) {
           _logger.log(
             'refresh_failed_definitive',
-            details: 'reason=$reason cause=no_refresh_token',
+            details:
+                'reason=$reason login=${account.login} cause=no_refresh_token',
           );
-          await signOut(
+          await signOutAccount(
+            targetAccountId,
             userInitiated: false,
             needsRelogin: true,
             reason: 'no_refresh_token',
@@ -382,7 +612,10 @@ class AuthController extends Notifier<AuthState> {
       }
     }
 
-    _logger.log('refresh_started', details: 'reason=$reason');
+    _logger.log(
+      'refresh_started',
+      details: 'reason=$reason login=${account.login}',
+    );
 
     try {
       return await _exchangeAndPersist(
@@ -394,7 +627,7 @@ class AuthController extends Notifier<AuthState> {
       if (!ref.mounted) return null;
 
       if (e.isTransient) {
-        _handleTransientRefreshError(e, reason: reason);
+        _handleTransientRefreshError(targetAccountId, e, reason: reason);
         return null;
       }
 
@@ -408,33 +641,33 @@ class AuthController extends Notifier<AuthState> {
         );
       }
 
-      // Unexpected non-definitive error: preserve session and retry with backoff.
-      _handleTransientRefreshError(e, reason: reason);
+      _handleTransientRefreshError(targetAccountId, e, reason: reason);
       return null;
     } catch (e) {
       if (!ref.mounted) return null;
       _logger.log(
         'refresh_failed_transient',
-        details: 'reason=$reason unexpected=$e',
+        details: 'reason=$reason login=${account.login} unexpected=$e',
       );
-      state = state.copyWith(
-        status: AuthStatus.reconnecting,
+      _setAccountStatus(
+        targetAccountId,
+        AuthStatus.reconnecting,
         lastError: 'transientError',
       );
-      _scheduleRetryBackoff();
+      _scheduleRetryBackoff(targetAccountId);
       return null;
     }
   }
 
   /// Exchanges [refreshTokenToUse] via `POST /oauth2/token`, atomically
-  /// persists the NEW refresh + access tokens to storage BEFORE updating
-  /// in-memory state or notifying consumers, then schedules background
-  /// validation/profile enrichment.
+  /// persists the NEW refresh + access tokens to storage for THIS account
+  /// BEFORE updating in-memory state or notifying consumers.
   Future<AuthAccount> _exchangeAndPersist({
     required AuthAccount account,
     required String refreshTokenToUse,
     required String reason,
   }) async {
+    final targetId = account.accountKey;
     final tokens = await _authService.exchangeRefreshToken(
       clientId: account.clientId,
       refreshToken: refreshTokenToUse,
@@ -455,26 +688,31 @@ class AuthController extends Notifier<AuthState> {
       scopes: tokens.scopes.isNotEmpty ? tokens.scopes : account.scopes,
     );
 
+    // Ensure the account wasn't signed out while the HTTP refresh was in flight.
+    if (!ref.mounted || state.accountById(targetId) == null) {
+      return updated;
+    }
+
     // CRITICAL: Persist the rotated refresh token atomically BEFORE using or
     // returning the new access token.
     await _storage.saveAccount(updated);
-    if (!ref.mounted) return updated;
+    if (!ref.mounted || state.accountById(targetId) == null) return updated;
 
-    _cancelRetryTimer();
-    state = state.copyWith(
-      account: updated,
+    _cancelRetryTimer(targetId);
+    _replaceAccountInState(
+      updated,
       status: AuthStatus.signedIn,
-      needsRelogin: false,
-      clearLastError: true,
+      clearLastErrorIfActive: true,
     );
     _scheduleProactiveRefresh(updated);
     _logger.log(
       'refresh_succeeded',
       details:
-          'reason=$reason rotated=${nextRefresh != refreshTokenToUse} expiresAt=${nextExpiresAt?.toUtc().toIso8601String() ?? "unknown"}',
+          'reason=$reason login=${updated.login} rotated=${nextRefresh != refreshTokenToUse} expiresAt=${nextExpiresAt?.toUtc().toIso8601String() ?? "unknown"}',
     );
 
-    if (_autoSyncIntegrations) {
+    final isActive = state.activeAccountId == targetId;
+    if (isActive && _autoSyncIntegrations) {
       unawaited(_callbacks.onAccountChanged?.call(updated));
     }
     unawaited(_revalidateSilently(updated));
@@ -482,9 +720,9 @@ class AuthController extends Notifier<AuthState> {
   }
 
   /// After a definitive refresh error (`invalid_grant` / 400 / 401), re-reads
-  /// token storage ONCE (another call or app instance may have already rotated
-  /// the refresh token). Retries once with the latest refresh token; only signs
-  /// out if no newer token exists or the retry also fails definitively.
+  /// token storage for THIS account ONCE. Retries once with the latest refresh
+  /// token; only signs out THIS account if no newer token exists or the retry
+  /// also fails definitively.
   Future<AuthAccount?> _recoverViaStorageRereadOrSignOut({
     required AuthAccount account,
     required String triedRefreshToken,
@@ -492,21 +730,22 @@ class AuthController extends Notifier<AuthState> {
     required TwitchAuthException initialError,
     required String reason,
   }) async {
+    final targetId = account.accountKey;
     _logger.log(
       'refresh_failed_definitive_rereading_storage',
       details:
-          'reason=$reason httpStatus=${initialError.httpStatus} oauthError=${initialError.oauthError ?? initialError.code.name}',
+          'reason=$reason login=${account.login} httpStatus=${initialError.httpStatus} oauthError=${initialError.oauthError ?? initialError.code.name}',
     );
 
-    final stored = await _storage.readTokens();
-    if (!ref.mounted) return null;
+    final stored = await _storage.readTokensForAccount(targetId);
+    if (!ref.mounted || state.accountById(targetId) == null) return null;
 
     if (stored != null) {
       final storedRefresh = stored.refreshToken?.trim() ?? '';
       if (storedRefresh.isNotEmpty && storedRefresh != triedRefreshToken) {
         _logger.log(
           'refresh_reread_found_newer_token',
-          details: 'reason=$reason retrying_once',
+          details: 'reason=$reason login=${account.login} retrying_once',
         );
         try {
           return await _exchangeAndPersist(
@@ -522,6 +761,7 @@ class AuthController extends Notifier<AuthState> {
           if (!ref.mounted) return null;
           if (retryErr.isTransient) {
             _handleTransientRefreshError(
+              targetId,
               retryErr,
               reason: '${reason}_reread_retry',
             );
@@ -530,19 +770,20 @@ class AuthController extends Notifier<AuthState> {
           _logger.log(
             'refresh_reread_retry_failed_definitive',
             details:
-                'httpStatus=${retryErr.httpStatus} oauthError=${retryErr.oauthError ?? retryErr.code.name}',
+                'login=${account.login} httpStatus=${retryErr.httpStatus} oauthError=${retryErr.oauthError ?? retryErr.code.name}',
           );
         } catch (e) {
           if (!ref.mounted) return null;
           _logger.log(
             'refresh_reread_retry_failed_transient',
-            details: '$e',
+            details: 'login=${account.login} $e',
           );
-          state = state.copyWith(
-            status: AuthStatus.reconnecting,
+          _setAccountStatus(
+            targetId,
+            AuthStatus.reconnecting,
             lastError: 'transientError',
           );
-          _scheduleRetryBackoff();
+          _scheduleRetryBackoff(targetId);
           return null;
         }
       } else if (stored.accessToken.isNotEmpty &&
@@ -558,19 +799,18 @@ class AuthController extends Notifier<AuthState> {
               : account.refreshToken,
           expiresAt: stored.expiresAt ?? account.expiresAt,
         );
-        _cancelRetryTimer();
-        state = state.copyWith(
-          account: adopted,
+        _cancelRetryTimer(targetId);
+        _replaceAccountInState(
+          adopted,
           status: AuthStatus.signedIn,
-          needsRelogin: false,
-          clearLastError: true,
+          clearLastErrorIfActive: true,
         );
         _scheduleProactiveRefresh(adopted);
         _logger.log(
           'refresh_reread_adopted_access_token',
-          details: 'reason=$reason',
+          details: 'reason=$reason login=${adopted.login}',
         );
-        if (_autoSyncIntegrations) {
+        if (state.activeAccountId == targetId && _autoSyncIntegrations) {
           unawaited(_callbacks.onAccountChanged?.call(adopted));
         }
         return adopted;
@@ -580,9 +820,10 @@ class AuthController extends Notifier<AuthState> {
     _logger.log(
       'refresh_failed_definitive_signing_out',
       details:
-          'reason=$reason httpStatus=${initialError.httpStatus} code=${initialError.code.name}',
+          'reason=$reason login=${account.login} httpStatus=${initialError.httpStatus} code=${initialError.code.name}',
     );
-    await signOut(
+    await signOutAccount(
+      targetId,
       userInitiated: false,
       needsRelogin: true,
       reason: 'definitive_${initialError.code.name}',
@@ -590,51 +831,99 @@ class AuthController extends Notifier<AuthState> {
     return null;
   }
 
+  void _replaceAccountInState(
+    AuthAccount updated, {
+    AuthStatus? status,
+    bool clearLastErrorIfActive = false,
+  }) {
+    final targetId = updated.accountKey;
+    final nextAccounts = state.accounts
+        .map((a) => a.accountKey == targetId ? updated : a)
+        .toList(growable: false);
+    final isActive = state.activeAccountId == targetId;
+    final nextStatuses = Map<String, AuthStatus>.from(state.perAccountStatus);
+    if (status != null) {
+      nextStatuses[targetId] = status;
+    }
+    state = state.copyWith(
+      account: isActive ? updated : state.account,
+      accounts: List<AuthAccount>.unmodifiable(nextAccounts),
+      perAccountStatus: Map<String, AuthStatus>.unmodifiable(nextStatuses),
+      status: isActive ? (status ?? state.status) : state.status,
+      needsRelogin: isActive && clearLastErrorIfActive
+          ? false
+          : state.needsRelogin,
+      clearLastError: isActive && clearLastErrorIfActive,
+    );
+  }
+
+  void _setAccountStatus(
+    String accountId,
+    AuthStatus status, {
+    String? lastError,
+  }) {
+    final nextStatuses = Map<String, AuthStatus>.from(state.perAccountStatus)
+      ..[accountId] = status;
+    final isActive = state.activeAccountId == accountId;
+    state = state.copyWith(
+      perAccountStatus: Map<String, AuthStatus>.unmodifiable(nextStatuses),
+      status: isActive ? status : state.status,
+      lastError: isActive ? lastError : state.lastError,
+    );
+  }
+
   void _handleTransientRefreshError(
+    String accountId,
     TwitchAuthException error, {
     required String reason,
   }) {
     _logger.log(
       'refresh_failed_transient',
       details:
-          'reason=$reason code=${error.code.name} httpStatus=${error.httpStatus}',
+          'reason=$reason accountId=$accountId code=${error.code.name} httpStatus=${error.httpStatus}',
     );
-    state = state.copyWith(
-      status: AuthStatus.reconnecting,
+    _setAccountStatus(
+      accountId,
+      AuthStatus.reconnecting,
       lastError: error.code.name,
     );
-    _scheduleRetryBackoff();
+    _scheduleRetryBackoff(accountId);
   }
 
-  void _scheduleRetryBackoff() {
-    _retryBackoffTimer?.cancel();
-    final exponent = math.min(_retryAttempt, 6);
+  void _scheduleRetryBackoff(String accountId) {
+    _retryBackoffTimers.remove(accountId)?.cancel();
+    final attempt = _retryAttempts[accountId] ?? 0;
+    final exponent = math.min(attempt, 6);
     final delayMs = math.min(
       _initialRetryDelay.inMilliseconds * (1 << exponent),
       _maxRetryDelay.inMilliseconds,
     );
-    _retryAttempt++;
+    final nextAttempt = attempt + 1;
+    _retryAttempts[accountId] = nextAttempt;
     final delay = Duration(milliseconds: delayMs);
     _logger.log(
       'refresh_retry_scheduled',
-      details: 'attempt=$_retryAttempt delayMs=$delayMs',
+      details: 'accountId=$accountId attempt=$nextAttempt delayMs=$delayMs',
     );
-    _retryBackoffTimer = Timer(delay, () {
-      if (!ref.mounted || state.account == null) return;
+    _retryBackoffTimers[accountId] = Timer(delay, () {
+      if (!ref.mounted || state.accountById(accountId) == null) return;
       // ignore: unawaited_futures
-      refreshToken(force: true, reason: 'backoff_retry_$_retryAttempt');
+      refreshToken(
+        accountId: accountId,
+        force: true,
+        reason: 'backoff_retry_$nextAttempt',
+      );
     });
   }
 
-  void _cancelRetryTimer() {
-    _retryBackoffTimer?.cancel();
-    _retryBackoffTimer = null;
-    _retryAttempt = 0;
+  void _cancelRetryTimer(String accountId) {
+    _retryBackoffTimers.remove(accountId)?.cancel();
+    _retryAttempts.remove(accountId);
   }
 
   void _scheduleProactiveRefresh(AuthAccount account) {
-    _proactiveRefreshTimer?.cancel();
-    _proactiveRefreshTimer = null;
+    final key = account.accountKey;
+    _proactiveRefreshTimers.remove(key)?.cancel();
     if (!account.canRefresh || account.expiresAt == null) return;
     final now = _clock();
     const leadTime = Duration(minutes: 5);
@@ -642,10 +931,14 @@ class AuthController extends Notifier<AuthState> {
     final delay = refreshAt.isAfter(now)
         ? refreshAt.difference(now)
         : const Duration(seconds: 1);
-    _proactiveRefreshTimer = Timer(delay, () {
-      if (!ref.mounted || state.account == null) return;
+    _proactiveRefreshTimers[key] = Timer(delay, () {
+      if (!ref.mounted || state.accountById(key) == null) return;
       // ignore: unawaited_futures
-      refreshToken(force: true, reason: 'proactive_expiry');
+      refreshToken(
+        accountId: key,
+        force: true,
+        reason: 'proactive_expiry',
+      );
     });
   }
 
@@ -657,8 +950,8 @@ class AuthController extends Notifier<AuthState> {
         refreshToken: refreshed.refreshToken,
       );
       if (!ref.mounted) return;
-      final current = state.account;
-      // Only merge if the same account is still active and hasn't rotated again.
+      final current = state.accountById(refreshed.accountKey);
+      // Only merge if this account still exists and hasn't rotated again.
       if (current == null || current.accessToken != refreshed.accessToken) {
         return;
       }
@@ -675,7 +968,7 @@ class AuthController extends Notifier<AuthState> {
         scopes: validated.scopes.isNotEmpty ? validated.scopes : current.scopes,
         expiresAt: validated.expiresAt ?? current.expiresAt,
       );
-      state = state.copyWith(account: merged);
+      _replaceAccountInState(merged);
       await _storage.saveAccount(merged);
       if (_autoSyncIntegrations) {
         await _callbacks.onProfileEnriched?.call(merged);
@@ -685,33 +978,96 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
-  /// Signs out the current account (either user-initiated or definitive auth
-  /// failure). Clears persisted tokens and notifies IRC/EventSub.
+  /// Signs out a specific account [accountId].
+  ///
+  /// - Never affects any other stored account's tokens or timers.
+  /// - If [accountId] was active, switches to another stored account or to
+  ///   anonymous (read-only) mode when no accounts remain.
+  Future<void> signOutAccount(
+    String accountId, {
+    bool userInitiated = true,
+    bool needsRelogin = false,
+    String? reason,
+  }) async {
+    final removed = state.accountById(accountId);
+    _proactiveRefreshTimers.remove(accountId)?.cancel();
+    _cancelRetryTimer(accountId);
+
+    final wasActive = state.activeAccountId == accountId;
+    final remaining = state.accounts
+        .where((a) => a.accountKey != accountId)
+        .toList(growable: false);
+    final nextStatuses = Map<String, AuthStatus>.from(state.perAccountStatus)
+      ..remove(accountId);
+
+    final AuthAccount? nextActive = wasActive
+        ? (remaining.isNotEmpty ? remaining.first : null)
+        : state.account;
+
+    state = state.copyWith(
+      account: nextActive,
+      clearAccount: nextActive == null,
+      accounts: List<AuthAccount>.unmodifiable(remaining),
+      activeAccountId: nextActive?.accountKey,
+      clearActiveAccountId: nextActive == null,
+      perAccountStatus: Map<String, AuthStatus>.unmodifiable(nextStatuses),
+      status: nextActive == null
+          ? AuthStatus.signedOut
+          : (nextStatuses[nextActive.accountKey] ?? AuthStatus.signedIn),
+      needsRelogin: nextActive == null && !userInitiated ? needsRelogin : false,
+      clearLastError: true,
+    );
+
+    if (remaining.isEmpty) {
+      await _storage.clearAccount();
+    } else {
+      await _storage.removeAccount(
+        accountId,
+        remainingAccounts: remaining,
+        nextActiveAccountId: nextActive?.accountKey,
+      );
+    }
+
+    _logger.log(
+      'auth_signed_out',
+      details:
+          'userInitiated=$userInitiated needsRelogin=$needsRelogin reason=${reason ?? (userInitiated ? "user_action" : "unknown")} prevLogin=${removed?.login ?? "(none)"} remaining=${remaining.length}',
+    );
+
+    if (wasActive && _autoSyncIntegrations) {
+      await _callbacks.onAccountChanged?.call(nextActive);
+    }
+  }
+
+  /// Signs out the currently active account (backwards-compatible).
   Future<void> signOut({
     bool userInitiated = true,
     bool needsRelogin = false,
     String? reason,
   }) async {
-    _proactiveRefreshTimer?.cancel();
-    _proactiveRefreshTimer = null;
-    _cancelRetryTimer();
-
-    final prevLogin = state.account?.login;
-    state = state.copyWith(
-      clearAccount: true,
-      status: AuthStatus.signedOut,
-      needsRelogin: userInitiated ? false : needsRelogin,
-      clearLastError: true,
-    );
-    await _storage.clearAccount();
-    _logger.log(
-      'auth_signed_out',
-      details:
-          'userInitiated=$userInitiated needsRelogin=$needsRelogin reason=${reason ?? (userInitiated ? "user_action" : "unknown")} prevLogin=${prevLogin ?? "(none)"}',
-    );
-    if (_autoSyncIntegrations) {
-      await _callbacks.onAccountChanged?.call(null);
+    final activeId = state.activeAccountId;
+    if (activeId == null || activeId.isEmpty) {
+      state = state.copyWith(
+        clearAccount: true,
+        accounts: const <AuthAccount>[],
+        clearActiveAccountId: true,
+        perAccountStatus: const <String, AuthStatus>{},
+        status: AuthStatus.signedOut,
+        needsRelogin: userInitiated ? false : needsRelogin,
+        clearLastError: true,
+      );
+      await _storage.clearAccount();
+      if (_autoSyncIntegrations) {
+        await _callbacks.onAccountChanged?.call(null);
+      }
+      return;
     }
+    await signOutAccount(
+      activeId,
+      userInitiated: userInitiated,
+      needsRelogin: needsRelogin,
+      reason: reason,
+    );
   }
 
   /// Formats a redacted diagnostic log safe to copy to clipboard for support.

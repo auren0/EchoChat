@@ -1065,4 +1065,37 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get modLogFailedBadge => 'NEPAVYKO';
+
+  @override
+  String get accountAdd => 'Pridėti paskyrą';
+
+  @override
+  String get accountSwitch => 'Perjungti';
+
+  @override
+  String get accountActive => 'Aktyvi';
+
+  @override
+  String get accountSwitching => 'Perjungiama paskyra…';
+
+  @override
+  String get accountSwitchTooltip => 'Perjungti arba tvarkyti Twitch paskyras';
+
+  @override
+  String get accountRememberPerChannelLabel =>
+      'Prisiminti paskyrą kiekvienam kanalui';
+
+  @override
+  String get accountRememberPerChannelDesc =>
+      'Automatiškai perjungti į kanale naudotą paskyrą pasirinkus jo skirtuką.';
+
+  @override
+  String get deviceLoginCopyLink => 'Kopijuoti nuorodą';
+
+  @override
+  String get deviceLoginLinkCopied => 'Nuoroda nukopijuota';
+
+  @override
+  String get deviceLoginOtherAccountNote =>
+      '„Twitch“ prisijungia su ta paskyra, kuri šiuo metu prijungta jūsų naršyklėje. Norėdami pridėti kitą paskyrą, pirmiausia prisijunkite prie jos svetainėje twitch.tv arba atidarykite aktyvinimo nuorodą privačiame lange.';
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../irc/irc_parser.dart';
 import 'chat_message.dart';
 
 /// Chatter role ordered by display priority (Broadcaster -> Staff -> Mods -> VIPs -> Chatters).
@@ -10,7 +11,8 @@ enum ChatterRole {
   vip,
   chatter;
 
-  /// Derives the highest-priority role from a [ChatMessage]'s badges and flags.
+  /// Derives the highest-priority role from a [ChatMessage]'s badges, raw IRC
+  /// badge refs, and flags.
   static ChatterRole fromMessage(ChatMessage msg, {String? channelLogin}) {
     final login = msg.username.toLowerCase();
     if (channelLogin != null &&
@@ -21,8 +23,14 @@ enum ChatterRole {
 
     var best = msg.isMod ? ChatterRole.moderator : ChatterRole.chatter;
     for (final b in msg.badges) {
-      final k = b.key.toLowerCase();
-      final r = _roleFromBadgeKey(k);
+      final r = roleFromBadgeKey(b.key.toLowerCase());
+      if (r.index < best.index) {
+        best = r;
+        if (best == ChatterRole.broadcaster) return best;
+      }
+    }
+    for (final ref in msg.rawBadgeRefs) {
+      final r = roleFromBadgeKey(ref.id.toLowerCase());
       if (r.index < best.index) {
         best = r;
         if (best == ChatterRole.broadcaster) return best;
@@ -31,7 +39,27 @@ enum ChatterRole {
     return best;
   }
 
-  static ChatterRole _roleFromBadgeKey(String key) {
+  /// Derives the highest-priority role from a Twitch `USERSTATE` snapshot.
+  static ChatterRole fromUserState(
+    UserStateInfo state, {
+    String? login,
+    String? channelLogin,
+  }) {
+    if (login != null &&
+        channelLogin != null &&
+        login.isNotEmpty &&
+        channelLogin.isNotEmpty &&
+        login.toLowerCase() == channelLogin.toLowerCase()) {
+      return ChatterRole.broadcaster;
+    }
+    if (state.isBroadcaster) return ChatterRole.broadcaster;
+    if (state.isStaff) return ChatterRole.staff;
+    if (state.isModerator) return ChatterRole.moderator;
+    if (state.isVip) return ChatterRole.vip;
+    return ChatterRole.chatter;
+  }
+
+  static ChatterRole roleFromBadgeKey(String key) {
     if (key == 'broadcaster' || key.startsWith('broadcaster/')) {
       return ChatterRole.broadcaster;
     }
@@ -242,6 +270,52 @@ class RecentChattersIndex {
       role: role,
       userColor: msg.userColor,
       lastSeen: msg.timestamp,
+    );
+    _notifyListeners();
+  }
+
+  /// Upserts a known chatter role (e.g. own `USERSTATE` on channel join).
+  /// Unlike [recordMessage], [replaceRole] allows demoting/updating role when
+  /// switching accounts or receiving a fresh `USERSTATE`.
+  void upsertRole({
+    required String login,
+    required String displayName,
+    String userId = '',
+    required ChatterRole role,
+    Color? userColor,
+    bool replaceRole = true,
+  }) {
+    final lower = login.trim().toLowerCase();
+    if (lower.isEmpty) return;
+    final existing = _byLogin[lower];
+    final nextRole = existing == null
+        ? role
+        : (replaceRole
+              ? role
+              : (role.index < existing.role.index ? role : existing.role));
+    final nextDisplay = displayName.isNotEmpty
+        ? displayName
+        : (existing?.displayName ?? lower);
+    final nextUserId = userId.isNotEmpty ? userId : (existing?.userId ?? '');
+    final nextColor = userColor ?? existing?.userColor;
+
+    if (existing != null &&
+        existing.role == nextRole &&
+        existing.displayName == nextDisplay &&
+        existing.userId == nextUserId &&
+        existing.userColor == nextColor) {
+      return;
+    }
+    if (existing == null && _byLogin.length >= capacity) {
+      _byLogin.remove(_byLogin.keys.first);
+    }
+    _byLogin[lower] = ChatterEntry(
+      login: lower,
+      displayName: nextDisplay,
+      userId: nextUserId,
+      role: nextRole,
+      userColor: nextColor,
+      lastSeen: existing?.lastSeen ?? DateTime.now(),
     );
     _notifyListeners();
   }

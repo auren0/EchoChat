@@ -313,5 +313,15 @@
   "inactiveTabsAvatarOnly": "Только аватар",
   "inactiveTabsDesc": "Показывать на неактивных вкладках только аватар канала, чтобы на панели помещалось больше каналов.",
   "modCannotBanModOrBroadcaster": "Нельзя забанить или выдать таймаут модератору или стримеру",
-  "modLogFailedBadge": "ОШИБКА"
+  "modLogFailedBadge": "ОШИБКА",
+  "accountAdd": "Добавить аккаунт",
+  "accountSwitch": "Переключить",
+  "accountActive": "Активный",
+  "accountSwitching": "Переключение аккаунта…",
+  "accountSwitchTooltip": "Переключение и управление аккаунтами Twitch",
+  "accountRememberPerChannelLabel": "Запоминать аккаунт для каждого канала",
+  "accountRememberPerChannelDesc": "Автоматически переключаться на аккаунт, использованный на канале, при выборе его вкладки.",
+  "deviceLoginCopyLink": "Копировать ссылку",
+  "deviceLoginLinkCopied": "Ссылка скопирована",
+  "deviceLoginOtherAccountNote": "Twitch выполняет вход под аккаунтом, который сейчас открыт в браузере. Чтобы добавить другой аккаунт, сначала войдите в него на twitch.tv или откройте ссылку активации в приватном окне."
 }

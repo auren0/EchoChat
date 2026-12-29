@@ -17,7 +17,6 @@ import '../../theme/echochat_theme.dart';
 import '../../theme/system_accent.dart';
 import '../irc/irc_parser.dart';
 import '../irc/twitch_irc_client.dart';
-import '../models/badge.dart';
 import '../models/chat_filters.dart';
 import '../models/chat_message.dart';
 import '../models/chatter_list.dart';
@@ -64,7 +63,17 @@ final emoteCacheProvider = Provider<EmoteCache>((ref) {
 });
 
 final emoteRegistryProvider = Provider<EmoteRegistry>((ref) {
-  final registry = EmoteRegistry();
+  final registry = EmoteRegistry(
+    diskCache: ref.watch(diskCacheProvider),
+    currentAccountProvider: () => ref.read(authControllerProvider).account,
+    onUnauthorized: (failedToken) => ref
+        .read(authControllerProvider.notifier)
+        .refreshToken(
+          force: true,
+          failedAccessToken: failedToken,
+          reason: 'badges_helix_401',
+        ),
+  );
   ref.onDispose(registry.dispose);
   return registry;
 });
@@ -84,6 +93,10 @@ class _WiredAuthController extends AuthController {
       callbacks: AuthSessionCallbacks(
         onAccountChanged: (account) async {
           if (!ref.mounted) return;
+          final sessionNotifier = ref.read(chatSessionProvider.notifier);
+          sessionNotifier.resetOwnChannelRoles(nextAccount: account);
+          ref.read(emoteRegistryProvider).clearPersonalEmotes();
+
           if (account != null) {
             await ref
                 .read(twitchIrcClientProvider)
@@ -92,11 +105,7 @@ class _WiredAuthController extends AuthController {
                   username: account.login,
                 );
             if (!ref.mounted) return;
-            unawaited(
-              ref
-                  .read(chatSessionProvider.notifier)
-                  .configureEventSubAccount(account),
-            );
+            unawaited(sessionNotifier.configureEventSubAccount(account));
             unawaited(
               ref
                   .read(emoteRegistryProvider)
@@ -106,14 +115,23 @@ class _WiredAuthController extends AuthController {
                     clientId: account.clientId,
                   ),
             );
+            final openChannels = ref
+                .read(chatSessionProvider)
+                .tabs
+                .where((t) => t.platform == ChatPlatform.twitch)
+                .map((t) => (channel: t.channel, roomId: t.roomId))
+                .toList(growable: false);
+            unawaited(
+              ref
+                  .read(emoteRegistryProvider)
+                  .reloadBadgesAfterAuthChange(openChannels: openChannels),
+            );
+            unawaited(sessionNotifier.refreshAllChannelHeaders(force: true));
+            unawaited(sessionNotifier.refreshActiveChannelPolls());
           } else {
             await ref.read(twitchIrcClientProvider).configureAuth();
             if (!ref.mounted) return;
-            unawaited(
-              ref
-                  .read(chatSessionProvider.notifier)
-                  .configureEventSubAccount(null),
-            );
+            unawaited(sessionNotifier.configureEventSubAccount(null));
           }
         },
       ),
@@ -224,8 +242,16 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
     final activeAccount = await ref
         .read(authControllerProvider.notifier)
-        .hydrate(loaded.account);
+        .hydrateAccounts(
+          accounts: loaded.effectiveAccounts,
+          activeAccountId: loaded.activeAccountId,
+        );
     if (!ref.mounted) return;
+    for (final acc in ref.read(authControllerProvider).accounts) {
+      if (acc.avatarUrl == null || acc.avatarUrl!.isEmpty) {
+        unawaited(_refreshAccountProfile(acc));
+      }
+    }
     if (activeAccount != null &&
         (activeAccount.avatarUrl == null || activeAccount.avatarUrl!.isEmpty)) {
       unawaited(_refreshAccountProfile(activeAccount));
@@ -250,6 +276,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
         .read(authControllerProvider.notifier)
         .updateProfileMetadata(
           login: account.login,
+          accountId: account.accountKey,
           displayName: profile.displayName,
           avatarUrl: profile.profileImageUrl,
         );
@@ -328,6 +355,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   void setInactiveTabStyle(InactiveTabStyle style) =>
       _update(state.copyWith(inactiveTabStyle: style));
+
+  void setRememberAccountPerChannel(bool v) =>
+      _update(state.copyWith(rememberAccountPerChannel: v));
 
   void setPauseOnHover(bool v) => _update(state.copyWith(pauseOnHover: v));
 
@@ -440,9 +470,35 @@ class ChannelTabSession {
   ChannelPrediction? activePrediction;
   PinnedMessage? pinnedMessage;
   String? dismissedPinnedMessageId;
+  UserStateInfo? ownUserState;
+  String? ownAccountLogin;
+  String? rememberedAccountId;
   final List<AutoModHeldMessage> heldAutoModMessages = <AutoModHeldMessage>[];
   final LinkedHashSet<String> recentUsers = LinkedHashSet<String>();
   final RecentChattersIndex recentChatters = RecentChattersIndex();
+
+  bool get isOwnBroadcaster {
+    if (ownUserState?.isBroadcaster == true) return true;
+    final login = ownAccountLogin?.toLowerCase();
+    return login != null && login.isNotEmpty && login == channel.toLowerCase();
+  }
+
+  bool get isOwnModerator => ownUserState?.isModerator == true;
+  bool get isOwnVip => ownUserState?.isVip == true;
+  bool get isOwnSubscriber => ownUserState?.isSubscriber == true;
+  bool get canModerateChannel => isOwnBroadcaster || isOwnModerator;
+
+  ChatterRole get ownChatterRole {
+    final u = ownUserState;
+    if (u != null) {
+      return ChatterRole.fromUserState(
+        u,
+        login: ownAccountLogin,
+        channelLogin: channel,
+      );
+    }
+    return isOwnBroadcaster ? ChatterRole.broadcaster : ChatterRole.chatter;
+  }
 
   PinnedMessage? get visiblePinnedMessage {
     final pin = pinnedMessage;
@@ -512,13 +568,17 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
   StreamSubscription<ParsedIrcMessage>? _ircSub;
   StreamSubscription<ConnectionStatus>? _statusSub;
   StreamSubscription<EmoteSetChangeEvent>? _emoteChangeSub;
+  StreamSubscription<String?>? _badgeUpdateSub;
   Timer? _pollRefreshTimer;
   Timer? _channelInfoTimer;
   KickChatService? _kickService;
   TwitchEventSubClient? _eventSub;
+  UserStateInfo? _globalUserState;
   final Set<ChannelTabSession> _ownedTabs = <ChannelTabSession>{};
   int _localIdSeq = 0;
   int _lastSoundMs = 0;
+
+  UserStateInfo? get globalUserState => _globalUserState;
 
   @override
   ChatSessionState build() {
@@ -528,6 +588,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     _ircSub?.cancel();
     _statusSub?.cancel();
     _emoteChangeSub?.cancel();
+    _badgeUpdateSub?.cancel();
     _pollRefreshTimer?.cancel();
     _channelInfoTimer?.cancel();
 
@@ -628,6 +689,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       state = state.copyWith(twitchStatus: status);
     });
     _emoteChangeSub = registry.changeEvents.listen(_handleEmoteSetChange);
+    _badgeUpdateSub = registry.badgeUpdates.listen(_handleBadgeSetUpdated);
 
     // Periodically refresh active polls/predictions for authenticated Twitch tab.
     _pollRefreshTimer = Timer.periodic(
@@ -649,6 +711,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       _ircSub?.cancel();
       _statusSub?.cancel();
       _emoteChangeSub?.cancel();
+      _badgeUpdateSub?.cancel();
       _pollRefreshTimer?.cancel();
       _channelInfoTimer?.cancel();
       // ignore: unawaited_futures
@@ -671,12 +734,19 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
   void restoreTabs(List<SavedChannelTab> saved, {int activeIndex = 0}) {
     if (state.tabs.isNotEmpty) return;
     for (final s in saved) {
-      openChannel(s.channel, platform: s.platform, persist: false);
+      openChannel(
+        s.channel,
+        platform: s.platform,
+        persist: false,
+        rememberedAccountId: s.accountId,
+      );
     }
     if (state.tabs.isNotEmpty) {
       final target = activeIndex.clamp(0, state.tabs.length - 1);
       if (target != state.activeIndex) {
         selectTab(target, persist: false);
+      } else {
+        _syncRememberedAccountForTab(state.tabs[target]);
       }
     }
   }
@@ -685,6 +755,7 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     String rawChannel, {
     ChatPlatform platform = ChatPlatform.twitch,
     bool persist = true,
+    String? rememberedAccountId,
   }) {
     final channel = rawChannel.trim().toLowerCase().replaceFirst('#', '');
     if (channel.isEmpty) return;
@@ -697,11 +768,14 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     }
 
     final limit = ref.read(settingsProvider).messageLimit;
+    final activeAuth = ref.read(authControllerProvider);
     final session = ChannelTabSession(
       platform: platform,
       channel: channel,
       buffer: MessageBuffer(capacity: limit),
-    );
+    )
+      ..ownAccountLogin = activeAuth.account?.login
+      ..rememberedAccountId = rememberedAccountId ?? activeAuth.activeAccountId;
     _ownedTabs.add(session);
     session.buffer.enqueue(
       _systemMessage(
@@ -780,11 +854,33 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       revision: state.revision + 1,
     );
     if (persist) _persistTabs();
+    _syncRememberedAccountForTab(tab);
     // ignore: unawaited_futures
     refreshActiveChannelPolls();
     if (tab.platform == ChatPlatform.twitch) {
       unawaited(_refreshChannelHeader(tab));
     }
+  }
+
+  void _syncRememberedAccountForTab(ChannelTabSession tab) {
+    if (tab.platform != ChatPlatform.twitch) return;
+    if (!ref.read(settingsProvider).rememberAccountPerChannel) return;
+    final targetId = tab.rememberedAccountId;
+    if (targetId == null || targetId.isEmpty) return;
+    final auth = ref.read(authControllerProvider);
+    if (auth.activeAccountId == targetId) return;
+    if (auth.accountById(targetId) == null) return;
+    unawaited(ref.read(authControllerProvider.notifier).switchAccount(targetId));
+  }
+
+  /// Associates the active Twitch tab with [accountId] when the user switches
+  /// accounts manually so per-tab account memory remembers the choice.
+  void rememberActiveTabAccount(String? accountId) {
+    final tab = state.activeTab;
+    if (tab == null || tab.platform != ChatPlatform.twitch) return;
+    if (tab.rememberedAccountId == accountId) return;
+    tab.rememberedAccountId = accountId;
+    _persistTabs();
   }
 
   void reorderTabs(int oldIndex, int newIndex) {
@@ -890,7 +986,13 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
 
   void _persistTabs() {
     final saved = state.tabs
-        .map((t) => SavedChannelTab(platform: t.platform, channel: t.channel))
+        .map(
+          (t) => SavedChannelTab(
+            platform: t.platform,
+            channel: t.channel,
+            accountId: t.rememberedAccountId,
+          ),
+        )
         .toList(growable: false);
     ref
         .read(settingsProvider.notifier)
@@ -990,6 +1092,15 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
     final account = ref.read(authControllerProvider).account;
     final login = account?.login ?? irc.authenticatedLogin ?? 'you';
     final registry = ref.read(emoteRegistryProvider);
+    final userState = tab.ownUserState ?? _globalUserState;
+    final badgeRefs = userState?.badges ?? const <BadgeRef>[];
+    final badgeInfo = userState?.badgeInfo ?? const <String, String>{};
+    final resolvedBadges = registry.resolveMessageBadges(
+      channel: tab.channel,
+      badgeRefs: badgeRefs,
+      badgeInfo: badgeInfo,
+      userId: account?.userId,
+    );
     final tokenized = MessageTokenizer.tokenize(
       text: trimmed,
       resolveEmote: (w) =>
@@ -1002,11 +1113,20 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       channel: tab.channel,
       userId: account?.userId ?? '',
       username: login,
-      displayName: account?.displayName ?? login,
+      displayName: userState?.displayName ?? account?.displayName ?? login,
       rawText: trimmed,
       segments: tokenized.segments,
       timestamp: DateTime.now(),
+      userColor: _parseHexColor(
+        userState?.colorHex ?? _globalUserState?.colorHex,
+      ),
+      badges: resolvedBadges,
+      rawBadgeRefs: badgeRefs,
+      badgeInfo: badgeInfo,
       isAction: isAction,
+      isMod: tab.isOwnModerator,
+      isSub: tab.isOwnSubscriber,
+      subMonths: userState?.subMonths,
       paint: account != null ? registry.resolvePaint(account.userId) : null,
       reply: reply == null
           ? null
@@ -1365,7 +1485,50 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
   // Twitch IRC message handling
   // ---------------------------------------------------------------------------
 
+  void _handleBadgeSetUpdated(String? channel) {
+    if (!ref.mounted) return;
+    final registry = ref.read(emoteRegistryProvider);
+    final cache = ref.read(emoteCacheProvider);
+    for (final tab in state.tabs) {
+      if (tab.platform != ChatPlatform.twitch) continue;
+      if (channel != null && tab.channel != channel.toLowerCase()) continue;
+      tab.buffer.rehydrateBadges((msg) {
+        final resolved = registry.resolveMessageBadges(
+          channel: tab.channel,
+          badgeRefs: msg.rawBadgeRefs,
+          badgeInfo: msg.badgeInfo,
+          userId: msg.userId,
+        );
+        if (resolved.isNotEmpty) {
+          cache.prefetchMessage(msg.copyWith(badges: resolved));
+        }
+        return resolved;
+      });
+    }
+  }
+
+  /// Clears per-channel own-role state (called when switching or signing out
+  /// accounts so roles re-evaluate cleanly from fresh `USERSTATE` events).
+  void resetOwnChannelRoles({AuthAccount? nextAccount}) {
+    _globalUserState = null;
+    for (final tab in state.tabs) {
+      if (tab.platform != ChatPlatform.twitch) continue;
+      tab.ownUserState = null;
+      tab.ownAccountLogin = nextAccount?.login;
+      tab.activePoll = null;
+      tab.activePrediction = null;
+      tab.heldAutoModMessages.clear();
+    }
+    ref.read(twitchHelixServiceProvider).invalidateChatterCache();
+    state = state.copyWith(revision: state.revision + 1);
+  }
+
   void _handleTwitchIrcMessage(ParsedIrcMessage irc) {
+    if (irc.command == 'GLOBALUSERSTATE') {
+      _globalUserState = UserStateInfo.fromTags(irc.tags);
+      return;
+    }
+
     final ch = irc.channel;
     if (ch == null) return;
     final tab = _findTab(ChatPlatform.twitch, ch);
@@ -1381,6 +1544,36 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
           _eventSub?.watchBroadcaster(roomId);
           // ignore: unawaited_futures
           registry.loadTwitchChannel(ch, roomId: roomId);
+        }
+
+      case 'USERSTATE':
+        final nextUserState = UserStateInfo.fromTags(irc.tags);
+        final account = ref.read(authControllerProvider).account;
+        final prevState = tab.ownUserState;
+        tab.ownUserState = nextUserState;
+        tab.ownAccountLogin = account?.login;
+        final selfLogin =
+            account?.login ?? ref.read(twitchIrcClientProvider).authenticatedLogin;
+        if (selfLogin != null && selfLogin.isNotEmpty) {
+          final role = ChatterRole.fromUserState(
+            nextUserState,
+            login: selfLogin,
+            channelLogin: tab.channel,
+          );
+          tab.recentChatters.upsertRole(
+            login: selfLogin,
+            displayName:
+                nextUserState.displayName ?? account?.displayName ?? selfLogin,
+            userId: account?.userId ?? '',
+            role: role,
+            userColor: _parseHexColor(
+              nextUserState.colorHex ?? _globalUserState?.colorHex,
+            ),
+          );
+        }
+        if (!nextUserState.hasSameRolesAs(prevState)) {
+          ref.read(twitchHelixServiceProvider).invalidateChatterCache(ch);
+          state = state.copyWith(revision: state.revision + 1);
         }
 
       case 'PRIVMSG':
@@ -1495,25 +1688,18 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       selfUsername: selfLogin,
     );
 
-    final badges = <ChatBadge>[];
-    for (final b in IrcParser.parseBadgesTag(tags['badges'])) {
-      final resolved = registry.resolveTwitchBadge(channel, b.key);
-      if (resolved != null) badges.add(resolved);
-    }
-    if (userId.isNotEmpty) {
-      final sevenTvBadge = registry.resolveSevenTvBadge(userId);
-      if (sevenTvBadge != null) badges.add(sevenTvBadge);
-    }
+    final badgeRefs = IrcParser.parseBadgesTag(tags['badges']);
+    final badgeInfo = IrcParser.parseBadgeInfoTag(tags['badge-info']);
+    final badges = registry.resolveMessageBadges(
+      channel: channel,
+      badgeRefs: badgeRefs,
+      badgeInfo: badgeInfo,
+      userId: userId,
+    );
 
-    int? subMonths;
-    final badgeInfo = tags['badge-info'];
-    if (badgeInfo != null && badgeInfo.contains('subscriber/')) {
-      for (final part in badgeInfo.split(',')) {
-        if (part.startsWith('subscriber/')) {
-          subMonths = int.tryParse(part.substring('subscriber/'.length));
-        }
-      }
-    }
+    final subMonths = int.tryParse(
+      badgeInfo['subscriber'] ?? badgeInfo['founder'] ?? '',
+    );
 
     ReplyContext? reply;
     final replyParentId = tags['reply-parent-msg-id'];
@@ -1543,6 +1729,8 @@ class ChatSessionNotifier extends Notifier<ChatSessionState> {
       timestamp: timestamp,
       userColor: _parseHexColor(tags['color']),
       badges: badges,
+      rawBadgeRefs: badgeRefs,
+      badgeInfo: badgeInfo,
       paint: userId.isNotEmpty ? registry.resolvePaint(userId) : null,
       reply: reply,
       isAction: isAction,

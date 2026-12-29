@@ -550,7 +550,10 @@ class _CachedEmoteWidgetState extends State<CachedEmoteWidget> {
         16.0,
         112.0,
       );
-      if (_failed && widget.fallbackCode.isNotEmpty) {
+      if (_failed) {
+        if (widget.fallbackCode.isEmpty) {
+          return const SizedBox.shrink();
+        }
         Widget fallback = SizedBox(
           height: widget.height,
           child: Center(

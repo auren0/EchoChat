@@ -123,7 +123,8 @@ class EmoteCache {
     final badgeTarget = recommendedTargetHeight(logicalHeight: 18.0);
 
     for (final b in message.badges) {
-      if (_entries.containsKey(b.cacheKey) ||
+      if (b.isSvgUrl ||
+          _entries.containsKey(b.cacheKey) ||
           _inflight.containsKey(b.cacheKey)) {
         continue;
       }
@@ -197,6 +198,9 @@ class EmoteCache {
   }) async {
     try {
       // 1. Always check disk cache first (instant local hit across restarts).
+      if (url.toLowerCase().endsWith('.svg')) {
+        return null;
+      }
       Uint8List? bytes = await _diskCache?.read(key);
       if (bytes == null) {
         final uri = Uri.tryParse(url);

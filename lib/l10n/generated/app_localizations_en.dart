@@ -1055,4 +1055,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modLogFailedBadge => 'FAILED';
+
+  @override
+  String get accountAdd => 'Add account';
+
+  @override
+  String get accountSwitch => 'Switch';
+
+  @override
+  String get accountActive => 'Active';
+
+  @override
+  String get accountSwitching => 'Switching account…';
+
+  @override
+  String get accountSwitchTooltip => 'Switch or manage Twitch accounts';
+
+  @override
+  String get accountRememberPerChannelLabel =>
+      'Remember which account each channel uses';
+
+  @override
+  String get accountRememberPerChannelDesc =>
+      'Automatically switch to the account last used in a channel when selecting its tab.';
+
+  @override
+  String get deviceLoginCopyLink => 'Copy link';
+
+  @override
+  String get deviceLoginLinkCopied => 'Link copied';
+
+  @override
+  String get deviceLoginOtherAccountNote =>
+      'Twitch signs in with the account currently logged in in your browser. To add another account, first log in to it on twitch.tv or open the activation link in a private window.';
 }

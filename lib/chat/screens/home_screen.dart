@@ -7,11 +7,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/hotkeys/echochat_hotkeys.dart';
 import '../../core/motion/echochat_motion.dart';
+import '../../core/storage/app_storage.dart';
 import '../../l10n/l10n.dart';
 import '../models/chat_message.dart';
 import '../models/chatter_list.dart';
 import '../models/emote.dart';
 import '../models/moderation.dart';
+import '../services/twitch_auth_service.dart';
 import '../services/twitch_helix_service.dart';
 import '../spike/spike_benchmark_screen.dart';
 import '../state/echochat_providers.dart';
@@ -30,6 +32,7 @@ import '../widgets/pinned_message_bar.dart';
 import '../widgets/poll_prediction_banner.dart';
 import '../widgets/quick_switcher_dialog.dart';
 import '../widgets/settings_dialog.dart';
+import '../widgets/twitch_device_login_dialog.dart';
 import '../widgets/user_card_dialog.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -180,6 +183,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       context: context,
       builder: (_) => const SettingsDialog(),
     );
+  }
+
+  Future<void> _addAccountFromHeader() async {
+    final l10n = context.l10n;
+    final clientId = TwitchAuthService.resolveClientId();
+    final account = await EchoChatMotion.showAnimatedDialog<AuthAccount>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => TwitchDeviceLoginDialog(clientId: clientId),
+    );
+    if (!mounted || account == null) return;
+    await ref
+        .read(authControllerProvider.notifier)
+        .addOrUpdateAccount(account, reason: 'header_add');
+    if (!mounted) return;
+    if (ref.read(settingsProvider).rememberAccountPerChannel) {
+      ref
+          .read(chatSessionProvider.notifier)
+          .rememberActiveTabAccount(account.accountKey);
+    }
+    _showToast(l10n.signedInAs(account.displayName));
+  }
+
+  Future<void> _switchAccountFromHeader(String accountId) async {
+    final ok = await ref
+        .read(authControllerProvider.notifier)
+        .switchAccount(accountId);
+    if (!mounted || !ok) return;
+    if (ref.read(settingsProvider).rememberAccountPerChannel) {
+      ref
+          .read(chatSessionProvider.notifier)
+          .rememberActiveTabAccount(accountId);
+    }
+  }
+
+  Future<void> _signOutAccountFromHeader(String accountId) async {
+    await ref
+        .read(authControllerProvider.notifier)
+        .signOutAccount(accountId, reason: 'header_menu_sign_out');
   }
 
   Future<void> _openModLog() async {
@@ -442,9 +484,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 activeIndex: session.activeIndex,
                 twitchStatus: session.twitchStatus,
                 loggedInUser: auth.account?.displayName,
+                accounts: auth.accounts,
+                activeAccount: auth.account,
                 authReconnecting: auth.isReconnecting,
+                authSwitching: auth.isSwitching,
                 hotkeys: hotkeys,
                 inactiveTabStyle: settings.inactiveTabStyle,
+                onSwitchAccount: _switchAccountFromHeader,
+                onAddAccount: _addAccountFromHeader,
+                onSignOutAccount: _signOutAccountFromHeader,
                 onSelectTab: (i) {
                   setState(() {
                     _showEmotePicker = false;
@@ -489,7 +537,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 chatterListOpen: _showChatterList,
                                 hotkeys: hotkeys,
                                 onToggleChatterList: _toggleChatterList,
-                                onOpenModLog: auth.isSignedIn
+                                onOpenModLog:
+                                    auth.isSignedIn &&
+                                        (activeTab.canModerateChannel ||
+                                            session.modLog.isNotEmpty)
                                     ? _openModLog
                                     : null,
                                 onOpenStream: () {
@@ -599,12 +650,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                             onUserTap: (msg) =>
                                                 _openUserCard(msg, activeTab),
                                             onLinkTap: _openLink,
-                                            onModAction: (msg, btn) =>
-                                                _handleModAction(
-                                                  msg,
-                                                  btn,
-                                                  activeTab,
-                                                ),
+                                            onModAction:
+                                                (activeTab.canModerateChannel ||
+                                                    settings.showModButtons)
+                                                ? (msg, btn) =>
+                                                      _handleModAction(
+                                                        msg,
+                                                        btn,
+                                                        activeTab,
+                                                      )
+                                                : null,
                                             onReplyTap: (msg) => ref
                                                 .read(
                                                   chatSessionProvider.notifier,
@@ -664,6 +719,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     emoteClock: emoteClock,
                                     replyingTo: session.replyingTo,
                                     channelPoints: activeTab.channelPoints,
+                                    ownRole: activeTab.ownChatterRole,
+                                    isOwnSubscriber: activeTab.isOwnSubscriber,
                                     hotkeys: hotkeys,
                                     emotePickerTapGroupId:
                                         _emotePickerTapGroupId,

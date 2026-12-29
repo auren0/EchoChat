@@ -1982,6 +1982,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'FAILED'**
   String get modLogFailedBadge;
+
+  /// No description provided for @accountAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add account'**
+  String get accountAdd;
+
+  /// No description provided for @accountSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch'**
+  String get accountSwitch;
+
+  /// No description provided for @accountActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get accountActive;
+
+  /// No description provided for @accountSwitching.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching account…'**
+  String get accountSwitching;
+
+  /// No description provided for @accountSwitchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch or manage Twitch accounts'**
+  String get accountSwitchTooltip;
+
+  /// No description provided for @accountRememberPerChannelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember which account each channel uses'**
+  String get accountRememberPerChannelLabel;
+
+  /// No description provided for @accountRememberPerChannelDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically switch to the account last used in a channel when selecting its tab.'**
+  String get accountRememberPerChannelDesc;
+
+  /// No description provided for @deviceLoginCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get deviceLoginCopyLink;
+
+  /// No description provided for @deviceLoginLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get deviceLoginLinkCopied;
+
+  /// No description provided for @deviceLoginOtherAccountNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Twitch signs in with the account currently logged in in your browser. To add another account, first log in to it on twitch.tv or open the activation link in a private window.'**
+  String get deviceLoginOtherAccountNote;
 }
 
 class _AppLocalizationsDelegate

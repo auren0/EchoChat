@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/badge.dart';
 import '../models/chat_message.dart';
 
 /// High-throughput bounded ring buffer for a single chat channel.
@@ -230,6 +231,45 @@ class MessageBuffer extends ChangeNotifier {
       }
     }
     if (changed && !_disposed) notifyListeners();
+  }
+
+  /// Re-resolves badges on recent messages once badge sets finish loading so
+  /// messages received right after joining a channel display badges too.
+  void rehydrateBadges(
+    List<ChatBadge> Function(ChatMessage message) resolveBadges, {
+    int maxRecent = 250,
+  }) {
+    if (_disposed || _totalAdded == 0) return;
+    final oldest = _totalAdded > capacity ? _totalAdded - capacity : 0;
+    final start = (_totalAdded - maxRecent) > oldest
+        ? (_totalAdded - maxRecent)
+        : oldest;
+    var changed = false;
+    for (var idx = _totalAdded - 1; idx >= start; idx--) {
+      final slot = idx % capacity;
+      final msg = _ring[slot];
+      if (msg == null || msg.isSystem) continue;
+      if (msg.rawBadgeRefs.isEmpty && msg.userId.isEmpty) continue;
+      final next = resolveBadges(msg);
+      if (!_sameBadges(msg.badges, next)) {
+        _ring[slot] = msg.copyWith(badges: next);
+        changed = true;
+      }
+    }
+    if (changed && !_disposed) notifyListeners();
+  }
+
+  static bool _sameBadges(List<ChatBadge> a, List<ChatBadge> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].key != b[i].key ||
+          a[i].url != b[i].url ||
+          a[i].title != b[i].title ||
+          a[i].description != b[i].description) {
+        return false;
+      }
+    }
+    return true;
   }
 
   void _updateBurstFlag(int nowMs) {

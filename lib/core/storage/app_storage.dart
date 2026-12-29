@@ -53,6 +53,10 @@ class AuthAccount {
   final String? refreshToken;
   final DateTime? expiresAt;
 
+  /// Stable unique key identifying this account across storage & refresh locks.
+  String get accountKey =>
+      userId.trim().isNotEmpty ? userId.trim() : login.trim().toLowerCase();
+
   bool get canRefresh => refreshToken != null && refreshToken!.isNotEmpty;
 
   bool isExpiringSoon({
@@ -147,16 +151,22 @@ class AuthAccount {
 
 @immutable
 class SavedChannelTab {
-  const SavedChannelTab({required this.platform, required this.channel});
+  const SavedChannelTab({
+    required this.platform,
+    required this.channel,
+    this.accountId,
+  });
 
   final ChatPlatform platform;
   final String channel;
+  final String? accountId;
 
   String get id => '${platform.name}:${channel.toLowerCase()}';
 
   Map<String, Object?> toJson() => <String, Object?>{
     'platform': platform.name,
     'channel': channel.toLowerCase(),
+    if (accountId != null && accountId!.isNotEmpty) 'accountId': accountId,
   };
 
   static SavedChannelTab? fromJson(Object? raw) {
@@ -167,7 +177,14 @@ class SavedChannelTab {
     final platform = platformName == ChatPlatform.kick.name
         ? ChatPlatform.kick
         : ChatPlatform.twitch;
-    return SavedChannelTab(platform: platform, channel: channel);
+    final rawAccountId = (raw['accountId'] as String?)?.trim();
+    return SavedChannelTab(
+      platform: platform,
+      channel: channel,
+      accountId: (rawAccountId != null && rawAccountId.isNotEmpty)
+          ? rawAccountId
+          : null,
+    );
   }
 }
 
@@ -250,6 +267,9 @@ class AppSettings {
     this.savedActiveTabIndex = 0,
     this.filters = const ChatFilterConfig(),
     this.hotkeys = const HotkeyBindings(),
+    this.rememberAccountPerChannel = false,
+    this.accounts = const <AuthAccount>[],
+    this.activeAccountId,
     this.account,
   });
 
@@ -302,7 +322,32 @@ class AppSettings {
   final int savedActiveTabIndex;
   final ChatFilterConfig filters;
   final HotkeyBindings hotkeys;
+  final bool rememberAccountPerChannel;
+  final List<AuthAccount> accounts;
+  final String? activeAccountId;
   final AuthAccount? account;
+
+  /// Effective list of stored accounts (automatically includes legacy [account]
+  /// when [accounts] is empty).
+  List<AuthAccount> get effectiveAccounts {
+    if (accounts.isNotEmpty) return accounts;
+    final single = account;
+    return single != null ? <AuthAccount>[single] : const <AuthAccount>[];
+  }
+
+  /// Effective active account resolved by [activeAccountId], falling back to
+  /// legacy [account] or the first stored account.
+  AuthAccount? get effectiveActiveAccount {
+    final list = effectiveAccounts;
+    if (list.isEmpty) return null;
+    final id = activeAccountId;
+    if (id != null && id.isNotEmpty) {
+      for (final a in list) {
+        if (a.accountKey == id) return a;
+      }
+    }
+    return account ?? list.first;
+  }
 
   ThemeMode get themeMode => themeChoice.themeMode;
   Color get seedColor => Color(seedColorValue);
@@ -340,9 +385,18 @@ class AppSettings {
     int? savedActiveTabIndex,
     ChatFilterConfig? filters,
     HotkeyBindings? hotkeys,
+    bool? rememberAccountPerChannel,
+    List<AuthAccount>? accounts,
+    String? activeAccountId,
+    bool clearActiveAccountId = false,
     AuthAccount? account,
     bool clearAccount = false,
   }) {
+    final nextAccount = clearAccount ? null : (account ?? this.account);
+    final nextAccounts = accounts ?? this.accounts;
+    final nextActiveId = clearActiveAccountId
+        ? null
+        : (activeAccountId ?? this.activeAccountId);
     return AppSettings(
       themeChoice: themeChoice ?? this.themeChoice,
       useSystemAccent: useSystemAccent ?? this.useSystemAccent,
@@ -385,7 +439,11 @@ class AppSettings {
       savedActiveTabIndex: savedActiveTabIndex ?? this.savedActiveTabIndex,
       filters: filters ?? this.filters,
       hotkeys: hotkeys ?? this.hotkeys,
-      account: clearAccount ? null : (account ?? this.account),
+      rememberAccountPerChannel:
+          rememberAccountPerChannel ?? this.rememberAccountPerChannel,
+      accounts: nextAccounts,
+      activeAccountId: nextActiveId,
+      account: nextAccount,
     );
   }
 
@@ -422,12 +480,17 @@ class AppSettings {
     'savedActiveTabIndex': savedActiveTabIndex,
     'filters': filters.toJson(),
     'hotkeys': hotkeys.toJson(),
-    'account': account?.toJson(),
+    'rememberAccountPerChannel': rememberAccountPerChannel,
+    'accounts': effectiveAccounts.map((a) => a.toJson()).toList(),
+    'activeAccountId':
+        activeAccountId ?? effectiveActiveAccount?.accountKey,
+    'account': effectiveActiveAccount?.toJson(),
   };
 
   static AppSettings fromJson(
     Map<String, dynamic> json, {
     SecureTokens? secureTokens,
+    Map<String, SecureTokens>? secureAccountTokens,
   }) {
     final choiceName =
         (json['themeChoice'] as String?) ?? (json['themeMode'] as String?);
@@ -449,6 +512,58 @@ class AppSettings {
         const <SavedChannelTab>[];
     final rawFavs = json['favoriteEmotes'] as List<dynamic>?;
     final favs = rawFavs?.whereType<String>().toList() ?? const <String>[];
+
+    // Hydrate multi-account list (or migrate legacy single `account` field).
+    final parsedAccounts = <AuthAccount>[];
+    final seenAccountKeys = <String>{};
+    final rawAccounts = json['accounts'] as List<dynamic>?;
+    if (rawAccounts != null) {
+      for (final rawItem in rawAccounts) {
+        if (rawItem is! Map<String, dynamic>) continue;
+        final rawUid = (rawItem['userId'] as String?)?.trim() ?? '';
+        final rawLogin = (rawItem['login'] as String?)?.trim().toLowerCase() ?? '';
+        final key = rawUid.isNotEmpty ? rawUid : rawLogin;
+        final tok =
+            secureAccountTokens?[key] ??
+            (rawAccounts.length == 1
+                ? (secureAccountTokens?[SecureTokenStorage.legacyAccountKey] ??
+                      secureTokens)
+                : null);
+        final parsed = AuthAccount.fromJson(rawItem, secureTokens: tok);
+        if (parsed != null && seenAccountKeys.add(parsed.accountKey)) {
+          parsedAccounts.add(parsed);
+        }
+      }
+    }
+
+    if (parsedAccounts.isEmpty && json['account'] is Map<String, dynamic>) {
+      final rawLegacy = json['account'] as Map<String, dynamic>;
+      final rawUid = (rawLegacy['userId'] as String?)?.trim() ?? '';
+      final rawLogin =
+          (rawLegacy['login'] as String?)?.trim().toLowerCase() ?? '';
+      final key = rawUid.isNotEmpty ? rawUid : rawLogin;
+      final tok =
+          secureAccountTokens?[key] ??
+          secureAccountTokens?[SecureTokenStorage.legacyAccountKey] ??
+          secureTokens;
+      final legacyAcc = AuthAccount.fromJson(rawLegacy, secureTokens: tok);
+      if (legacyAcc != null) {
+        parsedAccounts.add(legacyAcc);
+      }
+    }
+
+    final rawActiveId = (json['activeAccountId'] as String?)?.trim();
+    AuthAccount? activeAccount;
+    if (rawActiveId != null && rawActiveId.isNotEmpty) {
+      for (final a in parsedAccounts) {
+        if (a.accountKey == rawActiveId) {
+          activeAccount = a;
+          break;
+        }
+      }
+    }
+    activeAccount ??= parsedAccounts.isNotEmpty ? parsedAccounts.first : null;
+    final resolvedActiveId = activeAccount?.accountKey;
 
     return AppSettings(
       themeChoice: choice,
@@ -528,10 +643,11 @@ class AppSettings {
       savedActiveTabIndex: (json['savedActiveTabIndex'] as num?)?.toInt() ?? 0,
       filters: ChatFilterConfig.fromJson(json['filters']),
       hotkeys: HotkeyBindings.fromJson(json['hotkeys']),
-      account: AuthAccount.fromJson(
-        json['account'],
-        secureTokens: secureTokens,
-      ),
+      rememberAccountPerChannel:
+          (json['rememberAccountPerChannel'] as bool?) ?? false,
+      accounts: parsedAccounts,
+      activeAccountId: resolvedActiveId,
+      account: activeAccount,
     );
   }
 }
@@ -685,6 +801,9 @@ class AppStorage {
 
   Future<SecureTokens?> readTokens() => _tokenStorage.read();
 
+  Future<SecureTokens?> readTokensForAccount(String accountId) =>
+      _tokenStorage.readForAccount(accountId);
+
   Future<void> writeTokens(SecureTokens tokens) => _tokenStorage.write(tokens);
 
   Future<AppSettings> load() {
@@ -695,26 +814,38 @@ class AppStorage {
         var decoded = await _tryReadJsonMap(file);
         decoded ??= await _tryReadJsonMap(_backupFileFor(file));
         if (decoded != null) {
-          final secureTokens = await _tokenStorage.read();
+          final secureMap = await _tokenStorage.readAllAccounts();
           final settings = AppSettings.fromJson(
             decoded,
-            secureTokens: secureTokens,
+            secureAccountTokens: secureMap,
           );
-          // One-time migration: if a legacy plaintext token was loaded from
-          // JSON and not yet in secure storage, move it into secure storage
-          // and scrub it from echochat_state.json.
-          final account = settings.account;
-          if (account != null &&
-              secureTokens == null &&
+
+          // Automatic one-time migration from legacy single-account storage
+          // (either plaintext token in JSON or v1 single-token file) into
+          // per-account v2 secure storage + `accounts`/`activeAccountId` JSON.
+          final hasLegacySingleToken = secureMap.containsKey(
+            SecureTokenStorage.legacyAccountKey,
+          );
+          final hasLegacyPlaintext =
               decoded['account'] is Map &&
-              (decoded['account'] as Map)['accessToken'] != null) {
-            await _tokenStorage.write(
-              SecureTokens(
-                accessToken: account.accessToken,
-                refreshToken: account.refreshToken,
-                expiresAt: account.expiresAt,
-              ),
-            );
+              (decoded['account'] as Map)['accessToken'] != null;
+          final missingAccountsList =
+              decoded['accounts'] == null &&
+              settings.effectiveAccounts.isNotEmpty;
+
+          if (settings.effectiveAccounts.isNotEmpty &&
+              (hasLegacySingleToken ||
+                  hasLegacyPlaintext ||
+                  missingAccountsList)) {
+            final migratedTokens = <String, SecureTokens>{
+              for (final acc in settings.effectiveAccounts)
+                acc.accountKey: SecureTokens(
+                  accessToken: acc.accessToken,
+                  refreshToken: acc.refreshToken,
+                  expiresAt: acc.expiresAt,
+                ),
+            };
+            await _tokenStorage.writeAllAccounts(migratedTokens);
             await _writeStateMapAtomic(settings.toJson());
           }
           return settings;
@@ -736,10 +867,18 @@ class AppStorage {
             await _tryReadJsonMap(file) ??
             await _tryReadJsonMap(_backupFileFor(file));
         final payload = settings.toJson();
-        // Always preserve account metadata stored on disk; only saveAccount /
-        // clearAccount may modify auth persistence.
-        if (existing != null && existing.containsKey('account')) {
-          payload['account'] = existing['account'];
+        // Always preserve account metadata stored on disk; only dedicated
+        // account persistence methods may modify auth state.
+        if (existing != null) {
+          if (existing.containsKey('account')) {
+            payload['account'] = existing['account'];
+          }
+          if (existing.containsKey('accounts')) {
+            payload['accounts'] = existing['accounts'];
+          }
+          if (existing.containsKey('activeAccountId')) {
+            payload['activeAccountId'] = existing['activeAccountId'];
+          }
         }
         await _writeStateMapAtomic(payload);
       } catch (_) {
@@ -748,11 +887,13 @@ class AppStorage {
     });
   }
 
-  /// Atomically persists OAuth secrets to [SecureTokenStorage] FIRST, then
-  /// updates the non-secret account metadata in `echochat_state.json`.
+  /// Atomically persists OAuth secrets for [account] to [SecureTokenStorage]
+  /// FIRST (scoped strictly to `account.accountKey`), then upserts the
+  /// non-secret account metadata in `echochat_state.json`.
   Future<void> saveAccount(AuthAccount account) {
     return _synchronized<void>(() async {
-      await _tokenStorage.write(
+      await _tokenStorage.writeForAccount(
+        account.accountKey,
         SecureTokens(
           accessToken: account.accessToken,
           refreshToken: account.refreshToken,
@@ -766,7 +907,38 @@ class AppStorage {
             await _tryReadJsonMap(_backupFileFor(file)) ??
             const AppSettings().toJson();
         final payload = Map<String, Object?>.from(existing);
-        payload['account'] = account.toJson();
+        final existingList =
+            (existing['accounts'] as List<dynamic>?)
+                ?.whereType<Map<String, dynamic>>()
+                .toList() ??
+            <Map<String, dynamic>>[];
+        final nextList = <Map<String, Object?>>[];
+        var replaced = false;
+        for (final item in existingList) {
+          final uid = (item['userId'] as String?)?.trim() ?? '';
+          final login = (item['login'] as String?)?.trim().toLowerCase() ?? '';
+          final key = uid.isNotEmpty ? uid : login;
+          if (key == account.accountKey) {
+            nextList.add(account.toJson());
+            replaced = true;
+          } else {
+            nextList.add(Map<String, Object?>.from(item));
+          }
+        }
+        if (!replaced) {
+          nextList.add(account.toJson());
+        }
+        final existingActiveId = (existing['activeAccountId'] as String?)
+            ?.trim();
+        final resolvedActiveId =
+            (existingActiveId != null && existingActiveId.isNotEmpty)
+            ? existingActiveId
+            : account.accountKey;
+        payload['accounts'] = nextList;
+        payload['activeAccountId'] = resolvedActiveId;
+        if (resolvedActiveId == account.accountKey) {
+          payload['account'] = account.toJson();
+        }
         await _writeStateMapAtomic(payload);
       } catch (_) {
         // Tokens are already durably persisted in SecureTokenStorage.
@@ -774,7 +946,74 @@ class AppStorage {
     });
   }
 
-  /// Clears stored OAuth secrets and removes account metadata from state JSON.
+  /// Updates only the active account pointer in metadata JSON without touching
+  /// any stored tokens.
+  Future<void> setActiveAccountId(
+    String? activeAccountId, {
+    required List<AuthAccount> allAccounts,
+  }) {
+    return _synchronized<void>(() async {
+      try {
+        final file = await _resolveFile();
+        final existing =
+            await _tryReadJsonMap(file) ??
+            await _tryReadJsonMap(_backupFileFor(file)) ??
+            const AppSettings().toJson();
+        final payload = Map<String, Object?>.from(existing);
+        AuthAccount? activeObj;
+        if (activeAccountId != null) {
+          for (final a in allAccounts) {
+            if (a.accountKey == activeAccountId) {
+              activeObj = a;
+              break;
+            }
+          }
+        }
+        payload['accounts'] = allAccounts.map((a) => a.toJson()).toList();
+        payload['activeAccountId'] = activeAccountId;
+        payload['account'] = activeObj?.toJson();
+        await _writeStateMapAtomic(payload);
+      } catch (_) {}
+    });
+  }
+
+  /// Removes ONLY [accountId]'s secrets & metadata without affecting other
+  /// stored accounts.
+  Future<void> removeAccount(
+    String accountId, {
+    required List<AuthAccount> remainingAccounts,
+    String? nextActiveAccountId,
+  }) {
+    return _synchronized<void>(() async {
+      await _tokenStorage.removeAccount(accountId);
+      try {
+        final file = await _resolveFile();
+        final existing =
+            await _tryReadJsonMap(file) ??
+            await _tryReadJsonMap(_backupFileFor(file));
+        if (existing != null) {
+          final payload = Map<String, Object?>.from(existing);
+          AuthAccount? activeObj;
+          if (nextActiveAccountId != null) {
+            for (final a in remainingAccounts) {
+              if (a.accountKey == nextActiveAccountId) {
+                activeObj = a;
+                break;
+              }
+            }
+          }
+          payload['accounts'] = remainingAccounts
+              .map((a) => a.toJson())
+              .toList();
+          payload['activeAccountId'] = nextActiveAccountId;
+          payload['account'] = activeObj?.toJson();
+          await _writeStateMapAtomic(payload);
+        }
+      } catch (_) {}
+    });
+  }
+
+  /// Clears all stored OAuth secrets and removes account metadata from state JSON.
   Future<void> clearAccount() {
     return _synchronized<void>(() async {
       await _tokenStorage.clear();
@@ -786,6 +1025,8 @@ class AppStorage {
         if (existing != null) {
           final payload = Map<String, Object?>.from(existing);
           payload['account'] = null;
+          payload['accounts'] = const <Object?>[];
+          payload['activeAccountId'] = null;
           await _writeStateMapAtomic(payload);
         }
       } catch (_) {}
@@ -795,15 +1036,17 @@ class AppStorage {
   Future<void> save(AppSettings settings) {
     return _synchronized<void>(() async {
       try {
-        final account = settings.account;
-        if (account != null) {
-          await _tokenStorage.write(
-            SecureTokens(
-              accessToken: account.accessToken,
-              refreshToken: account.refreshToken,
-              expiresAt: account.expiresAt,
-            ),
-          );
+        final all = settings.effectiveAccounts;
+        if (all.isNotEmpty) {
+          final map = <String, SecureTokens>{
+            for (final a in all)
+              a.accountKey: SecureTokens(
+                accessToken: a.accessToken,
+                refreshToken: a.refreshToken,
+                expiresAt: a.expiresAt,
+              ),
+          };
+          await _tokenStorage.writeAllAccounts(map);
         } else {
           await _tokenStorage.clear();
         }

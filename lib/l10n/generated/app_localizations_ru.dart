@@ -1056,4 +1056,38 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get modLogFailedBadge => 'ОШИБКА';
+
+  @override
+  String get accountAdd => 'Добавить аккаунт';
+
+  @override
+  String get accountSwitch => 'Переключить';
+
+  @override
+  String get accountActive => 'Активный';
+
+  @override
+  String get accountSwitching => 'Переключение аккаунта…';
+
+  @override
+  String get accountSwitchTooltip =>
+      'Переключение и управление аккаунтами Twitch';
+
+  @override
+  String get accountRememberPerChannelLabel =>
+      'Запоминать аккаунт для каждого канала';
+
+  @override
+  String get accountRememberPerChannelDesc =>
+      'Автоматически переключаться на аккаунт, использованный на канале, при выборе его вкладки.';
+
+  @override
+  String get deviceLoginCopyLink => 'Копировать ссылку';
+
+  @override
+  String get deviceLoginLinkCopied => 'Ссылка скопирована';
+
+  @override
+  String get deviceLoginOtherAccountNote =>
+      'Twitch выполняет вход под аккаунтом, который сейчас открыт в браузере. Чтобы добавить другой аккаунт, сначала войдите в него на twitch.tv или откройте ссылку активации в приватном окне.';
 }

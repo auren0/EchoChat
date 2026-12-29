@@ -10,6 +10,7 @@ import '../../core/motion/echochat_motion.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../models/chat_message.dart';
+import '../models/chatter_list.dart';
 import '../models/emote.dart';
 import '../services/slash_command_service.dart';
 import '../services/twitch_helix_service.dart';
@@ -50,6 +51,8 @@ class ChatInputBar extends StatefulWidget {
     this.onCancelReply,
     this.channelPoints,
     this.onClaimBonusPoints,
+    this.ownRole = ChatterRole.chatter,
+    this.isOwnSubscriber = false,
     this.controller,
     this.hotkeys = const HotkeyBindings(),
     this.emotePickerTapGroupId,
@@ -69,6 +72,8 @@ class ChatInputBar extends StatefulWidget {
   final VoidCallback? onCancelReply;
   final ChannelPointsState? channelPoints;
   final VoidCallback? onClaimBonusPoints;
+  final ChatterRole ownRole;
+  final bool isOwnSubscriber;
   final TextEditingController? controller;
   final HotkeyBindings hotkeys;
   final Object? emotePickerTapGroupId;
@@ -544,6 +549,15 @@ class _ChatInputBarState extends State<ChatInputBar> {
                 ),
                 const SizedBox(width: 8),
               ],
+              if (canSend &&
+                  (widget.ownRole != ChatterRole.chatter ||
+                      widget.isOwnSubscriber)) ...<Widget>[
+                _OwnRoleChip(
+                  role: widget.ownRole,
+                  isSubscriber: widget.isOwnSubscriber,
+                ),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: Focus(
                   onKeyEvent: _handleKey,
@@ -604,6 +618,60 @@ class _ChatInputBarState extends State<ChatInputBar> {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _OwnRoleChip extends StatelessWidget {
+  const _OwnRoleChip({required this.role, required this.isSubscriber});
+
+  final ChatterRole role;
+  final bool isSubscriber;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final (IconData icon, Color color, String tooltip) = switch (role) {
+      ChatterRole.broadcaster => (
+        FluentIcons.video_person_20_filled,
+        const Color(0xFFFF453A),
+        l10n.chattersRoleBroadcaster,
+      ),
+      ChatterRole.staff => (
+        FluentIcons.wrench_20_filled,
+        const Color(0xFFFF9F0A),
+        l10n.chattersRoleStaff,
+      ),
+      ChatterRole.moderator => (
+        FluentIcons.shield_20_filled,
+        const Color(0xFF30D158),
+        l10n.chattersRoleModerators,
+      ),
+      ChatterRole.vip => (
+        FluentIcons.diamond_20_filled,
+        const Color(0xFFFF375F),
+        l10n.chattersRoleVips,
+      ),
+      ChatterRole.chatter => (
+        FluentIcons.star_20_filled,
+        Theme.of(context).colorScheme.primary,
+        'Subscriber',
+      ),
+    };
+    return Tooltip(
+      message: tooltip,
+      child: Container(
+        key: ValueKey<String>('input-role-${role.name}'),
+        width: EchoChatSizing.inputHeight,
+        height: EchoChatSizing.inputHeight,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(EchoChatSizing.inputRadius),
+          border: Border.all(color: color.withValues(alpha: 0.42)),
+        ),
+        alignment: Alignment.center,
+        child: Icon(icon, size: 20, color: color),
       ),
     );
   }

@@ -522,5 +522,15 @@
   "inactiveTabsAvatarOnly": "Avatar only",
   "inactiveTabsDesc": "Show only the channel avatar on inactive tabs to fit more channels in the tab bar.",
   "modCannotBanModOrBroadcaster": "You can't ban or time out a moderator or the broadcaster",
-  "modLogFailedBadge": "FAILED"
+  "modLogFailedBadge": "FAILED",
+  "accountAdd": "Add account",
+  "accountSwitch": "Switch",
+  "accountActive": "Active",
+  "accountSwitching": "Switching account…",
+  "accountSwitchTooltip": "Switch or manage Twitch accounts",
+  "accountRememberPerChannelLabel": "Remember which account each channel uses",
+  "accountRememberPerChannelDesc": "Automatically switch to the account last used in a channel when selecting its tab.",
+  "deviceLoginCopyLink": "Copy link",
+  "deviceLoginLinkCopied": "Link copied",
+  "deviceLoginOtherAccountNote": "Twitch signs in with the account currently logged in in your browser. To add another account, first log in to it on twitch.tv or open the activation link in a private window."
 }
