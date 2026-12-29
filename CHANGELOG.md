@@ -5,6 +5,21 @@ All notable changes to EchoChat will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-29
+
+### Added
+- **App-wide animations pass & Animations setting:** Cohesive, lightweight motion across tabs, banners, dialogs, hover previews, panels, and chat messages, plus a dedicated **Animations** toggle in Settings (`en`, `ru`, `uk`, `lt`) while preserving < 4 ms p95 chat frame times at 100 msg/s.
+- **Scrollable channel tab bar & All Tabs menu:** Horizontally scrollable channel tab bar with smooth mouse-wheel/arrow scrolling, animated left/right scroll arrow buttons, and an **All Tabs** dropdown menu for jumping between many open channels without overflow.
+- **Compact "Avatar only" inactive tabs:** New **Compact inactive tabs** setting showing only the channel avatar for inactive tabs and expanding the active tab with its full label (`en`, `ru`, `uk`, `lt`).
+
+### Changed
+- **Pixel-accurate icon–text vertical alignment:** Bundled patched **Manrope EchoChat** font metrics (`hhea` / `OS/2` typo ascender/descender and `USE_TYPO_METRICS`) for crisp vertical centering of icons and text across tabs, buttons, headers, badges, and settings.
+- **Friendly moderation error messages:** Attempting to ban or time out another moderator or broadcaster now displays a clear, friendly localized message instead of a raw API error.
+
+### Fixed
+- **Chatter list stability & loading jumps:** Eliminated unnecessary chatter list reloads and layout jumps when switching channels or refreshing chatter counts.
+- **Twitch auth session persistence & token refresh hardening:** Hardened device-code sign-in and session persistence with single-flight token refresh, atomic persist-before-use for rotating refresh tokens, crash-safe locked storage with `.bak` fallback, and redacted diagnostic logging.
+
 ## [0.2.1] - 2026-12-28
 
 ### Fixed
