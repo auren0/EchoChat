@@ -248,7 +248,8 @@ class EmoteHoverPreviewController {
   }
 
   Offset? _toOverlayOffset(BuildContext context, Offset globalPosition) {
-    final overlay = Overlay.maybeOf(context);
+    final overlay =
+        Overlay.maybeOf(context, rootOverlay: true) ?? Overlay.maybeOf(context);
     final overlayBox = overlay?.context.findRenderObject() as RenderBox?;
     if (overlayBox == null || !overlayBox.hasSize) return null;
     return overlayBox.globalToLocal(globalPosition);
@@ -260,7 +261,8 @@ class EmoteHoverPreviewController {
     Offset globalPosition,
     EmotePreviewSize size,
   ) {
-    final overlay = Overlay.maybeOf(context);
+    final overlay =
+        Overlay.maybeOf(context, rootOverlay: true) ?? Overlay.maybeOf(context);
     final overlayBox = overlay?.context.findRenderObject() as RenderBox?;
     if (overlay == null || overlayBox == null || !overlayBox.hasSize) return;
 

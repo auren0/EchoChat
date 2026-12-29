@@ -771,4 +771,226 @@ void main() {
       expect(restored.inactiveTabStyle, InactiveTabStyle.avatarOnly);
     });
   });
+
+  group('ChannelTabBar unread dot animation & account menu isolation', () {
+    testWidgets(
+      'opening account menu does not alter tab dot/close state and dot/x are mutually exclusive on hover',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(960, 600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final activeTab = ChannelTabSession(
+          platform: ChatPlatform.twitch,
+          channel: 'forsen',
+          buffer: MessageBuffer(),
+        );
+        final unreadTab = ChannelTabSession(
+          platform: ChatPlatform.twitch,
+          channel: 'vlad1000x',
+          buffer: MessageBuffer(),
+        )..unreadMessages = 3;
+        addTearDown(() {
+          activeTab.buffer.dispose();
+          unreadTab.buffer.dispose();
+        });
+
+        const account = AuthAccount(
+          accessToken: 'tok',
+          refreshToken: 'ref',
+          clientId: 'cid',
+          userId: '1',
+          login: 'tester',
+          displayName: 'Tester',
+        );
+
+        await tester.pumpWidget(
+          _wrapTabBar(
+            ChannelTabBar(
+              tabs: <ChannelTabSession>[activeTab, unreadTab],
+              activeIndex: 0,
+              twitchStatus: ConnectionStatus.connected,
+              loggedInUser: account.displayName,
+              accounts: <AuthAccount>[account],
+              activeAccount: account,
+              onSelectTab: (_) {},
+              onCloseTab: (_) {},
+              onAddChannel: () {},
+              onOpenSettings: () {},
+              onSwitchAccount: (_) {},
+              onAddAccount: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final dotOpacityFinder = find.byKey(
+          ValueKey<String>('tab-unread-dot-opacity-${unreadTab.id}'),
+        );
+        final closeOpacityFinder = find.byKey(
+          ValueKey<String>('tab-close-opacity-${unreadTab.id}'),
+        );
+        final closeBtnFinder = find.byKey(
+          ValueKey<String>('tab-close-${unreadTab.id}'),
+        );
+        final tabFinder = find.byKey(ValueKey<String>('tab-${unreadTab.id}'));
+
+        // Unhovered inactive tab with unread messages: dot visible, close x hidden.
+        expect(
+          tester.widget<AnimatedOpacity>(dotOpacityFinder).opacity,
+          1.0,
+        );
+        expect(
+          tester.widget<AnimatedOpacity>(closeOpacityFinder).opacity,
+          0.0,
+        );
+        expect(closeBtnFinder.hitTestable(), findsNothing);
+        final widthBeforeHover = tester.getSize(tabFinder).width;
+
+        // Open the header account menu -> tab state must remain completely unchanged.
+        await tester.tap(
+          find.byKey(const ValueKey<String>('header-account-button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey<String>('account-switcher-menu')),
+          findsOneWidget,
+        );
+        expect(
+          tester.widget<AnimatedOpacity>(dotOpacityFinder).opacity,
+          1.0,
+        );
+        expect(
+          tester.widget<AnimatedOpacity>(closeOpacityFinder).opacity,
+          0.0,
+        );
+        expect(tester.getSize(tabFinder).width, widthBeforeHover);
+
+        // Dismiss the account menu.
+        await tester.tapAt(const Offset(10, 500));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('account-switcher-menu')),
+          findsNothing,
+        );
+
+        // Hover over the unread tab -> dot cross-fades out, close x cross-fades in, zero width jump.
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+
+        await mouse.moveTo(tester.getCenter(tabFinder));
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tester.getSize(tabFinder).width, widthBeforeHover);
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<AnimatedOpacity>(dotOpacityFinder).opacity,
+          0.0,
+        );
+        expect(
+          tester.widget<AnimatedOpacity>(closeOpacityFinder).opacity,
+          1.0,
+        );
+        expect(closeBtnFinder.hitTestable(), findsOneWidget);
+        expect(tester.getSize(tabFinder).width, widthBeforeHover);
+
+        // Move pointer away -> dot cross-fades back in, close x fades out.
+        await mouse.moveTo(const Offset(10, 500));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<AnimatedOpacity>(dotOpacityFinder).opacity,
+          1.0,
+        );
+        expect(
+          tester.widget<AnimatedOpacity>(closeOpacityFinder).opacity,
+          0.0,
+        );
+      },
+    );
+
+    testWidgets(
+      'unread dot animates in/out respecting Full, Reduced, Off, and OS disableAnimations',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(900, 600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final activeTab = ChannelTabSession(
+          platform: ChatPlatform.twitch,
+          channel: 'forsen',
+          buffer: MessageBuffer(),
+        );
+        final otherTab = ChannelTabSession(
+          platform: ChatPlatform.twitch,
+          channel: 'vlad1000x',
+          buffer: MessageBuffer(),
+        );
+        addTearDown(() {
+          activeTab.buffer.dispose();
+          otherTab.buffer.dispose();
+        });
+
+        Widget buildWith({
+          required AnimationLevel level,
+          bool osDisable = false,
+        }) {
+          final app = _wrapTabBar(
+            ChannelTabBar(
+              tabs: <ChannelTabSession>[activeTab, otherTab],
+              activeIndex: 0,
+              twitchStatus: ConnectionStatus.connected,
+              loggedInUser: 'tester',
+              onSelectTab: (_) {},
+              onCloseTab: (_) {},
+              onAddChannel: () {},
+              onOpenSettings: () {},
+            ),
+            motionLevel: level,
+          );
+          if (!osDisable) return app;
+          return MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: app,
+          );
+        }
+
+        // Full mode: 175ms fade + scale.
+        await tester.pumpWidget(buildWith(level: AnimationLevel.full));
+        await tester.pumpAndSettle();
+        final dotOp = find.byKey(
+          ValueKey<String>('tab-unread-dot-opacity-${otherTab.id}'),
+        );
+        expect(tester.widget<AnimatedOpacity>(dotOp).opacity, 0.0);
+        expect(
+          tester.widget<AnimatedOpacity>(dotOp).duration,
+          EchoChatMotion.indicator,
+        );
+
+        otherTab.unreadMessages = 1;
+        await tester.pumpWidget(buildWith(level: AnimationLevel.full));
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(tester.binding.hasScheduledFrame, isTrue);
+        await tester.pumpAndSettle();
+        expect(tester.widget<AnimatedOpacity>(dotOp).opacity, 1.0);
+
+        // Off mode: Duration.zero.
+        otherTab.unreadMessages = 0;
+        await tester.pumpWidget(buildWith(level: AnimationLevel.off));
+        await tester.pump();
+        expect(tester.widget<AnimatedOpacity>(dotOp).duration, Duration.zero);
+        expect(tester.widget<AnimatedOpacity>(dotOp).opacity, 0.0);
+
+        // OS disableAnimations downgrades Full -> Reduced (150ms, no scale).
+        otherTab.unreadMessages = 1;
+        await tester.pumpWidget(
+          buildWith(level: AnimationLevel.full, osDisable: true),
+        );
+        await tester.pump();
+        expect(
+          tester.widget<AnimatedOpacity>(dotOp).duration,
+          EchoChatMotion.reducedIndicator,
+        );
+      },
+    );
+  });
 }

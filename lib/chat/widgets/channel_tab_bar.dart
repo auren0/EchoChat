@@ -1006,7 +1006,7 @@ class _ChannelTabChip extends StatefulWidget {
 class _ChannelTabChipState extends State<_ChannelTabChip>
     with SingleTickerProviderStateMixin {
   late final AnimationController _expandCtrl;
-  bool _hovered = false;
+  final ValueNotifier<bool> _hovered = ValueNotifier<bool>(false);
 
   bool get _isExpanded =>
       widget.active || widget.inactiveTabStyle == InactiveTabStyle.full;
@@ -1027,9 +1027,6 @@ class _ChannelTabChipState extends State<_ChannelTabChip>
     final wasExpanded =
         oldWidget.active || oldWidget.inactiveTabStyle == InactiveTabStyle.full;
     final isExpanded = _isExpanded;
-    if (isExpanded && _hovered) {
-      _hovered = false;
-    }
     if (wasExpanded != isExpanded) {
       final motion = EchoChatMotion.readOf(context);
       if (motion.isOff) {
@@ -1052,6 +1049,7 @@ class _ChannelTabChipState extends State<_ChannelTabChip>
   @override
   void dispose() {
     _expandCtrl.dispose();
+    _hovered.dispose();
     super.dispose();
   }
 
@@ -1081,13 +1079,14 @@ class _ChannelTabChipState extends State<_ChannelTabChip>
       child: Center(
         child: MouseRegion(
           onEnter: (_) {
-            if (!isExpanded && !_hovered) {
-              setState(() => _hovered = true);
+            if ((ModalRoute.of(context)?.isCurrent ?? true) &&
+                !_hovered.value) {
+              _hovered.value = true;
             }
           },
           onExit: (_) {
-            if (_hovered) {
-              setState(() => _hovered = false);
+            if (_hovered.value) {
+              _hovered.value = false;
             }
           },
           child: Tooltip(
@@ -1149,12 +1148,6 @@ class _ChannelTabChipState extends State<_ChannelTabChip>
                                   fallbackLetter: fallbackLetter,
                                   accent: accent,
                                   isLive: tab.streamInfo?.isLive ?? false,
-                                  unreadMentions: showCompactBadge
-                                      ? tab.unreadMentions
-                                      : 0,
-                                  unreadMessages: showCompactBadge
-                                      ? tab.unreadMessages
-                                      : 0,
                                   surfaceColor: ripple.tabBarSurface,
                                 ),
                                 if (t > 0.001)
@@ -1198,93 +1191,16 @@ class _ChannelTabChipState extends State<_ChannelTabChip>
                                                   ),
                                                 ),
                                               ),
-                                              EchoChatAnimatedSwitcher(
-                                                useFastDuration: true,
-                                                scaleBegin: 0.6,
-                                                child:
-                                                    (!active &&
-                                                        tab.unreadMentions > 0)
-                                                    ? Padding(
-                                                        key: ValueKey<String>(
-                                                          'mentions-${tab.unreadMentions}',
-                                                        ),
-                                                        padding:
-                                                            const EdgeInsets.only(
-                                                              left: 5,
-                                                            ),
-                                                        child: Container(
-                                                          padding:
-                                                              const EdgeInsets.symmetric(
-                                                                horizontal: 5,
-                                                                vertical: 1,
-                                                              ),
-                                                          decoration: BoxDecoration(
-                                                            color: scheme.error,
-                                                            borderRadius:
-                                                                BorderRadius.circular(
-                                                                  8,
-                                                                ),
-                                                          ),
-                                                          child: Text(
-                                                            '${tab.unreadMentions}',
-                                                            style: TextStyle(
-                                                              fontSize: 10,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w700,
-                                                              color: scheme
-                                                                  .onError,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      )
-                                                    : (!active &&
-                                                          tab.unreadMessages >
-                                                              0)
-                                                    ? Padding(
-                                                        key:
-                                                            const ValueKey<
-                                                              String
-                                                            >('unread-dot'),
-                                                        padding:
-                                                            const EdgeInsets.only(
-                                                              left: 5,
-                                                            ),
-                                                        child: Container(
-                                                          width: 6,
-                                                          height: 6,
-                                                          decoration:
-                                                              BoxDecoration(
-                                                                color: scheme
-                                                                    .primary,
-                                                                shape: BoxShape
-                                                                    .circle,
-                                                              ),
-                                                        ),
-                                                      )
-                                                    : const SizedBox.shrink(
-                                                        key: ValueKey<String>(
-                                                          'no-unread',
-                                                        ),
-                                                      ),
-                                              ),
                                               const SizedBox(width: 4),
-                                              InkWell(
-                                                borderRadius:
-                                                    BorderRadius.circular(6),
-                                                onTap: widget.onClose,
-                                                child: Padding(
-                                                  padding: const EdgeInsets.all(
-                                                    3,
-                                                  ),
-                                                  child: Icon(
-                                                    FluentIcons
-                                                        .dismiss_20_regular,
-                                                    size: 14,
-                                                    color:
-                                                        scheme.onSurfaceVariant,
-                                                  ),
-                                                ),
+                                              _TabTrailingIndicatorSlot(
+                                                tabId: tab.id,
+                                                active: active,
+                                                unreadMessages:
+                                                    tab.unreadMessages,
+                                                unreadMentions:
+                                                    tab.unreadMentions,
+                                                hoveredListenable: _hovered,
+                                                onClose: widget.onClose,
                                               ),
                                             ],
                                           ),
@@ -1301,45 +1217,14 @@ class _ChannelTabChipState extends State<_ChannelTabChip>
                         Positioned(
                           top: -3,
                           right: -3,
-                          child: IgnorePointer(
-                            ignoring: !_hovered,
-                            child: AnimatedOpacity(
-                              opacity: _hovered ? 1.0 : 0.0,
-                              duration: motion.fast,
-                              curve: motion.curve,
-                              child: AnimatedScale(
-                                scale: _hovered || !motion.isFull ? 1.0 : 0.7,
-                                duration: motion.fast,
-                                curve: motion.curve,
-                                child: Material(
-                                  color: scheme.surfaceContainerHighest,
-                                  shape: CircleBorder(
-                                    side: BorderSide(
-                                      color: scheme.outlineVariant.withValues(
-                                        alpha: 0.65,
-                                      ),
-                                    ),
-                                  ),
-                                  elevation: 2,
-                                  child: InkWell(
-                                    key: ValueKey<String>(
-                                      'tab-compact-close-${tab.id}',
-                                    ),
-                                    customBorder: const CircleBorder(),
-                                    onTap: widget.onClose,
-                                    child: SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: Icon(
-                                        FluentIcons.dismiss_16_regular,
-                                        size: 10,
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
+                          child: _CompactTabCornerSlot(
+                            tabId: tab.id,
+                            showCompactBadge: showCompactBadge,
+                            unreadMessages: tab.unreadMessages,
+                            unreadMentions: tab.unreadMentions,
+                            surfaceColor: ripple.tabBarSurface,
+                            hoveredListenable: _hovered,
+                            onClose: widget.onClose,
                           ),
                         ),
                     ],
@@ -1570,7 +1455,6 @@ class _AccountMenuPopupRoute extends PopupRoute<void> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    final motion = EchoChatMotion.of(context);
     final screenSize = MediaQuery.sizeOf(context);
     const double menuWidth = 286;
     final double maxHeight = math.min(380, screenSize.height - 84);
@@ -1582,33 +1466,6 @@ class _AccountMenuPopupRoute extends PopupRoute<void> {
       8.0,
       math.max(8.0, screenSize.height - maxHeight - 8.0),
     );
-
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: motion.curve,
-      reverseCurve: motion.reverseCurve,
-    );
-
-    final card = _AccountMenuContent(
-      accounts: accounts,
-      activeAccountId: activeAccountId,
-      onSwitchAccount: onSwitchAccount,
-      onAddAccount: onAddAccount,
-      onSignOutAccount: onSignOutAccount,
-    );
-
-    final Widget animatedCard = motion.isOff
-        ? card
-        : FadeTransition(
-            opacity: curved,
-            child: motion.isReduced
-                ? card
-                : ScaleTransition(
-                    scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
-                    alignment: Alignment.topRight,
-                    child: card,
-                  ),
-          );
 
     return Stack(
       children: <Widget>[
@@ -1632,11 +1489,44 @@ class _AccountMenuPopupRoute extends PopupRoute<void> {
                 ),
               ),
               clipBehavior: Clip.antiAlias,
-              child: animatedCard,
+              child: _AccountMenuContent(
+                accounts: accounts,
+                activeAccountId: activeAccountId,
+                onSwitchAccount: onSwitchAccount,
+                onAddAccount: onAddAccount,
+                onSignOutAccount: onSignOutAccount,
+              ),
             ),
           ),
         ),
       ],
+    );
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final motion = EchoChatMotion.of(context);
+    if (motion.isOff) return child;
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: motion.curve,
+      reverseCurve: motion.reverseCurve,
+    );
+    if (motion.isReduced) {
+      return FadeTransition(opacity: curved, child: child);
+    }
+    return FadeTransition(
+      opacity: curved,
+      child: ScaleTransition(
+        scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+        alignment: Alignment.topRight,
+        child: child,
+      ),
     );
   }
 }
@@ -1814,8 +1704,6 @@ class _TabChannelAvatar extends StatelessWidget {
     required this.fallbackLetter,
     required this.accent,
     required this.isLive,
-    this.unreadMentions = 0,
-    this.unreadMessages = 0,
     this.surfaceColor,
   });
 
@@ -1824,8 +1712,6 @@ class _TabChannelAvatar extends StatelessWidget {
   final String fallbackLetter;
   final Color accent;
   final bool isLive;
-  final int unreadMentions;
-  final int unreadMessages;
   final Color? surfaceColor;
 
   static const Color _liveRed = Color(0xFFFF3B30);
@@ -1905,18 +1791,275 @@ class _TabChannelAvatar extends StatelessWidget {
                   : fallback,
             ),
           ),
-          if (unreadMentions > 0 || unreadMessages > 0)
-            Positioned(
-              right: -2,
-              top: -2,
-              child: IgnorePointer(
-                child: unreadMentions > 0
-                    ? Container(
-                        key: ValueKey<String>(
-                          tabId != null
-                              ? 'tab-avatar-mention-$tabId'
-                              : 'tab-avatar-mention',
+          Positioned(
+            right: -1,
+            bottom: -1,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: isLive ? 1.0 : 0.0,
+                duration: motion.indicator,
+                curve: motion.curve,
+                child: AnimatedScale(
+                  scale: (isLive || !motion.isFull) ? 1.0 : 0.4,
+                  duration: motion.indicator,
+                  curve: motion.curve,
+                  child: Container(
+                    key: const ValueKey<String>('tab-live-dot'),
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: _liveRed,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: surfaceColor ?? scheme.surface,
+                        width: 1.2,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fixed-size trailing slot for expanded channel tabs that smoothly cross-fades
+/// between the unread dot/mention indicator and the close button on hover.
+///
+/// Isolated inside a [RepaintBoundary] and driven by [hoveredListenable] so
+/// hovering a tab never rebuilds the parent tab bar or tab chip, and the dot
+/// and close button can never be visible together.
+class _TabTrailingIndicatorSlot extends StatelessWidget {
+  const _TabTrailingIndicatorSlot({
+    required this.tabId,
+    required this.active,
+    required this.unreadMessages,
+    required this.unreadMentions,
+    required this.hoveredListenable,
+    required this.onClose,
+  });
+
+  final String tabId;
+  final bool active;
+  final int unreadMessages;
+  final int unreadMentions;
+  final ValueListenable<bool> hoveredListenable;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final motion = EchoChatMotion.of(context);
+    final routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
+
+    return RepaintBoundary(
+      child: SizedBox(
+        width: 22,
+        height: 20,
+        child: ValueListenableBuilder<bool>(
+          valueListenable: hoveredListenable,
+          builder: (context, hovered, _) {
+            final isHovered = hovered && routeCurrent;
+            final showClose = active || isHovered;
+            final showMentions = !showClose && unreadMentions > 0;
+            final showDot = !showClose && !showMentions && unreadMessages > 0;
+            final duration = motion.indicator;
+
+            return Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                IgnorePointer(
+                  child: AnimatedOpacity(
+                    key: ValueKey<String>('tab-unread-dot-opacity-$tabId'),
+                    opacity: showDot ? 1.0 : 0.0,
+                    duration: duration,
+                    curve: motion.curve,
+                    child: AnimatedScale(
+                      scale: (showDot || !motion.isFull) ? 1.0 : 0.6,
+                      duration: duration,
+                      curve: motion.curve,
+                      child: Container(
+                        key: ValueKey<String>('tab-unread-dot-$tabId'),
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: scheme.primary,
+                          shape: BoxShape.circle,
                         ),
+                      ),
+                    ),
+                  ),
+                ),
+                IgnorePointer(
+                  child: AnimatedOpacity(
+                    key: ValueKey<String>('tab-unread-mention-opacity-$tabId'),
+                    opacity: showMentions ? 1.0 : 0.0,
+                    duration: duration,
+                    curve: motion.curve,
+                    child: AnimatedScale(
+                      scale: (showMentions || !motion.isFull) ? 1.0 : 0.6,
+                      duration: duration,
+                      curve: motion.curve,
+                      child: Container(
+                        key: ValueKey<String>('tab-unread-mention-$tabId'),
+                        constraints: const BoxConstraints(
+                          minWidth: 16,
+                          minHeight: 15,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: scheme.error,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          unreadMentions > 9 ? '9+' : '$unreadMentions',
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.0,
+                            color: scheme.onError,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                IgnorePointer(
+                  ignoring: !showClose,
+                  child: AnimatedOpacity(
+                    key: ValueKey<String>('tab-close-opacity-$tabId'),
+                    opacity: showClose ? 1.0 : 0.0,
+                    duration: duration,
+                    curve: motion.curve,
+                    child: AnimatedScale(
+                      scale: (showClose || !motion.isFull) ? 1.0 : 0.75,
+                      duration: duration,
+                      curve: motion.curve,
+                      child: InkWell(
+                        key: ValueKey<String>('tab-close-$tabId'),
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: onClose,
+                        child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: Center(
+                            child: Icon(
+                              FluentIcons.dismiss_20_regular,
+                              size: 14,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Isolated top-right corner slot for compact (`avatarOnly`) inactive tabs.
+///
+/// Cross-fades mutually exclusively between the unread dot/mention badge and
+/// the hover close button inside a fixed 16x16 [RepaintBoundary] slot.
+class _CompactTabCornerSlot extends StatelessWidget {
+  const _CompactTabCornerSlot({
+    required this.tabId,
+    required this.showCompactBadge,
+    required this.unreadMessages,
+    required this.unreadMentions,
+    required this.surfaceColor,
+    required this.hoveredListenable,
+    required this.onClose,
+  });
+
+  final String tabId;
+  final bool showCompactBadge;
+  final int unreadMessages;
+  final int unreadMentions;
+  final Color surfaceColor;
+  final ValueListenable<bool> hoveredListenable;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final motion = EchoChatMotion.of(context);
+    final routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
+
+    return RepaintBoundary(
+      child: SizedBox(
+        width: 16,
+        height: 16,
+        child: ValueListenableBuilder<bool>(
+          valueListenable: hoveredListenable,
+          builder: (context, hovered, _) {
+            final isHovered = hovered && routeCurrent;
+            final showClose = isHovered;
+            final showMentions =
+                !showClose && showCompactBadge && unreadMentions > 0;
+            final showDot =
+                !showClose &&
+                showCompactBadge &&
+                !showMentions &&
+                unreadMessages > 0;
+            final duration = motion.indicator;
+
+            return Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: <Widget>[
+                IgnorePointer(
+                  child: AnimatedOpacity(
+                    key: ValueKey<String>(
+                      'tab-avatar-unread-opacity-$tabId',
+                    ),
+                    opacity: showDot ? 1.0 : 0.0,
+                    duration: duration,
+                    curve: motion.curve,
+                    child: AnimatedScale(
+                      scale: (showDot || !motion.isFull) ? 1.0 : 0.55,
+                      duration: duration,
+                      curve: motion.curve,
+                      child: Container(
+                        key: ValueKey<String>('tab-avatar-unread-$tabId'),
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: scheme.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: surfaceColor, width: 1.3),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                IgnorePointer(
+                  child: AnimatedOpacity(
+                    key: ValueKey<String>(
+                      'tab-avatar-mention-opacity-$tabId',
+                    ),
+                    opacity: showMentions ? 1.0 : 0.0,
+                    duration: duration,
+                    curve: motion.curve,
+                    child: AnimatedScale(
+                      scale: (showMentions || !motion.isFull) ? 1.0 : 0.55,
+                      duration: duration,
+                      curve: motion.curve,
+                      child: Container(
+                        key: ValueKey<String>('tab-avatar-mention-$tabId'),
                         constraints: const BoxConstraints(
                           minWidth: 13,
                           minHeight: 13,
@@ -1926,10 +2069,7 @@ class _TabChannelAvatar extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: scheme.error,
                           borderRadius: BorderRadius.circular(7),
-                          border: Border.all(
-                            color: surfaceColor ?? scheme.surface,
-                            width: 1.2,
-                          ),
+                          border: Border.all(color: surfaceColor, width: 1.2),
                         ),
                         child: Text(
                           unreadMentions > 9 ? '9+' : '$unreadMentions',
@@ -1940,56 +2080,55 @@ class _TabChannelAvatar extends StatelessWidget {
                             color: scheme.onError,
                           ),
                         ),
-                      )
-                    : Container(
-                        key: ValueKey<String>(
-                          tabId != null
-                              ? 'tab-avatar-unread-$tabId'
-                              : 'tab-avatar-unread',
-                        ),
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: scheme.primary,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: surfaceColor ?? scheme.surface,
-                            width: 1.3,
-                          ),
-                        ),
-                      ),
-              ),
-            ),
-          Positioned(
-            right: -1,
-            bottom: -1,
-            child: IgnorePointer(
-              child: AnimatedOpacity(
-                opacity: isLive ? 1.0 : 0.0,
-                duration: motion.fast,
-                curve: motion.curve,
-                child: AnimatedScale(
-                  scale: isLive ? 1.0 : 0.4,
-                  duration: motion.fast,
-                  curve: motion.curve,
-                  child: Container(
-                    key: const ValueKey<String>('tab-live-dot'),
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: _liveRed,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: scheme.surface,
-                        width: 1.2,
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          ),
-        ],
+                IgnorePointer(
+                  ignoring: !showClose,
+                  child: AnimatedOpacity(
+                    key: ValueKey<String>(
+                      'tab-compact-close-opacity-$tabId',
+                    ),
+                    opacity: showClose ? 1.0 : 0.0,
+                    duration: duration,
+                    curve: motion.curve,
+                    child: AnimatedScale(
+                      scale: (showClose || !motion.isFull) ? 1.0 : 0.7,
+                      duration: duration,
+                      curve: motion.curve,
+                      child: Material(
+                        color: scheme.surfaceContainerHighest,
+                        shape: CircleBorder(
+                          side: BorderSide(
+                            color: scheme.outlineVariant.withValues(
+                              alpha: 0.65,
+                            ),
+                          ),
+                        ),
+                        elevation: 2,
+                        child: InkWell(
+                          key: ValueKey<String>('tab-compact-close-$tabId'),
+                          customBorder: const CircleBorder(),
+                          onTap: onClose,
+                          child: SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: Icon(
+                              FluentIcons.dismiss_16_regular,
+                              size: 10,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +15,7 @@ import '../services/twitch_helix_service.dart';
 import '../state/echochat_providers.dart';
 import 'chat_message_row.dart';
 import 'echochat_text_field.dart';
+import 'emote_hover_preview.dart';
 
 /// Chatterino-style User Card dialog showing profile info, sub/follow age,
 /// configurable moderation controls + timeout duration slider, and per-channel
@@ -56,10 +58,18 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
   String? _modStatus;
   bool _modError = false;
   final SmoothScrollController _historyScrollCtrl = SmoothScrollController();
+  final EmoteHoverPreviewController _hoverPreview =
+      EmoteHoverPreviewController();
+  final GlobalKey _hoverRegionKey = GlobalKey();
+
+  void _onHistoryScroll() {
+    _hoverPreview.hide(immediate: true);
+  }
 
   @override
   void initState() {
     super.initState();
+    _historyScrollCtrl.addListener(_onHistoryScroll);
     if (widget.message.platform == ChatPlatform.twitch) {
       // ignore: unawaited_futures
       _loadProfile();
@@ -70,8 +80,11 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
 
   @override
   void dispose() {
+    _hoverPreview.dispose();
     _reasonCtrl.dispose();
-    _historyScrollCtrl.dispose();
+    _historyScrollCtrl
+      ..removeListener(_onHistoryScroll)
+      ..dispose();
     super.dispose();
   }
 
@@ -217,11 +230,52 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
     );
     final step = _timeoutSteps[_sliderIndex];
     final subMonths = widget.message.subMonths ?? _profile?.subMonths;
+    ref.listen<bool>(
+      settingsProvider.select((s) => s.emoteHoverPreview),
+      (prev, next) {
+        if (!next && _hoverPreview.hasOverlayEntry) {
+          _hoverPreview.hide(immediate: true);
+        }
+      },
+    );
 
     return Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 680),
-        child: Column(
+      child: MouseRegion(
+        onExit: (_) => _hoverPreview.hide(),
+        child: Listener(
+          key: _hoverRegionKey,
+          behavior: HitTestBehavior.translucent,
+          onPointerHover: (event) {
+            if (!settings.emoteHoverPreview) {
+              _hoverPreview.hide();
+              return;
+            }
+            final box =
+                _hoverRegionKey.currentContext?.findRenderObject()
+                    as RenderBox?;
+            final target = box == null
+                ? null
+                : resolveEmoteHoverTarget(box, event.position);
+            _hoverPreview.handleHover(
+              context: context,
+              globalPosition: event.position,
+              target: target,
+              emoteCache: emoteCache,
+              emoteClock: emoteClock,
+              enabled: settings.emoteHoverPreview,
+              size: settings.emotePreviewSize,
+              delay: settings.emotePreviewDelay,
+            );
+          },
+          onPointerSignal: (event) {
+            if (event is PointerScrollEvent) {
+              _hoverPreview.hide(immediate: true);
+            }
+          },
+          onPointerDown: (_) => _hoverPreview.hide(immediate: true),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560, maxHeight: 680),
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             // Header with avatar, name (with 7TV paint), badges, close
@@ -588,6 +642,8 @@ class _UserCardDialogState extends ConsumerState<UserCardDialog> {
                     ),
             ),
           ],
+        ),
+          ),
         ),
       ),
     );

@@ -28,6 +28,12 @@ class EchoChatMotionData {
     AnimationLevel.off => Duration.zero,
   };
 
+  Duration get indicator => switch (level) {
+    AnimationLevel.full => EchoChatMotion.indicator,
+    AnimationLevel.reduced => EchoChatMotion.reducedIndicator,
+    AnimationLevel.off => Duration.zero,
+  };
+
   Duration get normal => switch (level) {
     AnimationLevel.full => EchoChatMotion.normal,
     AnimationLevel.reduced => EchoChatMotion.reducedNormal,
@@ -96,10 +102,12 @@ class EchoChatMotionScope extends InheritedWidget {
 /// Shared tasteful M3 transitions, motion tokens, and helper widgets for EchoChat.
 abstract final class EchoChatMotion {
   static const Duration fast = Duration(milliseconds: 140);
+  static const Duration indicator = Duration(milliseconds: 175);
   static const Duration normal = Duration(milliseconds: 220);
   static const Duration emphasized = Duration(milliseconds: 260);
 
   static const Duration reducedFast = Duration(milliseconds: 120);
+  static const Duration reducedIndicator = Duration(milliseconds: 150);
   static const Duration reducedNormal = Duration(milliseconds: 150);
   static const Duration reducedEmphasized = Duration(milliseconds: 180);
 

@@ -2,17 +2,21 @@ import 'package:echochat/chat/models/badge.dart';
 import 'package:echochat/chat/models/chat_message.dart';
 import 'package:echochat/chat/models/emote.dart';
 import 'package:echochat/chat/spike/synthetic_gif.dart';
+import 'package:echochat/chat/state/echochat_providers.dart';
 import 'package:echochat/chat/state/message_buffer.dart';
 import 'package:echochat/chat/widgets/chat_view.dart';
 import 'package:echochat/chat/widgets/emote_picker.dart';
+import 'package:echochat/chat/widgets/user_card_dialog.dart';
 import 'package:echochat/core/emote_engine/animated_emote_widget.dart';
 import 'package:echochat/core/emote_engine/decoded_emote.dart';
 import 'package:echochat/core/emote_engine/emote_cache.dart';
 import 'package:echochat/core/emote_engine/shared_emote_clock.dart';
+import 'package:echochat/core/motion/echochat_motion.dart';
 import 'package:echochat/core/storage/app_storage.dart';
 import 'package:echochat/l10n/l10n.dart';
 import 'package:echochat/theme/echochat_theme.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -549,4 +553,178 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets(
+    'UserCardDialog shows emote hover preview & badge tooltip above dialog, respects setting, and cleans up',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1000, 760));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final cache = EmoteCache();
+      final clock = SharedEmoteClock();
+      final buffer = MessageBuffer();
+      addTearDown(() {
+        buffer.dispose();
+        cache.dispose();
+        clock.dispose();
+      });
+
+      const emote = ChatEmote(
+        id: 'uc_7tv_1',
+        code: 'catJAM',
+        url: 'memory://uc_7tv_1',
+        provider: EmoteProvider.sevenTv,
+        animated: true,
+        author: 'JamCreator',
+      );
+      const badge = ChatBadge(
+        key: 'moderator/1',
+        title: 'Moderator',
+        url: 'memory://badge_mod',
+      );
+      cache.putDecoded(
+        emote.cacheKey,
+        await _makeDecoded(tester, emote.cacheKey),
+      );
+      cache.putDecoded(
+        badge.cacheKey,
+        await _makeDecoded(tester, badge.cacheKey),
+      );
+
+      final msg = ChatMessage(
+        id: 'uc_m1',
+        platform: ChatPlatform.kick,
+        channel: 'testchan',
+        userId: 'u42',
+        username: 'alice',
+        displayName: 'Alice',
+        rawText: 'hello catJAM',
+        badges: const <ChatBadge>[badge],
+        segments: const <MessageSegment>[
+          TextSegment('hello '),
+          EmoteSegment(emote: emote),
+        ],
+        timestamp: DateTime(2026, 1, 1, 12),
+      );
+      buffer.addAllImmediate(<ChatMessage>[msg]);
+
+      final tab = ChannelTabSession(
+        platform: ChatPlatform.kick,
+        channel: 'testchan',
+        buffer: buffer,
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          emoteCacheProvider.overrideWithValue(cache),
+          sharedEmoteClockProvider.overrideWithValue(clock),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container
+          .read(settingsProvider.notifier)
+          .setEmotePreviewDelay(EmotePreviewDelay.instant);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: EchoChatTheme.build(brightness: Brightness.dark),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => Center(
+                  child: FilledButton(
+                    key: const ValueKey<String>('open-user-card'),
+                    onPressed: () {
+                      EchoChatMotion.showAnimatedDialog<void>(
+                        context: ctx,
+                        builder: (_) => UserCardDialog(message: msg, tab: tab),
+                      );
+                    },
+                    child: const Text('Open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open the UserCardDialog via the real animated dialog route.
+      await tester.tap(find.byKey(const ValueKey<String>('open-user-card')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(UserCardDialog), findsOneWidget);
+
+      // Find the emote & badge inside the history ListView.
+      final historyList = find.byType(ListView);
+      final historyEmotes = find.descendant(
+        of: historyList,
+        matching: find.byType(AnimatedEmoteWidget),
+      );
+      // Badge (index 0) + Emote (index 1).
+      expect(historyEmotes, findsNWidgets(2));
+
+      final badgeCenter = tester.getCenter(historyEmotes.at(0));
+      final emoteCenter = tester.getCenter(historyEmotes.at(1));
+
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(location: Offset.zero);
+      addTearDown(gesture.removePointer);
+
+      // Hover the emote -> preview card renders above dialog without closing it.
+      await gesture.moveTo(emoteCenter);
+      await tester.pump(const Duration(milliseconds: 160));
+      expect(find.byType(UserCardDialog), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('emote-hover-preview-card')),
+        findsOneWidget,
+      );
+      expect(find.text('catJAM'), findsOneWidget);
+      expect(find.text('Channel 7TV Emote'), findsOneWidget);
+      expect(find.text('By: JamCreator'), findsOneWidget);
+
+      // Hover the badge in the history list -> badge tooltip card appears.
+      await gesture.moveTo(badgeCenter);
+      await tester.pump(const Duration(milliseconds: 160));
+      expect(
+        find.byKey(const ValueKey<String>('badge-hover-tooltip-card')),
+        findsOneWidget,
+      );
+      expect(find.text('Moderator'), findsOneWidget);
+
+      // Disable emoteHoverPreview setting -> preview hides immediately and stays hidden.
+      container.read(settingsProvider.notifier).setEmoteHoverPreview(false);
+      await tester.pump();
+      await gesture.moveTo(emoteCenter);
+      await tester.pump(const Duration(milliseconds: 160));
+      expect(
+        find.byKey(const ValueKey<String>('emote-hover-preview-card')),
+        findsNothing,
+      );
+
+      // Re-enable, show preview, then close dialog -> overlay cleans up cleanly.
+      container.read(settingsProvider.notifier).setEmoteHoverPreview(true);
+      await tester.pump();
+      await gesture.moveTo(emoteCenter + const Offset(1, 0));
+      await tester.pump(const Duration(milliseconds: 160));
+      expect(
+        find.byKey(const ValueKey<String>('emote-hover-preview-card')),
+        findsOneWidget,
+      );
+
+      Navigator.of(tester.element(find.byType(UserCardDialog))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(UserCardDialog), findsNothing);
+      expect(
+        find.byKey(const ValueKey<String>('emote-hover-preview-card')),
+        findsNothing,
+      );
+    },
+  );
 }
