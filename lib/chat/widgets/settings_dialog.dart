@@ -390,17 +390,51 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
                               ),
                             ),
                             Expanded(
-                              child: _SettingsSidebarNav(
-                                pages: visiblePages,
-                                selectedPage: _page,
-                                scrollController: _navScrollCtrl,
-                                onSelect: (p) => setState(() {
-                                  _page = p;
-                                  if (_page != SettingsPage.hotkeys) {
-                                    _recordingHotkey = null;
-                                    _hotkeyError = null;
-                                  }
-                                }),
+                              child: ListView.separated(
+                                controller: _navScrollCtrl,
+                                padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
+                                itemCount: visiblePages.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 3),
+                                itemBuilder: (context, idx) {
+                                  final item = visiblePages[idx];
+                                  final selected = item.page == _page;
+                                  return ListTile(
+                                    selected: selected,
+                                    selectedTileColor: scheme.secondaryContainer
+                                        .withValues(alpha: 0.78),
+                                    shape: EchoChatSizing.tileShape(),
+                                    contentPadding: EchoChatSizing.tilePadding,
+                                    leading: Icon(
+                                      selected ? item.selectedIcon : item.icon,
+                                      size: 20,
+                                      color: selected
+                                          ? scheme.onSecondaryContainer
+                                          : scheme.onSurfaceVariant,
+                                    ),
+                                    title: Text(
+                                      item.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: selected
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: selected
+                                            ? scheme.onSecondaryContainer
+                                            : scheme.onSurface,
+                                      ),
+                                    ),
+                                    onTap: () => setState(() {
+                                      _page = item.page;
+                                      if (_page != SettingsPage.hotkeys) {
+                                        _recordingHotkey = null;
+                                        _hotkeyError = null;
+                                      }
+                                    }),
+                                  );
+                                },
                               ),
                             ),
                           ],
@@ -1907,124 +1941,6 @@ class _NavPageSpec {
   final IconData selectedIcon;
   final String title;
   final String keywords;
-}
-
-class _SettingsSidebarNav extends StatelessWidget {
-  const _SettingsSidebarNav({
-    required this.pages,
-    required this.selectedPage,
-    required this.scrollController,
-    required this.onSelect,
-  });
-
-  final List<_NavPageSpec> pages;
-  final SettingsPage selectedPage;
-  final ScrollController scrollController;
-  final ValueChanged<SettingsPage> onSelect;
-
-  static const double _itemHeight = 44.0;
-  static const double _itemGap = 3.0;
-  static const double _itemStride = _itemHeight + _itemGap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final motion = EchoChatMotion.of(context);
-    final selectedIdx = pages.indexWhere((p) => p.page == selectedPage);
-
-    return EchoChatAnimatedSwitcher(
-      useFastDuration: true,
-      alignment: Alignment.topCenter,
-      child: pages.isEmpty
-          ? Center(
-              key: const ValueKey<String>('settings-nav-empty'),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Icon(
-                  FluentIcons.search_20_regular,
-                  size: 24,
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
-                ),
-              ),
-            )
-          : SingleChildScrollView(
-              key: ValueKey<String>(
-                'settings-nav-${pages.map((p) => p.page.name).join(",")}',
-              ),
-              controller: scrollController,
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
-              child: Stack(
-                children: <Widget>[
-                  if (selectedIdx >= 0)
-                    AnimatedPositioned(
-                      duration: motion.normal,
-                      curve: motion.curve,
-                      left: 0,
-                      right: 0,
-                      top: selectedIdx * _itemStride,
-                      height: _itemHeight,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: scheme.secondaryContainer.withValues(
-                            alpha: 0.78,
-                          ),
-                          borderRadius: BorderRadius.circular(
-                            EchoChatSizing.tileRadius,
-                          ),
-                        ),
-                      ),
-                    ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      for (var idx = 0; idx < pages.length; idx++) ...<Widget>[
-                        SizedBox(
-                          height: _itemHeight,
-                          child: ListTile(
-                            dense: true,
-                            minTileHeight: _itemHeight,
-                            minVerticalPadding: 0,
-                            titleAlignment: ListTileTitleAlignment.center,
-                            selected: pages[idx].page == selectedPage,
-                            selectedTileColor: Colors.transparent,
-                            shape: EchoChatSizing.tileShape(),
-                            contentPadding: EchoChatSizing.tilePadding,
-                            leading: Icon(
-                              pages[idx].page == selectedPage
-                                  ? pages[idx].selectedIcon
-                                  : pages[idx].icon,
-                              size: 20,
-                              color: pages[idx].page == selectedPage
-                                  ? scheme.onSecondaryContainer
-                                  : scheme.onSurfaceVariant,
-                            ),
-                            title: Text(
-                              pages[idx].title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: pages[idx].page == selectedPage
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: pages[idx].page == selectedPage
-                                    ? scheme.onSecondaryContainer
-                                    : scheme.onSurface,
-                              ),
-                            ),
-                            onTap: () => onSelect(pages[idx].page),
-                          ),
-                        ),
-                        if (idx < pages.length - 1)
-                          const SizedBox(height: _itemGap),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-    );
-  }
 }
 
 class _SettingsSectionCard extends StatelessWidget {

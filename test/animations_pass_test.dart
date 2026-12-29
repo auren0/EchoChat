@@ -315,26 +315,40 @@ void main() {
 
   group('Settings page switch animation', () {
     testWidgets(
-      'SettingsDialog slides sidebar indicator and cross-fades content in Full mode',
+      'SettingsDialog selects sidebar tile instantly with filled background and cross-fades content in Full mode',
       (tester) async {
         await tester.pumpWidget(
           _wrapApp(const SettingsDialog()),
         );
         await tester.pumpAndSettle();
 
-        final indicatorBefore = tester.widget<AnimatedPositioned>(
-          find.byType(AnimatedPositioned),
+        expect(find.byType(AnimatedPositioned), findsNothing);
+
+        final accountTileBefore = tester.widget<ListTile>(
+          find.ancestor(
+            of: find.text('Account'),
+            matching: find.byType(ListTile),
+          ),
         );
-        expect(indicatorBefore.top, 0.0);
+        expect(accountTileBefore.selected, isTrue);
+        expect(accountTileBefore.selectedTileColor, isNotNull);
+        expect(accountTileBefore.selectedTileColor, isNot(Colors.transparent));
 
         await tester.tap(find.text('Appearance'));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 80));
 
-        final indicatorAfter = tester.widget<AnimatedPositioned>(
-          find.byType(AnimatedPositioned),
+        final appearanceTileAfter = tester.widget<ListTile>(
+          find.ancestor(
+            of: find.text('Appearance'),
+            matching: find.byType(ListTile),
+          ),
         );
-        expect(indicatorAfter.top, greaterThan(0.0));
+        expect(appearanceTileAfter.selected, isTrue);
+        expect(appearanceTileAfter.selectedTileColor, isNotNull);
+        expect(
+          appearanceTileAfter.selectedTileColor,
+          isNot(Colors.transparent),
+        );
 
         await tester.pumpAndSettle();
         expect(find.text('Animations'), findsOneWidget);
