@@ -517,6 +517,10 @@
   "animationsReduced": "Reduced",
   "animationsOff": "Off",
   "animationsDesc": "Controls UI transitions and live chat setting animations. Respects the OS reduce-motion preference.",
+  "inactiveTabsLabel": "Inactive tabs",
+  "inactiveTabsFull": "Full",
+  "inactiveTabsAvatarOnly": "Avatar only",
+  "inactiveTabsDesc": "Show only the channel avatar on inactive tabs to fit more channels in the tab bar.",
   "modCannotBanModOrBroadcaster": "You can't ban or time out a moderator or the broadcaster",
   "modLogFailedBadge": "FAILED"
 }

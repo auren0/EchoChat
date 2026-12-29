@@ -1041,6 +1041,19 @@ class AppLocalizationsUk extends AppLocalizations {
       'Керує переходами інтерфейсу та анімаціями налаштувань у чаті. Враховує системне налаштування зменшення руху.';
 
   @override
+  String get inactiveTabsLabel => 'Неактивні вкладки';
+
+  @override
+  String get inactiveTabsFull => 'Повні';
+
+  @override
+  String get inactiveTabsAvatarOnly => 'Лише аватар';
+
+  @override
+  String get inactiveTabsDesc =>
+      'Показувати на неактивних вкладках лише аватар каналу, щоб на панелі вміщувалося більше каналів.';
+
+  @override
   String get modCannotBanModOrBroadcaster =>
       'Не можна заблокувати або видати таймаут модератору чи стрімеру';
 

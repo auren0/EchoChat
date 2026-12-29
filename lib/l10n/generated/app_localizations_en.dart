@@ -1037,6 +1037,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Controls UI transitions and live chat setting animations. Respects the OS reduce-motion preference.';
 
   @override
+  String get inactiveTabsLabel => 'Inactive tabs';
+
+  @override
+  String get inactiveTabsFull => 'Full';
+
+  @override
+  String get inactiveTabsAvatarOnly => 'Avatar only';
+
+  @override
+  String get inactiveTabsDesc =>
+      'Show only the channel avatar on inactive tabs to fit more channels in the tab bar.';
+
+  @override
   String get modCannotBanModOrBroadcaster =>
       'You can\'t ban or time out a moderator or the broadcaster';
 

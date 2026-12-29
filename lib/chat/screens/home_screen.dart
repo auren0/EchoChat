@@ -444,6 +444,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 loggedInUser: auth.account?.displayName,
                 authReconnecting: auth.isReconnecting,
                 hotkeys: hotkeys,
+                inactiveTabStyle: settings.inactiveTabStyle,
                 onSelectTab: (i) {
                   setState(() {
                     _showEmotePicker = false;

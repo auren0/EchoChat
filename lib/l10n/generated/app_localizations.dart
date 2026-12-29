@@ -1947,6 +1947,30 @@ abstract class AppLocalizations {
   /// **'Controls UI transitions and live chat setting animations. Respects the OS reduce-motion preference.'**
   String get animationsDesc;
 
+  /// No description provided for @inactiveTabsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Inactive tabs'**
+  String get inactiveTabsLabel;
+
+  /// No description provided for @inactiveTabsFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get inactiveTabsFull;
+
+  /// No description provided for @inactiveTabsAvatarOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar only'**
+  String get inactiveTabsAvatarOnly;
+
+  /// No description provided for @inactiveTabsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Show only the channel avatar on inactive tabs to fit more channels in the tab bar.'**
+  String get inactiveTabsDesc;
+
   /// No description provided for @modCannotBanModOrBroadcaster.
   ///
   /// In en, this message translates to:

@@ -326,6 +326,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
     _update(state.copyWith(animationLevel: level));
   }
 
+  void setInactiveTabStyle(InactiveTabStyle style) =>
+      _update(state.copyWith(inactiveTabStyle: style));
+
   void setPauseOnHover(bool v) => _update(state.copyWith(pauseOnHover: v));
 
   void setShowBadges(bool v) => _update(state.copyWith(showBadges: v));

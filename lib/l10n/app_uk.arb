@@ -308,6 +308,10 @@
   "animationsReduced": "Зменшені",
   "animationsOff": "Вимк",
   "animationsDesc": "Керує переходами інтерфейсу та анімаціями налаштувань у чаті. Враховує системне налаштування зменшення руху.",
+  "inactiveTabsLabel": "Неактивні вкладки",
+  "inactiveTabsFull": "Повні",
+  "inactiveTabsAvatarOnly": "Лише аватар",
+  "inactiveTabsDesc": "Показувати на неактивних вкладках лише аватар каналу, щоб на панелі вміщувалося більше каналів.",
   "modCannotBanModOrBroadcaster": "Не можна заблокувати або видати таймаут модератору чи стрімеру",
   "modLogFailedBadge": "ПОМИЛКА"
 }

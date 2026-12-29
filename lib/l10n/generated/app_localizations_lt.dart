@@ -1047,6 +1047,19 @@ class AppLocalizationsLt extends AppLocalizations {
       'Valdo sąsajos perėjimus ir pokalbio nustatymų animacijas. Atsižvelgia į OS judesio mažinimo nustatymą.';
 
   @override
+  String get inactiveTabsLabel => 'Neaktyvios kortelės';
+
+  @override
+  String get inactiveTabsFull => 'Pilnos';
+
+  @override
+  String get inactiveTabsAvatarOnly => 'Tik avataras';
+
+  @override
+  String get inactiveTabsDesc =>
+      'Neaktyviose kortelėse rodyti tik kanalo avatarą, kad kortelių juostoje tilptų daugiau kanalų.';
+
+  @override
   String get modCannotBanModOrBroadcaster =>
       'Negalite užblokuoti ar skirti pertraukos moderatoriui arba transliuotojui';
 

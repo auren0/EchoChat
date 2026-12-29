@@ -180,7 +180,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Animations'), findsOneWidget);
-        expect(find.text('Full'), findsOneWidget);
+        expect(find.text('Full'), findsAtLeastNWidgets(1));
         expect(find.text('Reduced'), findsOneWidget);
         expect(find.text('Off'), findsOneWidget);
 

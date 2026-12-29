@@ -1016,6 +1016,47 @@ class _SettingsDialogState extends ConsumerState<SettingsDialog> {
           l10n.animationsDesc,
           style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
         ),
+        _sectionDivider(scheme),
+
+        _SettingRowLabel(
+          icon: FluentIcons.tab_20_regular,
+          label: l10n.inactiveTabsLabel,
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            ChoiceChip(
+              avatar: const Icon(
+                FluentIcons.tab_desktop_20_regular,
+                size: 16,
+              ),
+              showCheckmark: false,
+              label: Text(l10n.inactiveTabsFull),
+              selected: settings.inactiveTabStyle == InactiveTabStyle.full,
+              onSelected: (_) =>
+                  notifier.setInactiveTabStyle(InactiveTabStyle.full),
+            ),
+            ChoiceChip(
+              avatar: const Icon(
+                FluentIcons.person_circle_20_regular,
+                size: 16,
+              ),
+              showCheckmark: false,
+              label: Text(l10n.inactiveTabsAvatarOnly),
+              selected:
+                  settings.inactiveTabStyle == InactiveTabStyle.avatarOnly,
+              onSelected: (_) =>
+                  notifier.setInactiveTabStyle(InactiveTabStyle.avatarOnly),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          l10n.inactiveTabsDesc,
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+        ),
       ],
     );
   }

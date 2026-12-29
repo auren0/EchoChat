@@ -23,6 +23,8 @@ enum SmoothScrollMode { off, smooth, verySmooth }
 
 enum AnimationLevel { full, reduced, off }
 
+enum InactiveTabStyle { full, avatarOnly }
+
 enum EmotePreviewSize { small, medium, large }
 
 enum EmotePreviewDelay { instant, short, normal }
@@ -230,6 +232,7 @@ class AppSettings {
     this.chatPauseMode = ChatPauseMode.onHover,
     this.smoothScrollMode = SmoothScrollMode.smooth,
     this.animationLevel = AnimationLevel.full,
+    this.inactiveTabStyle = InactiveTabStyle.full,
     this.showBadges = true,
     this.messageLimit = 5000,
     this.showReplyThreads = true,
@@ -278,6 +281,7 @@ class AppSettings {
   final ChatPauseMode chatPauseMode;
   final SmoothScrollMode smoothScrollMode;
   final AnimationLevel animationLevel;
+  final InactiveTabStyle inactiveTabStyle;
   final bool showBadges;
   final int messageLimit;
   final bool showReplyThreads;
@@ -318,6 +322,7 @@ class AppSettings {
     bool? pauseOnHover,
     SmoothScrollMode? smoothScrollMode,
     AnimationLevel? animationLevel,
+    InactiveTabStyle? inactiveTabStyle,
     bool? showBadges,
     int? messageLimit,
     bool? showReplyThreads,
@@ -360,6 +365,7 @@ class AppSettings {
                     : ChatPauseMode.onlyWhenScrolledUp)),
       smoothScrollMode: smoothScrollMode ?? this.smoothScrollMode,
       animationLevel: animationLevel ?? this.animationLevel,
+      inactiveTabStyle: inactiveTabStyle ?? this.inactiveTabStyle,
       showBadges: showBadges ?? this.showBadges,
       messageLimit: messageLimit ?? this.messageLimit,
       showReplyThreads: showReplyThreads ?? this.showReplyThreads,
@@ -398,6 +404,7 @@ class AppSettings {
     'pauseOnHover': pauseOnHover,
     'smoothScrollMode': smoothScrollMode.name,
     'animationLevel': animationLevel.name,
+    'inactiveTabStyle': inactiveTabStyle.name,
     'showBadges': showBadges,
     'messageLimit': messageLimit,
     'showReplyThreads': showReplyThreads,
@@ -481,6 +488,10 @@ class AppSettings {
       animationLevel: AnimationLevel.values.firstWhere(
         (m) => m.name == json['animationLevel'],
         orElse: () => AnimationLevel.full,
+      ),
+      inactiveTabStyle: InactiveTabStyle.values.firstWhere(
+        (m) => m.name == json['inactiveTabStyle'],
+        orElse: () => InactiveTabStyle.full,
       ),
       showBadges: (json['showBadges'] as bool?) ?? true,
       messageLimit: ((json['messageLimit'] as num?)?.toInt() ?? 5000).clamp(

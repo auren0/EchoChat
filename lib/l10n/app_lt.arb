@@ -308,6 +308,10 @@
   "animationsReduced": "Sumažintos",
   "animationsOff": "Išjungtos",
   "animationsDesc": "Valdo sąsajos perėjimus ir pokalbio nustatymų animacijas. Atsižvelgia į OS judesio mažinimo nustatymą.",
+  "inactiveTabsLabel": "Neaktyvios kortelės",
+  "inactiveTabsFull": "Pilnos",
+  "inactiveTabsAvatarOnly": "Tik avataras",
+  "inactiveTabsDesc": "Neaktyviose kortelėse rodyti tik kanalo avatarą, kad kortelių juostoje tilptų daugiau kanalų.",
   "modCannotBanModOrBroadcaster": "Negalite užblokuoti ar skirti pertraukos moderatoriui arba transliuotojui",
   "modLogFailedBadge": "NEPAVYKO"
 }

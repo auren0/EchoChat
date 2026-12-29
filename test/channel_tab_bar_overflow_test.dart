@@ -110,14 +110,38 @@ void main() {
         expect(addRect.right, lessThanOrEqualTo(900.0));
         expect(addRect.left, greaterThan(0.0));
 
-        // Right arrow visible, left arrow hidden at offset 0.
+        // Right arrow visible, left arrow hidden & ignoring pointer at offset 0.
         expect(
-          find.byKey(const ValueKey<String>('tab-scroll-right')),
-          findsOneWidget,
+          tester
+              .widget<AnimatedOpacity>(
+                find.byKey(const ValueKey<String>('tab-scroll-right-opacity')),
+              )
+              .opacity,
+          1.0,
         );
         expect(
-          find.byKey(const ValueKey<String>('tab-scroll-left')),
-          findsNothing,
+          tester
+              .widget<IgnorePointer>(
+                find.byKey(const ValueKey<String>('tab-scroll-right-ignore')),
+              )
+              .ignoring,
+          isFalse,
+        );
+        expect(
+          tester
+              .widget<AnimatedOpacity>(
+                find.byKey(const ValueKey<String>('tab-scroll-left-opacity')),
+              )
+              .opacity,
+          0.0,
+        );
+        expect(
+          tester
+              .widget<IgnorePointer>(
+                find.byKey(const ValueKey<String>('tab-scroll-left-ignore')),
+              )
+              .ignoring,
+          isTrue,
         );
 
         // Vertical mouse wheel over the tab strip scrolls horizontally via smooth scroll.
@@ -135,8 +159,20 @@ void main() {
 
         // Left arrow now appears since we scrolled away from 0.
         expect(
-          find.byKey(const ValueKey<String>('tab-scroll-left')),
-          findsOneWidget,
+          tester
+              .widget<AnimatedOpacity>(
+                find.byKey(const ValueKey<String>('tab-scroll-left-opacity')),
+              )
+              .opacity,
+          1.0,
+        );
+        expect(
+          tester
+              .widget<IgnorePointer>(
+                find.byKey(const ValueKey<String>('tab-scroll-left-ignore')),
+              )
+              .ignoring,
+          isFalse,
         );
 
         // "+" button remains pinned at the exact same x-coordinate after scrolling.
@@ -370,6 +406,369 @@ void main() {
 
       await gesture.up();
       await tester.pumpAndSettle();
+    });
+  });
+
+  group('ChannelTabBar smooth scroll arrows', () {
+    testWidgets(
+      'arrows hidden when no overflow, animate on scroll, ignore pointer when hidden, no strip jump',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(900, 600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        // Few tabs -> no overflow -> both arrows hidden and ignoring pointer.
+        final fewTabs = _makeManyTabs(2);
+        addTearDown(() {
+          for (final t in fewTabs) {
+            t.buffer.dispose();
+          }
+        });
+
+        await tester.pumpWidget(
+          _wrapTabBar(
+            ChannelTabBar(
+              tabs: fewTabs,
+              activeIndex: 0,
+              twitchStatus: ConnectionStatus.connected,
+              loggedInUser: 'tester',
+              onSelectTab: (_) {},
+              onCloseTab: (_) {},
+              onAddChannel: () {},
+              onOpenSettings: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<AnimatedOpacity>(
+                find.byKey(const ValueKey<String>('tab-scroll-left-opacity')),
+              )
+              .opacity,
+          0.0,
+        );
+        expect(
+          tester
+              .widget<AnimatedOpacity>(
+                find.byKey(const ValueKey<String>('tab-scroll-right-opacity')),
+              )
+              .opacity,
+          0.0,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('tab-scroll-left')).hitTestable(),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('tab-scroll-right')).hitTestable(),
+          findsNothing,
+        );
+
+        // Many tabs -> right arrow visible, left arrow hidden.
+        final manyTabs = _makeManyTabs(18);
+        addTearDown(() {
+          for (final t in manyTabs) {
+            t.buffer.dispose();
+          }
+        });
+
+        await tester.pumpWidget(
+          _wrapTabBar(
+            ChannelTabBar(
+              key: const ValueKey<String>('many-tabs-bar'),
+              tabs: manyTabs,
+              activeIndex: 0,
+              twitchStatus: ConnectionStatus.connected,
+              loggedInUser: 'tester',
+              onSelectTab: (_) {},
+              onCloseTab: (_) {},
+              onAddChannel: () {},
+              onOpenSettings: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final stripWidthBefore = tester
+            .getSize(find.byType(ReorderableListView))
+            .width;
+        final pos = _tabBarScrollPosition(tester);
+
+        // Scroll right -> left arrow animates in (duration > 0 in Full mode).
+        pos.jumpTo(150.0);
+        await tester.pump();
+        final leftAnim = tester.widget<AnimatedOpacity>(
+          find.byKey(const ValueKey<String>('tab-scroll-left-opacity')),
+        );
+        expect(leftAnim.duration, greaterThan(Duration.zero));
+        expect(leftAnim.opacity, 1.0);
+
+        // Mid-animation check: AnimatedOpacity is actively running (not settled yet).
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(tester.binding.hasScheduledFrame, isTrue);
+
+        await tester.pumpAndSettle();
+        // Tab strip width stays identical (zero layout jump).
+        expect(
+          tester.getSize(find.byType(ReorderableListView)).width,
+          stripWidthBefore,
+        );
+
+        // Scroll to the very end -> right arrow hides & ignores pointer.
+        // ReorderableListView.builder lazily refines maxScrollExtent as
+        // trailing variable-width items enter the cacheExtent.
+        for (var i = 0; i < 6 && pos.pixels < pos.maxScrollExtent - 0.5; i++) {
+          pos.jumpTo(pos.maxScrollExtent);
+          await tester.pumpAndSettle();
+        }
+        expect(pos.pixels, closeTo(pos.maxScrollExtent, 0.5));
+        expect(
+          tester
+              .widget<AnimatedOpacity>(
+                find.byKey(const ValueKey<String>('tab-scroll-right-opacity')),
+              )
+              .opacity,
+          0.0,
+        );
+        expect(
+          tester
+              .widget<IgnorePointer>(
+                find.byKey(const ValueKey<String>('tab-scroll-right-ignore')),
+              )
+              .ignoring,
+          isTrue,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('tab-scroll-right')).hitTestable(),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets('Animations Off makes arrow transitions instant', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(900, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final tabs = _makeManyTabs(18);
+      addTearDown(() {
+        for (final t in tabs) {
+          t.buffer.dispose();
+        }
+      });
+
+      await tester.pumpWidget(
+        _wrapTabBar(
+          ChannelTabBar(
+            tabs: tabs,
+            activeIndex: 0,
+            twitchStatus: ConnectionStatus.connected,
+            loggedInUser: 'tester',
+            onSelectTab: (_) {},
+            onCloseTab: (_) {},
+            onAddChannel: () {},
+            onOpenSettings: () {},
+          ),
+          motionLevel: AnimationLevel.off,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final pos = _tabBarScrollPosition(tester);
+      pos.jumpTo(150.0);
+      await tester.pump();
+
+      final leftAnim = tester.widget<AnimatedOpacity>(
+        find.byKey(const ValueKey<String>('tab-scroll-left-opacity')),
+      );
+      expect(leftAnim.duration, Duration.zero);
+      expect(leftAnim.opacity, 1.0);
+    });
+  });
+
+  group('ChannelTabBar compact inactive tabs (avatarOnly)', () {
+    testWidgets(
+      'inactive tabs show avatar only with badges & live ring, active shows label, switching swaps label smoothly',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(900, 600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final tabs = _makeManyTabs(6);
+        // Make tab 2 also live while inactive to verify live ring on compact tab.
+        tabs[2].streamInfo = ChannelStreamInfo(
+          login: 'channel_02',
+          displayName: 'Channel_02',
+          isLive: true,
+          viewerCount: 900,
+          categoryName: 'Games',
+          title: 'Live 2',
+          fetchedAt: DateTime(2026),
+        );
+        addTearDown(() {
+          for (final t in tabs) {
+            t.buffer.dispose();
+          }
+        });
+
+        var activeIndex = 0;
+        int? closedIdx;
+        late void Function(VoidCallback) setLocalState;
+
+        await tester.pumpWidget(
+          _wrapTabBar(
+            StatefulBuilder(
+              builder: (context, setState) {
+                setLocalState = setState;
+                return ChannelTabBar(
+                  tabs: List<ChannelTabSession>.of(tabs),
+                  activeIndex: activeIndex,
+                  inactiveTabStyle: InactiveTabStyle.avatarOnly,
+                  twitchStatus: ConnectionStatus.connected,
+                  loggedInUser: 'tester',
+                  onSelectTab: (i) => setState(() => activeIndex = i),
+                  onCloseTab: (i) => closedIdx = i,
+                  onAddChannel: () {},
+                  onOpenSettings: () {},
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Active tab 0 shows its label; inactive tabs show no label text.
+        expect(find.text('Channel_00'), findsOneWidget);
+        expect(find.text('channel_01'), findsNothing);
+        expect(find.text('Channel_02'), findsNothing);
+        expect(find.text('channel_03'), findsNothing);
+
+        // Inactive tab 3 keeps unread dot badge; tab 4 keeps mention badge.
+        expect(
+          find.byKey(ValueKey<String>('tab-avatar-unread-${tabs[3].id}')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(ValueKey<String>('tab-avatar-mention-${tabs[4].id}')),
+          findsOneWidget,
+        );
+
+        // Inactive live tab 2 keeps its live dot (active tab 0 + inactive tab 2).
+        expect(
+          find.byKey(const ValueKey<String>('tab-live-dot')),
+          findsNWidgets(6),
+        );
+        final tab2Finder = find.byKey(ValueKey<String>('tab-${tabs[2].id}'));
+        final tab2LiveOpacity = tester.widget<AnimatedOpacity>(
+          find
+              .descendant(
+                of: tab2Finder,
+                matching: find.byType(AnimatedOpacity),
+              )
+              .first,
+        );
+        expect(tab2LiveOpacity.opacity, 1.0);
+
+        // Inactive compact tab is much narrower than the active expanded tab.
+        final activeWidth = tester
+            .getSize(find.byKey(ValueKey<String>('tab-${tabs[0].id}')))
+            .width;
+        final inactiveWidth = tester.getSize(tab2Finder).width;
+        expect(activeWidth, greaterThan(inactiveWidth + 30.0));
+
+        // Hover inactive compact tab 1 -> close button becomes interactive and closes tab.
+        final tab1Finder = find.byKey(ValueKey<String>('tab-${tabs[1].id}'));
+        final hoverPointer = TestPointer(2, PointerDeviceKind.mouse);
+        tester.binding.handlePointerEvent(
+          hoverPointer.hover(tester.getCenter(tab1Finder)),
+        );
+        await tester.pumpAndSettle();
+        final compactClose = find.byKey(
+          ValueKey<String>('tab-compact-close-${tabs[1].id}'),
+        );
+        expect(compactClose.hitTestable(), findsOneWidget);
+        await tester.tap(compactClose);
+        await tester.pumpAndSettle();
+        expect(closedIdx, 1);
+
+        // Switch active tab from 0 -> 2: animate smoothly without overflow,
+        // then tab 2 shows its label and tab 0 hides its label.
+        setLocalState(() => activeIndex = 2);
+        await tester.pump(const Duration(milliseconds: 80));
+        expect(tester.takeException(), isNull);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Channel_02'), findsOneWidget);
+        expect(find.text('Channel_00'), findsNothing);
+      },
+    );
+
+    testWidgets('overflow scrolling works with many compact tabs', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(600, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final tabs = _makeManyTabs(25);
+      addTearDown(() {
+        for (final t in tabs) {
+          t.buffer.dispose();
+        }
+      });
+
+      var activeIndex = 0;
+      late void Function(VoidCallback) setLocalState;
+
+      await tester.pumpWidget(
+        _wrapTabBar(
+          StatefulBuilder(
+            builder: (context, setState) {
+              setLocalState = setState;
+              return ChannelTabBar(
+                tabs: List<ChannelTabSession>.of(tabs),
+                activeIndex: activeIndex,
+                inactiveTabStyle: InactiveTabStyle.avatarOnly,
+                twitchStatus: ConnectionStatus.connected,
+                loggedInUser: 'tester',
+                onSelectTab: (i) => setState(() => activeIndex = i),
+                onCloseTab: (_) {},
+                onAddChannel: () {},
+                onOpenSettings: () {},
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final pos = _tabBarScrollPosition(tester);
+      expect(pos.maxScrollExtent, greaterThan(100.0));
+      expect(
+        tester
+            .widget<AnimatedOpacity>(
+              find.byKey(const ValueKey<String>('tab-scroll-right-opacity')),
+            )
+            .opacity,
+        1.0,
+      );
+
+      // Switch to last tab -> auto-scrolls into view and shows its label.
+      setLocalState(() => activeIndex = tabs.length - 1);
+      await tester.pumpAndSettle();
+      expect(pos.pixels, greaterThan(pos.maxScrollExtent - 80.0));
+      expect(find.text('channel_24'), findsOneWidget);
+    });
+
+    test('AppSettings persists inactiveTabStyle in JSON', () {
+      const defaults = AppSettings();
+      expect(defaults.inactiveTabStyle, InactiveTabStyle.full);
+
+      final compact = defaults.copyWith(
+        inactiveTabStyle: InactiveTabStyle.avatarOnly,
+      );
+      final restored = AppSettings.fromJson(compact.toJson());
+      expect(restored.inactiveTabStyle, InactiveTabStyle.avatarOnly);
     });
   });
 }

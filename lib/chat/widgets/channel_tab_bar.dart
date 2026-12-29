@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart';
@@ -8,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/hotkeys/echochat_hotkeys.dart';
 import '../../core/motion/echochat_motion.dart';
+import '../../core/storage/app_storage.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/echochat_theme.dart';
 import '../irc/twitch_irc_client.dart';
@@ -31,6 +34,7 @@ class ChannelTabBar extends StatefulWidget {
     this.onReorderTabs,
     this.onOpenQuickSwitcher,
     this.hotkeys = const HotkeyBindings(),
+    this.inactiveTabStyle = InactiveTabStyle.full,
   });
 
   final List<ChannelTabSession> tabs;
@@ -46,6 +50,7 @@ class ChannelTabBar extends StatefulWidget {
   final void Function(int oldIndex, int newIndex)? onReorderTabs;
   final VoidCallback? onOpenQuickSwitcher;
   final HotkeyBindings hotkeys;
+  final InactiveTabStyle inactiveTabStyle;
 
   @override
   State<ChannelTabBar> createState() => _ChannelTabBarState();
@@ -71,8 +76,8 @@ class _AllTabsSnapshot {
 }
 
 class _ChannelTabBarState extends State<ChannelTabBar> {
-  static const double _edgeFadeWidth = 22.0;
-  static const double _revealMargin = 24.0;
+  static const double _edgeFadeWidth = 44.0;
+  static const double _revealMargin = 38.0;
   static const int _allTabsSearchThreshold = 6;
 
   final SmoothScrollController _scrollController = SmoothScrollController(
@@ -86,9 +91,9 @@ class _ChannelTabBarState extends State<ChannelTabBar> {
   final List<_ExitingTab> _exitingTabs = <_ExitingTab>[];
 
   late final ValueNotifier<_AllTabsSnapshot> _allTabsNotifier;
-
-  bool _canScrollLeft = false;
-  bool _canScrollRight = false;
+  final ValueNotifier<bool> _hasHiddenLeft = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _hasHiddenRight = ValueNotifier<bool>(false);
+  Timer? _revealFollowUpTimer;
   bool _scrollHintsScheduled = false;
 
   @override
@@ -116,9 +121,12 @@ class _ChannelTabBarState extends State<ChannelTabBar> {
 
   @override
   void dispose() {
+    _revealFollowUpTimer?.cancel();
     _scrollController.removeListener(_updateScrollHints);
     _scrollController.dispose();
     _allTabsNotifier.dispose();
+    _hasHiddenLeft.dispose();
+    _hasHiddenRight.dispose();
     super.dispose();
   }
 
@@ -202,8 +210,22 @@ class _ChannelTabBarState extends State<ChannelTabBar> {
       _scheduleScrollTabIntoView(addedTabId, addedTabIndex);
     } else if (newActiveId != null &&
         (newActiveId != oldActiveId ||
-            (!tabRemoved && widget.activeIndex != oldWidget.activeIndex))) {
+            (!tabRemoved && widget.activeIndex != oldWidget.activeIndex) ||
+            widget.inactiveTabStyle != oldWidget.inactiveTabStyle)) {
       _scheduleScrollTabIntoView(newActiveId, widget.activeIndex);
+      if (widget.inactiveTabStyle == InactiveTabStyle.avatarOnly &&
+          motion.enabled) {
+        _revealFollowUpTimer?.cancel();
+        _revealFollowUpTimer = Timer(motion.normal, () {
+          if (!mounted) return;
+          _updateScrollHints();
+          if (widget.activeIndex >= 0 &&
+              widget.activeIndex < widget.tabs.length &&
+              widget.tabs[widget.activeIndex].id == newActiveId) {
+            _scrollTabIntoView(newActiveId, widget.activeIndex, retries: 1);
+          }
+        });
+      }
     }
 
     _scheduleScrollHintsUpdate();
@@ -230,11 +252,11 @@ class _ChannelTabBarState extends State<ChannelTabBar> {
     final pos = _scrollController.position;
     final canLeft = pos.hasPixels && pos.pixels > pos.minScrollExtent + 0.5;
     final canRight = pos.hasPixels && pos.pixels < pos.maxScrollExtent - 0.5;
-    if (canLeft != _canScrollLeft || canRight != _canScrollRight) {
-      setState(() {
-        _canScrollLeft = canLeft;
-        _canScrollRight = canRight;
-      });
+    if (_hasHiddenLeft.value != canLeft) {
+      _hasHiddenLeft.value = canLeft;
+    }
+    if (_hasHiddenRight.value != canRight) {
+      _hasHiddenRight.value = canRight;
     }
   }
 
@@ -415,30 +437,8 @@ class _ChannelTabBarState extends State<ChannelTabBar> {
               ),
             ),
           ),
-          // Left scroll arrow (only visible when hidden tabs exist to the left)
-          EchoChatAnimatedSwitcher(
-            useFastDuration: true,
-            scaleBegin: 0.85,
-            child: _canScrollLeft
-                ? Padding(
-                    key: const ValueKey<String>('tab-scroll-left-wrap'),
-                    padding: const EdgeInsets.only(right: 2),
-                    child: IconButton(
-                      key: const ValueKey<String>('tab-scroll-left'),
-                      onPressed: () => _scrollByStep(-1),
-                      tooltip: 'Scroll tabs left',
-                      icon: const Icon(
-                        FluentIcons.chevron_left_20_regular,
-                        size: 18,
-                      ),
-                      style: compactBtnStyle,
-                    ),
-                  )
-                : const SizedBox.shrink(
-                    key: ValueKey<String>('tab-scroll-left-empty'),
-                  ),
-          ),
-          // Horizontally scrollable, draggable channel tabs with edge fades
+          // Horizontally scrollable, draggable channel tabs with animated
+          // edge fades and overlaid scroll arrows (zero layout jumps).
           Expanded(
             child: Listener(
               behavior: HitTestBehavior.translucent,
@@ -521,6 +521,7 @@ class _ChannelTabBarState extends State<ChannelTabBar> {
                                 child: _ChannelTabChip(
                                   tab: tab,
                                   active: active,
+                                  inactiveTabStyle: widget.inactiveTabStyle,
                                   shortcutIndex: index < 9 ? index + 1 : null,
                                   onSelect: () => widget.onSelectTab(index),
                                   onClose: () => widget.onCloseTab(index),
@@ -541,84 +542,50 @@ class _ChannelTabBarState extends State<ChannelTabBar> {
                         bottom: 0,
                         child: _ExitingTabChip(
                           tab: exiting.tab,
+                          inactiveTabStyle: widget.inactiveTabStyle,
                           onFinished: () => _finishExiting(exiting.tab.id),
                         ),
                       ),
-                    // Left edge fade gradient
+                    // Left edge fade + animated scroll arrow
                     Positioned(
                       left: 0,
                       top: 0,
                       bottom: 0,
                       width: _edgeFadeWidth,
-                      child: IgnorePointer(
-                        child: AnimatedOpacity(
-                          opacity: _canScrollLeft ? 1.0 : 0.0,
-                          duration: motion.fast,
-                          curve: motion.curve,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: <Color>[
-                                  ripple.tabBarSurface,
-                                  ripple.tabBarSurface.withValues(alpha: 0.0),
-                                ],
-                              ),
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: _hasHiddenLeft,
+                        builder: (context, visible, _) =>
+                            _TabScrollEdgeOverlay(
+                              isLeft: true,
+                              visible: visible,
+                              surfaceColor: ripple.tabBarSurface,
+                              buttonStyle: compactBtnStyle,
+                              onPressed: () => _scrollByStep(-1),
                             ),
-                          ),
-                        ),
                       ),
                     ),
-                    // Right edge fade gradient
+                    // Right edge fade + animated scroll arrow
                     Positioned(
                       right: 0,
                       top: 0,
                       bottom: 0,
                       width: _edgeFadeWidth,
-                      child: IgnorePointer(
-                        child: AnimatedOpacity(
-                          opacity: _canScrollRight ? 1.0 : 0.0,
-                          duration: motion.fast,
-                          curve: motion.curve,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: <Color>[
-                                  ripple.tabBarSurface.withValues(alpha: 0.0),
-                                  ripple.tabBarSurface,
-                                ],
-                              ),
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: _hasHiddenRight,
+                        builder: (context, visible, _) =>
+                            _TabScrollEdgeOverlay(
+                              isLeft: false,
+                              visible: visible,
+                              surfaceColor: ripple.tabBarSurface,
+                              buttonStyle: compactBtnStyle,
+                              onPressed: () => _scrollByStep(1),
                             ),
-                          ),
-                        ),
                       ),
                     ),
                   ],
                 ),
               ),
             ),
-          ),
-          // Right scroll arrow (only visible when hidden tabs exist to the right)
-          EchoChatAnimatedSwitcher(
-            useFastDuration: true,
-            scaleBegin: 0.85,
-            child: _canScrollRight
-                ? Padding(
-                    key: const ValueKey<String>('tab-scroll-right-wrap'),
-                    padding: const EdgeInsets.only(left: 2),
-                    child: IconButton(
-                      key: const ValueKey<String>('tab-scroll-right'),
-                      onPressed: () => _scrollByStep(1),
-                      tooltip: 'Scroll tabs right',
-                      icon: const Icon(
-                        FluentIcons.chevron_right_20_regular,
-                        size: 18,
-                      ),
-                      style: compactBtnStyle,
-                    ),
-                  )
-                : const SizedBox.shrink(
-                    key: ValueKey<String>('tab-scroll-right-empty'),
-                  ),
           ),
           // Pinned All Tabs button + Add Channel button (always visible)
           const SizedBox(width: 2),
@@ -779,14 +746,124 @@ class _AnimatedTabItemState extends State<_AnimatedTabItem>
   }
 }
 
+/// Overlaid edge fade + animated scroll arrow for the tab strip.
+///
+/// Rebuilds only when [visible] flips, never on every scroll tick, and keeps
+/// the tab strip width constant so tabs never jump when arrows appear/disappear.
+class _TabScrollEdgeOverlay extends StatelessWidget {
+  const _TabScrollEdgeOverlay({
+    required this.isLeft,
+    required this.visible,
+    required this.surfaceColor,
+    required this.buttonStyle,
+    required this.onPressed,
+  });
+
+  final bool isLeft;
+  final bool visible;
+  final Color surfaceColor;
+  final ButtonStyle buttonStyle;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final motion = EchoChatMotion.of(context);
+    final duration = motion.isOff
+        ? Duration.zero
+        : (motion.isReduced ? motion.fast : const Duration(milliseconds: 180));
+    final side = isLeft ? 'left' : 'right';
+
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        IgnorePointer(
+          child: AnimatedOpacity(
+            key: ValueKey<String>('tab-edge-fade-$side'),
+            opacity: visible ? 1.0 : 0.0,
+            duration: duration,
+            curve: motion.curve,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: isLeft
+                      ? <Color>[
+                          surfaceColor,
+                          surfaceColor.withValues(alpha: 0.82),
+                          surfaceColor.withValues(alpha: 0.0),
+                        ]
+                      : <Color>[
+                          surfaceColor.withValues(alpha: 0.0),
+                          surfaceColor.withValues(alpha: 0.82),
+                          surfaceColor,
+                        ],
+                  stops: const <double>[0.0, 0.58, 1.0],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Align(
+          alignment: isLeft ? Alignment.centerLeft : Alignment.centerRight,
+          child: IgnorePointer(
+            key: ValueKey<String>('tab-scroll-$side-ignore'),
+            ignoring: !visible,
+            child: AnimatedOpacity(
+              key: ValueKey<String>('tab-scroll-$side-opacity'),
+              opacity: visible ? 1.0 : 0.0,
+              duration: duration,
+              curve: motion.curve,
+              child: AnimatedSlide(
+                offset: visible || !motion.isFull
+                    ? Offset.zero
+                    : Offset(isLeft ? -0.25 : 0.25, 0.0),
+                duration: duration,
+                curve: motion.curve,
+                child: AnimatedScale(
+                  scale: visible || !motion.isFull ? 1.0 : 0.85,
+                  duration: duration,
+                  curve: motion.curve,
+                  child: IconButton(
+                    key: ValueKey<String>('tab-scroll-$side'),
+                    onPressed: onPressed,
+                    tooltip: isLeft ? 'Scroll tabs left' : 'Scroll tabs right',
+                    icon: Icon(
+                      isLeft
+                          ? FluentIcons.chevron_left_20_regular
+                          : FluentIcons.chevron_right_20_regular,
+                      size: 18,
+                    ),
+                    style: buttonStyle.copyWith(
+                      backgroundColor: WidgetStateProperty.resolveWith<Color?>((
+                        states,
+                      ) {
+                        if (states.contains(WidgetState.hovered)) {
+                          return scheme.surfaceContainerHigh;
+                        }
+                        return surfaceColor.withValues(alpha: 0.92);
+                      }),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Shrinks + fades out a recently removed tab, then invokes [onFinished].
 class _ExitingTabChip extends StatefulWidget {
   const _ExitingTabChip({
     required this.tab,
+    required this.inactiveTabStyle,
     required this.onFinished,
   });
 
   final ChannelTabSession tab;
+  final InactiveTabStyle inactiveTabStyle;
   final VoidCallback onFinished;
 
   @override
@@ -838,6 +915,7 @@ class _ExitingTabChipState extends State<_ExitingTabChip>
       child: _ChannelTabChip(
         tab: widget.tab,
         active: false,
+        inactiveTabStyle: widget.inactiveTabStyle,
         onSelect: () {},
         onClose: () {},
       ),
@@ -854,10 +932,11 @@ class _ExitingTabChipState extends State<_ExitingTabChip>
   }
 }
 
-class _ChannelTabChip extends StatelessWidget {
+class _ChannelTabChip extends StatefulWidget {
   const _ChannelTabChip({
     required this.tab,
     required this.active,
+    this.inactiveTabStyle = InactiveTabStyle.full,
     this.shortcutIndex,
     required this.onSelect,
     required this.onClose,
@@ -865,18 +944,79 @@ class _ChannelTabChip extends StatelessWidget {
 
   static const double minTabWidth = 96.0;
   static const double maxTabWidth = 184.0;
+  static const double compactWidth = 36.0;
 
   final ChannelTabSession tab;
   final bool active;
+  final InactiveTabStyle inactiveTabStyle;
   final int? shortcutIndex;
   final VoidCallback onSelect;
   final VoidCallback onClose;
+
+  @override
+  State<_ChannelTabChip> createState() => _ChannelTabChipState();
+}
+
+class _ChannelTabChipState extends State<_ChannelTabChip>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _expandCtrl;
+  bool _hovered = false;
+
+  bool get _isExpanded =>
+      widget.active || widget.inactiveTabStyle == InactiveTabStyle.full;
+
+  @override
+  void initState() {
+    super.initState();
+    _expandCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+      value: _isExpanded ? 1.0 : 0.0,
+    );
+  }
+
+  @override
+  void didUpdateWidget(_ChannelTabChip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final wasExpanded =
+        oldWidget.active || oldWidget.inactiveTabStyle == InactiveTabStyle.full;
+    final isExpanded = _isExpanded;
+    if (isExpanded && _hovered) {
+      _hovered = false;
+    }
+    if (wasExpanded != isExpanded) {
+      final motion = EchoChatMotion.readOf(context);
+      if (motion.isOff) {
+        _expandCtrl.value = isExpanded ? 1.0 : 0.0;
+      } else {
+        _expandCtrl.duration = motion.isFull
+            ? const Duration(milliseconds: 200)
+            : motion.fast;
+        if (isExpanded) {
+          // ignore: unawaited_futures
+          _expandCtrl.forward();
+        } else {
+          // ignore: unawaited_futures
+          _expandCtrl.reverse();
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _expandCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final ripple = context.echoChatTheme;
     final motion = EchoChatMotion.of(context);
+    final tab = widget.tab;
+    final active = widget.active;
+    final isExpanded = _isExpanded;
     final accent = tab.platform == ChatPlatform.kick
         ? ripple.kickAccent
         : ripple.twitchAccent;
@@ -886,138 +1026,279 @@ class _ChannelTabChip extends StatelessWidget {
     final fallbackLetter = tab.channel.isNotEmpty
         ? tab.channel[0].toUpperCase()
         : '?';
-    final tooltipText = shortcutIndex != null
-        ? '$displayName (Ctrl+$shortcutIndex)'
+    final tooltipText = widget.shortcutIndex != null
+        ? '$displayName (Ctrl+${widget.shortcutIndex})'
         : displayName;
 
     return Padding(
       padding: const EdgeInsets.only(right: 4),
       child: Center(
-        child: Tooltip(
-          message: tooltipText,
-          waitDuration: const Duration(milliseconds: 500),
-          child: Listener(
-            onPointerDown: (event) {
-              if (event.buttons == kMiddleMouseButton) {
-                onClose();
-              }
-            },
-            child: AnimatedContainer(
-              duration: motion.fast,
-              curve: motion.curve,
-              height: EchoChatSizing.compactHeight,
-              constraints: const BoxConstraints(
-                minWidth: minTabWidth,
-                maxWidth: maxTabWidth,
-              ),
-              decoration: BoxDecoration(
-                color: active
-                    ? scheme.secondaryContainer.withValues(alpha: 0.9)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(
-                  EchoChatSizing.compactRadius,
-                ),
-                border: Border.all(
-                  color: active
-                      ? scheme.primary.withValues(alpha: 0.35)
-                      : Colors.transparent,
-                ),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(
-                  EchoChatSizing.compactRadius,
-                ),
-                onTap: onSelect,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 7, right: 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+        child: MouseRegion(
+          onEnter: (_) {
+            if (!isExpanded && !_hovered) {
+              setState(() => _hovered = true);
+            }
+          },
+          onExit: (_) {
+            if (_hovered) {
+              setState(() => _hovered = false);
+            }
+          },
+          child: Tooltip(
+            message: tooltipText,
+            waitDuration: const Duration(milliseconds: 500),
+            child: Listener(
+              onPointerDown: (event) {
+                if (event.buttons == kMiddleMouseButton) {
+                  widget.onClose();
+                }
+              },
+              child: AnimatedBuilder(
+                animation: _expandCtrl,
+                builder: (context, _) {
+                  final raw = motion.isOff
+                      ? (isExpanded ? 1.0 : 0.0)
+                      : _expandCtrl.value;
+                  final t = motion.isOff
+                      ? raw
+                      : motion.curve.transform(raw).clamp(0.0, 1.0);
+                  final showCompactBadge = !active && !isExpanded && t < 0.35;
+
+                  return Stack(
+                    clipBehavior: Clip.none,
                     children: <Widget>[
-                      _TabChannelAvatar(
-                        avatarUrl: tab.streamInfo?.avatarUrl,
-                        fallbackLetter: fallbackLetter,
-                        accent: accent,
-                        isLive: tab.streamInfo?.isLive ?? false,
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          softWrap: false,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: active
-                                ? FontWeight.w700
-                                : FontWeight.w500,
+                      AnimatedContainer(
+                        duration: motion.fast,
+                        curve: motion.curve,
+                        height: EchoChatSizing.compactHeight,
+                        decoration: BoxDecoration(
+                          color: active
+                              ? scheme.secondaryContainer.withValues(alpha: 0.9)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(
+                            EchoChatSizing.compactRadius,
+                          ),
+                          border: Border.all(
                             color: active
-                                ? scheme.onSecondaryContainer
-                                : scheme.onSurfaceVariant,
+                                ? scheme.primary.withValues(alpha: 0.35)
+                                : Colors.transparent,
+                          ),
+                        ),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(
+                            EchoChatSizing.compactRadius,
+                          ),
+                          onTap: widget.onSelect,
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              left: lerpDouble(6.0, 7.0, t)!,
+                              right: lerpDouble(6.0, 4.0, t)!,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                _TabChannelAvatar(
+                                  tabId: tab.id,
+                                  avatarUrl: tab.streamInfo?.avatarUrl,
+                                  fallbackLetter: fallbackLetter,
+                                  accent: accent,
+                                  isLive: tab.streamInfo?.isLive ?? false,
+                                  unreadMentions: showCompactBadge
+                                      ? tab.unreadMentions
+                                      : 0,
+                                  unreadMessages: showCompactBadge
+                                      ? tab.unreadMessages
+                                      : 0,
+                                  surfaceColor: ripple.tabBarSurface,
+                                ),
+                                if (t > 0.001)
+                                  ClipRect(
+                                    child: Align(
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      widthFactor: t,
+                                      child: Opacity(
+                                        opacity: t,
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            minWidth:
+                                                _ChannelTabChip.minTabWidth -
+                                                _ChannelTabChip.compactWidth,
+                                            maxWidth:
+                                                _ChannelTabChip.maxTabWidth -
+                                                _ChannelTabChip.compactWidth,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: <Widget>[
+                                              const SizedBox(width: 6),
+                                              Flexible(
+                                                child: Text(
+                                                  displayName,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  softWrap: false,
+                                                  style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: active
+                                                        ? FontWeight.w700
+                                                        : FontWeight.w500,
+                                                    color: active
+                                                        ? scheme
+                                                              .onSecondaryContainer
+                                                        : scheme
+                                                              .onSurfaceVariant,
+                                                  ),
+                                                ),
+                                              ),
+                                              EchoChatAnimatedSwitcher(
+                                                useFastDuration: true,
+                                                scaleBegin: 0.6,
+                                                child:
+                                                    (!active &&
+                                                        tab.unreadMentions > 0)
+                                                    ? Padding(
+                                                        key: ValueKey<String>(
+                                                          'mentions-${tab.unreadMentions}',
+                                                        ),
+                                                        padding:
+                                                            const EdgeInsets.only(
+                                                              left: 5,
+                                                            ),
+                                                        child: Container(
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                                horizontal: 5,
+                                                                vertical: 1,
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            color: scheme.error,
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                          child: Text(
+                                                            '${tab.unreadMentions}',
+                                                            style: TextStyle(
+                                                              fontSize: 10,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700,
+                                                              color: scheme
+                                                                  .onError,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      )
+                                                    : (!active &&
+                                                          tab.unreadMessages >
+                                                              0)
+                                                    ? Padding(
+                                                        key:
+                                                            const ValueKey<
+                                                              String
+                                                            >('unread-dot'),
+                                                        padding:
+                                                            const EdgeInsets.only(
+                                                              left: 5,
+                                                            ),
+                                                        child: Container(
+                                                          width: 6,
+                                                          height: 6,
+                                                          decoration:
+                                                              BoxDecoration(
+                                                                color: scheme
+                                                                    .primary,
+                                                                shape: BoxShape
+                                                                    .circle,
+                                                              ),
+                                                        ),
+                                                      )
+                                                    : const SizedBox.shrink(
+                                                        key: ValueKey<String>(
+                                                          'no-unread',
+                                                        ),
+                                                      ),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              InkWell(
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                                onTap: widget.onClose,
+                                                child: Padding(
+                                                  padding: const EdgeInsets.all(
+                                                    3,
+                                                  ),
+                                                  child: Icon(
+                                                    FluentIcons
+                                                        .dismiss_20_regular,
+                                                    size: 14,
+                                                    color:
+                                                        scheme.onSurfaceVariant,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                      EchoChatAnimatedSwitcher(
-                        useFastDuration: true,
-                        scaleBegin: 0.6,
-                        child: (!active && tab.unreadMentions > 0)
-                            ? Padding(
-                                key: ValueKey<String>(
-                                  'mentions-${tab.unreadMentions}',
-                                ),
-                                padding: const EdgeInsets.only(left: 5),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 5,
-                                    vertical: 1,
+                      if (!isExpanded)
+                        Positioned(
+                          top: -3,
+                          right: -3,
+                          child: IgnorePointer(
+                            ignoring: !_hovered,
+                            child: AnimatedOpacity(
+                              opacity: _hovered ? 1.0 : 0.0,
+                              duration: motion.fast,
+                              curve: motion.curve,
+                              child: AnimatedScale(
+                                scale: _hovered || !motion.isFull ? 1.0 : 0.7,
+                                duration: motion.fast,
+                                curve: motion.curve,
+                                child: Material(
+                                  color: scheme.surfaceContainerHighest,
+                                  shape: CircleBorder(
+                                    side: BorderSide(
+                                      color: scheme.outlineVariant.withValues(
+                                        alpha: 0.65,
+                                      ),
+                                    ),
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: scheme.error,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    '${tab.unreadMentions}',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: scheme.onError,
+                                  elevation: 2,
+                                  child: InkWell(
+                                    key: ValueKey<String>(
+                                      'tab-compact-close-${tab.id}',
+                                    ),
+                                    customBorder: const CircleBorder(),
+                                    onTap: widget.onClose,
+                                    child: SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: Icon(
+                                        FluentIcons.dismiss_16_regular,
+                                        size: 10,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              )
-                            : (!active && tab.unreadMessages > 0)
-                            ? Padding(
-                                key: const ValueKey<String>('unread-dot'),
-                                padding: const EdgeInsets.only(left: 5),
-                                child: Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: BoxDecoration(
-                                    color: scheme.primary,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                              )
-                            : const SizedBox.shrink(
-                                key: ValueKey<String>('no-unread'),
                               ),
-                      ),
-                      const SizedBox(width: 4),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(6),
-                        onTap: onClose,
-                        child: Padding(
-                          padding: const EdgeInsets.all(3),
-                          child: Icon(
-                            FluentIcons.dismiss_20_regular,
-                            size: 14,
-                            color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
-                      ),
                     ],
-                  ),
-                ),
+                  );
+                },
               ),
             ),
           ),
@@ -1103,16 +1384,24 @@ class _ConnectionChip extends StatelessWidget {
 
 class _TabChannelAvatar extends StatelessWidget {
   const _TabChannelAvatar({
+    this.tabId,
     required this.avatarUrl,
     required this.fallbackLetter,
     required this.accent,
     required this.isLive,
+    this.unreadMentions = 0,
+    this.unreadMessages = 0,
+    this.surfaceColor,
   });
 
+  final String? tabId;
   final String? avatarUrl;
   final String fallbackLetter;
   final Color accent;
   final bool isLive;
+  final int unreadMentions;
+  final int unreadMessages;
+  final Color? surfaceColor;
 
   static const Color _liveRed = Color(0xFFFF3B30);
 
@@ -1191,6 +1480,61 @@ class _TabChannelAvatar extends StatelessWidget {
                   : fallback,
             ),
           ),
+          if (unreadMentions > 0 || unreadMessages > 0)
+            Positioned(
+              right: -2,
+              top: -2,
+              child: IgnorePointer(
+                child: unreadMentions > 0
+                    ? Container(
+                        key: ValueKey<String>(
+                          tabId != null
+                              ? 'tab-avatar-mention-$tabId'
+                              : 'tab-avatar-mention',
+                        ),
+                        constraints: const BoxConstraints(
+                          minWidth: 13,
+                          minHeight: 13,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: scheme.error,
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(
+                            color: surfaceColor ?? scheme.surface,
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Text(
+                          unreadMentions > 9 ? '9+' : '$unreadMentions',
+                          style: TextStyle(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w800,
+                            height: 1.0,
+                            color: scheme.onError,
+                          ),
+                        ),
+                      )
+                    : Container(
+                        key: ValueKey<String>(
+                          tabId != null
+                              ? 'tab-avatar-unread-$tabId'
+                              : 'tab-avatar-unread',
+                        ),
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: scheme.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: surfaceColor ?? scheme.surface,
+                            width: 1.3,
+                          ),
+                        ),
+                      ),
+              ),
+            ),
           Positioned(
             right: -1,
             bottom: -1,
